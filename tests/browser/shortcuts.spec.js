@@ -1,0 +1,72 @@
+import { test, expect } from './fixtures';
+
+async function open(page) {
+  await page.goto('/');await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  return page.getByRole('textbox',{name:'SQL editor',exact:true});
+}
+async function caret(editor,position,end=position) {await editor.evaluate((element,[start,finish])=>{element.focus();element.setSelectionRange(start,finish);},[position,end]);}
+
+test('F8 runs only the multiline statement under the cursor and Ctrl+Enter keeps selection behavior',async({page})=>{
+  const editor=await open(page), sent=[];
+  page.on('request',request=>{if(/\/sessions\/[^/]+\/query$/.test(request.url()))sent.push(request.postDataJSON().sql);});
+  const script="SELECT 111 AS marker;\nSELECT\n  'second;value' AS marker;\nSELECT 333 AS marker;";
+  await editor.fill(script);await caret(editor,script.indexOf('second')+3);await editor.press('F8');
+  await expect(page.getByRole('cell',{name:'second;value',exact:true})).toBeVisible();
+  expect(sent).toEqual(["SELECT\n  'second;value' AS marker;"]);
+  await expect(editor).toHaveValue(script);
+  // The same shortcut works from the results pane without dispatching it twice.
+  await page.getByRole('button',{name:/^Výsledky/}).click();await page.keyboard.press('F8');
+  await expect.poll(()=>sent.length).toBe(2);
+  expect(sent[1]).toBe(sent[0]);
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const last=script.indexOf('SELECT 333');await caret(editor,last,script.length);await editor.press('Control+Enter');
+  await expect(page.getByRole('cell',{name:'333',exact:true})).toBeVisible();
+  expect(sent[2]).toBe('SELECT 333 AS marker;');
+});
+
+test('F9 runs the suffix from the current line in order and logs each statement',async({page})=>{
+  const editor=await open(page), sent=[];
+  page.on('request',request=>{if(/\/sessions\/[^/]+\/query$/.test(request.url()))sent.push(request.postDataJSON().sql);});
+  const script='SELECT 741 AS marker;\nSELECT 742 AS marker;\nSELECT 743 AS marker;';
+  await editor.fill(script);await caret(editor,script.indexOf('742')+1);await editor.press('F9');
+  await expect(page.getByRole('cell',{name:'743',exact:true})).toBeVisible();
+  await expect(page.locator('.toast-message')).toContainText('Dokončeno příkazů: 2');
+  expect(sent).toEqual(['SELECT 742 AS marker;','SELECT 743 AS marker;']);
+  const history=await(await page.request.get('/api/history')).json();
+  expect(history.slice(0,2).map(item=>item.sql)).toEqual(['SELECT 743 AS marker;','SELECT 742 AS marker;']);
+  await expect(editor).toHaveValue(script);
+});
+
+test('F9 stops on the first SQL error and does not send later statements',async({page})=>{
+  const editor=await open(page), sent=[];
+  page.on('request',request=>{if(/\/sessions\/[^/]+\/query$/.test(request.url()))sent.push(request.postDataJSON().sql);});
+  await editor.fill('SELECT 751 AS marker;\nSELECT missing_field FROM customers;\nSELECT 753 AS marker;');
+  await caret(editor,0);await editor.press('F9');
+  await expect(page.getByRole('heading',{name:'Dotaz se nepodařilo provést',exact:true})).toBeVisible();
+  await expect(page.locator('.toast-message')).toContainText('Sada zastavena u příkazu 2 z 3');
+  expect(sent).toEqual(['SELECT 751 AS marker;','SELECT missing_field FROM customers;']);
+  await expect(page.getByRole('cell',{name:'751',exact:true})).toBeVisible();
+  await expect(page.locator('.query-error')).toContainText('Zobrazen je výsledek posledního úspěšného příkazu.');
+  await expect(page.getByText('Dotaz dokončen')).not.toBeVisible();
+});
+
+test('cancelled scripts ignore a late response and never start the next statement',async({page})=>{
+  const editor=await open(page), sent=[];
+  let release;
+  const gate=new Promise(resolve=>release=resolve);
+  await page.route('**/api/sessions/*/query',async route=>{
+    sent.push(route.request().postDataJSON().sql);await gate;
+    await route.fulfill({json:{columns:[{name:'marker',type:'INTEGER'}],rows:[[761]],rowCount:1,duration:1,truncated:false}});
+  });
+  await editor.fill('SELECT 761 AS marker;\nSELECT 762 AS marker;');await caret(editor,0);await editor.press('F9');
+  await expect(page.locator('.run-button')).toContainText('Příkaz 1 / 2');
+  await editor.press('F9');expect(sent.length).toBe(1);
+  await page.getByRole('button',{name:'Ukončit připojení',exact:true}).click();
+  await expect(page.locator('.statusbar')).toContainText('Bez připojení');
+  const response=page.waitForResponse(response=>/\/sessions\/[^/]+\/query$/.test(response.url()));
+  release();await(await response).finished();
+  await page.request.get('/api/health');
+  await expect(page.getByRole('cell',{name:'761',exact:true})).toHaveCount(0);
+  expect(sent).toEqual(['SELECT 761 AS marker;']);
+  await expect(page.locator('.run-button')).toBeDisabled();
+});

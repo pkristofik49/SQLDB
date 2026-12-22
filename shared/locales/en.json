@@ -239,5 +239,14 @@
   "objects.job": "Jobs",
   "objects.program": "Programs",
   "objects.schedule": "Schedules",
-  "editor.welcomeComment": "Room for your ideas. Start with a query."
+  "editor.welcomeComment": "Room for your ideas. Start with a query.",
+  "editor.runCurrent": "Run current statement (F8)",
+  "editor.runFromLine": "Run script from current line (F9)",
+  "editor.noStatements": "There is no SQL statement here.",
+  "editor.scriptProgress": "Statement {current} / {total}",
+  "editor.scriptCompleted": "Statements completed: {count}. Showing the last result.",
+  "editor.scriptStopped": "Script stopped at statement {current} of {total}.",
+  "help.f8": "runs the statement under the cursor.",
+  "help.f9": "runs statements from the start of the current line to the end of the editor. Separate statements with semicolons and PL/SQL blocks with / on its own line. The script stops on error; earlier writes may already be committed. Every statement is logged and Results shows the last successful result.",
+  "editor.lastSuccessful": "Showing the result of the last successful statement."
 }

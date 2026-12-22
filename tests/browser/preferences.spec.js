@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('language and theme switch instantly, persist and preserve SQL drafts', async ({page}) => {
   const errors=[];page.on('pageerror',error=>errors.push(error.message));

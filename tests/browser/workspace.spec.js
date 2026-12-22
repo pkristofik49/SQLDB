@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('actual SQLite query, filtering, CSV, explorer, SQL errors and history', async ({page}) => {
   const errors=[]; page.on('pageerror',error=>errors.push(error.message));

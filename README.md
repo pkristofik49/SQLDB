@@ -36,6 +36,7 @@ Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu s
 - PostgreSQL, Oracle v režimech Thin / Thick a SQLite přes vestavěný `node:sqlite`.
 - SQL editor se zvýrazněním syntaxe, záložkami a automatickým uložením rozepsaných dotazů v aktuálním prohlížeči.
 - `Ctrl+Enter` / `Cmd+Enter` spustí označený text, případně celý obsah editoru. Jedno spuštění přijímá jeden SQL příkaz nebo celý PL/SQL blok.
+- `F8` spustí pouze příkaz pod kurzorem, i když zabírá více řádků. `F9` postupně spustí všechny příkazy od **začátku aktuálního řádku** do konce editoru. Obě akce mají také tlačítko v liště editoru.
 - Výsledky SELECT i DML s RETURNING zachovávají pořadí a duplicitní názvy sloupců. Prázdný SELECT stále zobrazí hlavičky.
 - Filtrování a řazení načtených řádků, stránkování a export filtrovaného výsledku do CSV. CSV obsahuje ochranu před tabulkovými vzorci a UTF-8 BOM pro Excel.
 - Nastavitelný limit 100 / 1 000 / 10 000 načtených řádků s indikací zkrácení. Filtr, řazení a CSV pracují s načtenou částí výsledku.
@@ -62,6 +63,12 @@ Texty aplikace jsou v samostatných souborech **`shared/locales/cs.json`** a **`
 Volitelné zabezpečení Oracle používá **TCPS** a vyžaduje odpovídající TLS port a konfiguraci důvěry databázového serveru. Není totožné s nativním síťovým šifrováním Oracle přes TCP; to vyžaduje režim Thick. Průzkumník načítá všechny typy objektů aktuálního schématu přes `ALL_OBJECTS` po stránkách bez původního ořezání na 10 000 položek. Partitiony a další podobjekty nejsou samostatnými položkami stromu. Základní kategorie včetně pohledů, triggerů, typů, těl typů a synonym jsou viditelné i s nulovým počtem objektů; další kategorie se zobrazí podle katalogu. Oracle kategorie jsou po připojení sbalené, aby seznam tabulek nezakryl ostatní typy. DDL čte přes `DBMS_METADATA.GET_DDL`, při nedostatečných oprávněních zkusí `ALL_SOURCE`. PL/SQL se posílá jako jeden blok. Režim pouze pro čtení připouští SELECT; pro spuštění PL/SQL a zápisů ho v nastavení profilu vypněte.
 
 Režim čtení využívá SQLite read-only otevření a `query_only`, PostgreSQL read-only transakce a Oracle SELECT kontrolu s read-only transakcí. Pro skutečné omezení oprávnění použijte také databázového uživatele s právem pouze SELECT. V režimu zápisu aplikace používá automatické potvrzení; nenabízí správu vícepříkazových transakcí ani formulář pro bind / OUT parametry.
+
+## Spouštění sady příkazů
+
+Při `F9` se hranice příkazů určují podle středníků mimo řetězce, komentáře a těla bloků. Oracle PL/SQL bloky oddělujte také `/` na samostatném řádku; oddělovač se neposílá do databáze. Rozpoznávají se běžné vnořené PL/SQL bloky a uložené procedury, funkce, balíčky a triggery, PostgreSQL dollar-quoted těla a SQLite triggery `BEGIN … END`. SQL*Plus příkazy jako `SET`, `SPOOL` nebo `@soubor` nejsou implementované.
+
+Každý příkaz se posílá jednotlivě ve stejném připojení a zaznamená se do historie. Editor ukazuje průběh a poslední úspěšný výsledek. První chyba zastaví zbytek sady. Ukončení připojení během běhu zabrání spuštění dalších příkazů; předchozí zápisy mohou být již potvrzené. Chcete-li spustit celý příkaz, i když je kurzor uprostřed jeho víceřádkového zápisu, použijte `F8`; `F9` vždy začíná aktuálním řádkem.
 
 ## Instalace PWA
 

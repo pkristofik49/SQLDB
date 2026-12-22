@@ -3,6 +3,11 @@
 .language-control{display:flex;align-items:center;gap:6px;color:var(--muted)}
 .language-control select{font-size:10px;padding:5px 6px;max-width:95px;background:var(--panel);border-color:var(--line)}
 .theme-toggle{color:var(--muted)}
+.query-error.with-result{flex:0 0 auto;align-items:flex-start;text-align:left;padding:12px 16px;gap:6px;max-height:160px}
+.query-error.with-result>svg{display:none}
+.query-error.with-result h3{font-size:12px}
+.query-error.with-result pre{font-size:10px;overflow:auto;max-height:65px}
+.query-error.with-result>span{font-size:9px}
 @media(max-width:900px){.topbar-right{gap:9px}.preference-controls{gap:5px;padding-right:8px}.language-control{gap:4px}.language-control select{max-width:84px;font-size:9px}}
 @media(max-width:680px){.language-control>svg{display:none}.preference-controls{gap:3px;padding-right:6px}.language-control select{max-width:77px;padding:4px;font-size:9px}.theme-toggle{width:26px}}
 :root[data-theme="light"] .run-button kbd{color:#fff;background:#ffffff1a;border-color:#ffffff55}

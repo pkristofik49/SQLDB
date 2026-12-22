@@ -239,5 +239,14 @@
   "objects.job": "Úlohy",
   "objects.program": "Programy",
   "objects.schedule": "Plány",
-  "editor.welcomeComment": "Prostor pro vaše nápady. Začněte dotazem."
+  "editor.welcomeComment": "Prostor pro vaše nápady. Začněte dotazem.",
+  "editor.runCurrent": "Spustit příkaz pod kurzorem (F8)",
+  "editor.runFromLine": "Spustit sadu od aktuálního řádku (F9)",
+  "editor.noStatements": "Na tomto místě není žádný SQL příkaz.",
+  "editor.scriptProgress": "Příkaz {current} / {total}",
+  "editor.scriptCompleted": "Dokončeno příkazů: {count}. Zobrazen je poslední výsledek.",
+  "editor.scriptStopped": "Sada zastavena u příkazu {current} z {total}.",
+  "help.f8": "spustí jeden příkaz pod kurzorem.",
+  "help.f9": "spustí sadu od začátku aktuálního řádku do konce editoru. Příkazy oddělujte středníkem, PL/SQL bloky také lomítkem / na samostatném řádku. Při chybě se sada zastaví; předchozí zápisy mohou být již potvrzené. Každý příkaz je v historii a Výsledky zobrazují poslední úspěšný výsledek.",
+  "editor.lastSuccessful": "Zobrazen je výsledek posledního úspěšného příkazu."
 }
