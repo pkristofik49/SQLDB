@@ -1,3 +1,4 @@
+import { translate } from '../shared/i18n.js';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -41,12 +42,12 @@ export function createStore(directory = dataDir) {
 export function validateProfile(input, id = randomUUID()) {
   const text = (value, max = 250) => typeof value === 'string' ? value.trim().slice(0, max) : '';
   const name = text(input.name, 80);
-  if (!name) throw new Error('Zadejte název připojení.');
-  if (!['sqlite', 'postgres', 'oracle'].includes(input.type)) throw new Error('Nepodporovaný typ databáze.');
+  if (!name) throw new Error(translate('cs', 'error.connectionName'));
+  if (!['sqlite', 'postgres', 'oracle'].includes(input.type)) throw new Error(translate('cs', 'error.databaseType'));
   const profile = { id, name, type: input.type, readOnly: input.readOnly !== false, color: ['green', 'blue', 'orange', 'purple'].includes(input.color) ? input.color : 'green' };
   if (input.type === 'sqlite') {
     profile.filename = text(input.filename, 2000);
-    if (!profile.filename) throw new Error('Zadejte cestu k existující SQLite databázi na serveru.');
+    if (!profile.filename) throw new Error(translate('cs', 'error.sqlitePath'));
   } else {
     profile.host = text(input.host);
     profile.port = Number(input.port || (input.type === 'postgres' ? 5432 : 1521));
@@ -54,12 +55,12 @@ export function validateProfile(input, id = randomUUID()) {
     profile.username = text(input.username);
     profile.ssl = input.ssl === true;
     if (input.type === 'oracle') {
-      if (input.oracleMode !== undefined && !['thin','thick'].includes(input.oracleMode)) throw new Error('Nepodporovaný režim Oracle. Vyberte Thin nebo Thick.');
+      if (input.oracleMode !== undefined && !['thin','thick'].includes(input.oracleMode)) throw new Error(translate('cs', 'error.oracleMode'));
       profile.oracleMode = input.oracleMode || 'thin';
       profile.oracleClientLibDir = text(input.oracleClientLibDir, 2000);
     }
-    if (!profile.host || !profile.database || !profile.username) throw new Error('Vyplňte server, databázi / service name a uživatele.');
-    if (!Number.isInteger(profile.port) || profile.port < 1 || profile.port > 65535) throw new Error('Port musí být v rozsahu 1 až 65535.');
+    if (!profile.host || !profile.database || !profile.username) throw new Error(translate('cs', 'error.connectionFields'));
+    if (!Number.isInteger(profile.port) || profile.port < 1 || profile.port > 65535) throw new Error(translate('cs', 'error.port'));
   }
   return profile;
 }

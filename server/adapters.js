@@ -1,3 +1,4 @@
+import { translate } from '../shared/i18n.js';
 import { DatabaseSync } from 'node:sqlite';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -19,7 +20,7 @@ export async function connectAdapter(profile, password) {
   let db;
   if (profile.type === 'sqlite') {
     const filename = resolve(profile.filename);
-    if (!existsSync(filename)) throw new Error('Soubor SQLite neexistuje. Zadejte cestu na počítači, kde běží SQLDB server.');
+    if (!existsSync(filename)) throw new Error(translate('cs', 'error.sqliteMissing'));
     db = new DatabaseSync(filename, { readOnly: profile.readOnly, timeout: 5000, allowExtension: false });
     db.exec('PRAGMA foreign_keys=ON');
   } else if (profile.type === 'postgres') {
@@ -39,7 +40,7 @@ export async function connectAdapter(profile, password) {
       if (profile.readOnly) db.exec('PRAGMA query_only=ON');
       const statement = db.prepare(sql);
       const tail = sql.slice(statement.sourceSQL.length).replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\r\n]*/g, '').trim();
-      if (tail) throw new Error('Spouštějte vždy jeden SQL příkaz nebo označte konkrétní příkaz v editoru.');
+      if (tail) throw new Error(translate('cs', 'error.singleStatement'));
       statement.setReadBigInts(true);
       statement.setReturnArrays(true);
       const columns = statement.columns().map(c => ({ name:c.name, type:c.type || '' }));
@@ -68,7 +69,7 @@ export async function connectAdapter(profile, password) {
     // Oracle receives the entire PL/SQL block, including its terminating semicolon.
     const leading = sql.replace(/^(?:\s|--[^\r\n]*(?:\r?\n|$)|\/\*[\s\S]*?\*\/)+/, '');
     const text = /^(?:BEGIN|DECLARE|CREATE\s+(?:OR\s+REPLACE\s+)?(?:PACKAGE|PROCEDURE|FUNCTION|TRIGGER))\b/i.test(leading) ? sql.replace(/\s*\/\s*$/, '') : sql.replace(/;\s*$/, '');
-    if (profile.readOnly && (await db.getStatementInfo(text)).statementType !== oracledb.STMT_TYPE_SELECT) throw new Error('Připojení je pouze pro čtení. Povoleny jsou jen SELECT dotazy.');
+    if (profile.readOnly && (await db.getStatementInfo(text)).statementType !== oracledb.STMT_TYPE_SELECT) throw new Error(translate('cs', 'error.readOnly'));
     if (profile.readOnly) await db.execute('SET TRANSACTION READ ONLY');
     try {
       const result = await db.execute(text, binds, {
@@ -103,7 +104,7 @@ export async function connectAdapter(profile, password) {
     const exists = profile.type === 'oracle'
       ? await oracleObjectExists(records, object)
       : (await objects()).some(o => o.schema === object.schema && o.name === object.name && o.type === object.type);
-    if (!exists) throw new Error('Objekt již neexistuje nebo k němu nemáte přístup.');
+    if (!exists) throw new Error(translate('cs', 'error.objectGone'));
     let columns = [], definition = '';
     if (profile.type === 'sqlite') {
       const rows = await records('SELECT sql FROM sqlite_schema WHERE name = ? AND upper(type) = ?', [object.name, object.type]);

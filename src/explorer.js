@@ -1,32 +1,34 @@
+import { translate } from '../shared/i18n.js';
+
 export const objectKinds = {
-  TABLE:{label:'Tabulky',icon:'Table2'},
-  VIEW:{label:'Pohledy',icon:'Eye'},
-  'MATERIALIZED VIEW':{label:'Materializované pohledy',icon:'Eye'},
-  TRIGGER:{label:'Triggery',icon:'Zap'},
-  INDEX:{label:'Indexy',icon:'KeyRound'},
-  SEQUENCE:{label:'Sekvence',icon:'ListTree'},
-  SYNONYM:{label:'Synonyma',icon:'ArrowUpRight'},
-  PACKAGE:{label:'Balíčky',icon:'Layers'},
-  'PACKAGE BODY':{label:'Těla balíčků',icon:'Layers'},
-  PROCEDURE:{label:'Procedury',icon:'Code2'},
-  FUNCTION:{label:'Funkce',icon:'Braces'},
-  TYPE:{label:'Typy',icon:'Braces'},
-  'TYPE BODY':{label:'Těla typů',icon:'Braces'},
-  'DATABASE LINK':{label:'Databázové odkazy',icon:'Plug'},
-  DIRECTORY:{label:'Adresáře',icon:'FolderOpen'},
-  'JAVA SOURCE':{label:'Java zdrojové kódy',icon:'FileCode2'},
-  'JAVA CLASS':{label:'Java třídy',icon:'FileCode2'},
-  'JAVA RESOURCE':{label:'Java prostředky',icon:'FileCode2'},
-  LIBRARY:{label:'Knihovny',icon:'BookOpen'},
-  JOB:{label:'Úlohy',icon:'Clock3'},
-  PROGRAM:{label:'Programy',icon:'Code2'},
-  SCHEDULE:{label:'Plány',icon:'Clock3'},
+  TABLE:{labelKey:'objects.table',icon:'Table2'},
+  VIEW:{labelKey:'objects.view',icon:'Eye'},
+  'MATERIALIZED VIEW':{labelKey:'objects.materialized_view',icon:'Eye'},
+  TRIGGER:{labelKey:'objects.trigger',icon:'Zap'},
+  INDEX:{labelKey:'objects.index',icon:'KeyRound'},
+  SEQUENCE:{labelKey:'objects.sequence',icon:'ListTree'},
+  SYNONYM:{labelKey:'objects.synonym',icon:'ArrowUpRight'},
+  PACKAGE:{labelKey:'objects.package',icon:'Layers'},
+  'PACKAGE BODY':{labelKey:'objects.package_body',icon:'Layers'},
+  PROCEDURE:{labelKey:'objects.procedure',icon:'Code2'},
+  FUNCTION:{labelKey:'objects.function',icon:'Braces'},
+  TYPE:{labelKey:'objects.type',icon:'Braces'},
+  'TYPE BODY':{labelKey:'objects.type_body',icon:'Braces'},
+  'DATABASE LINK':{labelKey:'objects.database_link',icon:'Plug'},
+  DIRECTORY:{labelKey:'objects.directory',icon:'FolderOpen'},
+  'JAVA SOURCE':{labelKey:'objects.java_source',icon:'FileCode2'},
+  'JAVA CLASS':{labelKey:'objects.java_class',icon:'FileCode2'},
+  'JAVA RESOURCE':{labelKey:'objects.java_resource',icon:'FileCode2'},
+  LIBRARY:{labelKey:'objects.library',icon:'BookOpen'},
+  JOB:{labelKey:'objects.job',icon:'Clock3'},
+  PROGRAM:{labelKey:'objects.program',icon:'Code2'},
+  SCHEDULE:{labelKey:'objects.schedule',icon:'Clock3'},
 };
 const defaultOracleTypes = ['TABLE','VIEW','MATERIALIZED VIEW','TRIGGER','INDEX','SEQUENCE','SYNONYM','PACKAGE','PACKAGE BODY','PROCEDURE','FUNCTION','TYPE','TYPE BODY'];
 
-export function buildObjectTree(objects, { databaseType = '', search = '' } = {}) {
-  const term = search.trim().toLocaleLowerCase('cs');
-  const matches = text => !term || text.toLocaleLowerCase('cs').includes(term);
+export function buildObjectTree(objects, { databaseType = '', search = '', locale = 'cs' } = {}) {
+  const term = search.trim().toLocaleLowerCase(locale);
+  const matches = text => !term || text.toLocaleLowerCase(locale).includes(term);
   const schemas = new Map();
   const group = (schema, type) => {
     if (!schemas.has(schema)) schemas.set(schema, new Map());
@@ -36,12 +38,12 @@ export function buildObjectTree(objects, { databaseType = '', search = '' } = {}
   if (databaseType === 'oracle') {
     for (const schema of new Set(objects.map(object => object.schema))) {
       for (const type of defaultOracleTypes) {
-        if (matches(`${schema} ${type} ${objectKinds[type].label}`)) group(schema, type);
+        if (matches(`${schema} ${type} ${translate(locale,objectKinds[type].labelKey)}`)) group(schema, type);
       }
     }
   }
   for (const object of objects) {
-    if (matches(`${object.schema}.${object.name} ${object.type} ${objectKinds[object.type]?.label || ''}`)) {
+    if (matches(`${object.schema}.${object.name} ${object.type} ${objectKinds[object.type] ? translate(locale,objectKinds[object.type].labelKey) : ''}`)) {
       group(object.schema, object.type).push(object);
     }
   }
@@ -49,5 +51,5 @@ export function buildObjectTree(objects, { databaseType = '', search = '' } = {}
   const rank = type => order.includes(type) ? order.indexOf(type) : order.length;
   return [...schemas].map(([name, groups]) => ({ name, groups:[...groups]
     .sort(([a],[b]) => rank(a)-rank(b) || a.localeCompare(b))
-    .map(([type,items]) => ({ type, items:items.sort((a,b) => a.name.localeCompare(b.name)) })) }));
+    .map(([type,items]) => ({ type, items:items.sort((a,b) => a.name.localeCompare(b.name,locale)) })) }));
 }

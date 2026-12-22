@@ -1,3 +1,4 @@
+import { t } from './preferences';
 export async function api(path, options = {}) {
   let response;
   try {
@@ -7,11 +8,11 @@ export async function api(path, options = {}) {
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
     });
   } catch {
-    throw new Error('Server není dostupný. Zkontrolujte připojení a spuštění SQLDB serveru.');
+    throw new Error(t('error.serverUnavailable'));
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error = new Error(data.error || `Požadavek selhal (${response.status}).`);
+    const error = new Error(data.error || t('error.http', { status: response.status }));
     error.status = response.status;
     throw error;
   }

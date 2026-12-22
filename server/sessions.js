@@ -1,3 +1,4 @@
+import { translate } from '../shared/i18n.js';
 import { fork } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 
@@ -13,7 +14,7 @@ export function createSessions({ timeout = 30000 } = {}) {
     const session = sessions.get(id);
     if (!session) return;
     sessions.delete(id);
-    for (const pending of session.pending.values()) { clearTimeout(pending.timer); pending.reject(new Error('Připojení bylo ukončeno. Připojte se znovu.')); }
+    for (const pending of session.pending.values()) { clearTimeout(pending.timer); pending.reject(new Error(translate('cs', 'error.sessionClosed'))); }
     session.pending.clear();
     session.worker.kill();
     return session.closed;
@@ -22,7 +23,7 @@ export function createSessions({ timeout = 30000 } = {}) {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         session.pending.delete(id);
-        reject(new Error('Překročen časový limit. Připojení bylo ukončeno; připojte se znovu. Stav případného zápisu ověřte v databázi.'));
+        reject(new Error(translate('cs', 'error.timeout')));
         close(session.id);
       }, duration);
       session.pending.set(id, { resolve, reject, timer });
@@ -30,7 +31,7 @@ export function createSessions({ timeout = 30000 } = {}) {
   }
   return {
     async open(profile, password) {
-      if (sessions.size >= 12) throw new Error('Dosažen limit 12 připojení. Odpojte nepoužívaná připojení.');
+      if (sessions.size >= 12) throw new Error(translate('cs', 'error.connectionLimit'));
       const id = randomUUID();
       // A child process can be killed even while SQLite is inside a native call.
       const worker = fork(new URL('./worker.js', import.meta.url), [], { stdio:['ignore','ignore','pipe','ipc'], serialization:'advanced', windowsHide:true });
@@ -58,8 +59,8 @@ export function createSessions({ timeout = 30000 } = {}) {
     get: id => sessions.get(id),
     async call(id, method, ...args) {
       const session = sessions.get(id);
-      if (!session) { const error = new Error('Připojení vypršelo. Připojte se znovu.'); error.status = 410; throw error; }
-      if (session.busy) { const error = new Error('Na tomto připojení již běží operace. Počkejte na její dokončení.'); error.status = 409; throw error; }
+      if (!session) { const error = new Error(translate('cs', 'error.expired')); error.status = 410; throw error; }
+      if (session.busy) { const error = new Error(translate('cs', 'error.busy')); error.status = 409; throw error; }
       session.busy = true;
       session.lastUsed = Date.now();
       const messageId = randomUUID();

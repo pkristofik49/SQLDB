@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../preferences';
 import { computed, ref, watch, nextTick } from 'vue';
 const props = defineProps({ modelValue:String, disabled:Boolean });
 const emit = defineEmits(['update:modelValue','run']);
@@ -37,7 +38,7 @@ defineExpose({ getSelection:() => input.value?.value.slice(input.value.selection
 <template>
   <div class="editor-body">
     <div ref="gutter" class="line-numbers" aria-hidden="true"><div v-for="n in lines" :key="n">{{ n }}</div></div>
-    <div class="code-container"><pre ref="highlight" class="code-highlight" aria-hidden="true" v-html="html"></pre><textarea ref="input" :value="modelValue" class="code-input" aria-label="SQL editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" :readonly="disabled" @input="emit('update:modelValue', $event.target.value); cursor()" @scroll="sync" @keydown="keydown" @click="cursor" @keyup="cursor" @select="cursor"></textarea></div>
-    <div class="editor-cursor">Řádek {{ position.line }}, sloupec {{ position.column }}<span>UTF-8</span><span>SQL</span></div>
+    <div class="code-container"><pre ref="highlight" class="code-highlight" aria-hidden="true" v-html="html"></pre><textarea ref="input" :value="modelValue" class="code-input" :aria-label="t('editor.title')" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" :readonly="disabled" @input="emit('update:modelValue', $event.target.value); cursor()" @scroll="sync" @keydown="keydown" @click="cursor" @keyup="cursor" @select="cursor"></textarea></div>
+    <div class="editor-cursor">{{ t('editor.position', { line:position.line,column:position.column }) }}<span>UTF-8</span><span>SQL</span></div>
   </div>
 </template>

@@ -1,6 +1,6 @@
 # SQLDB
 
-Český databázový workspace ve Vue 3. Procházení Oracle, PostgreSQL a SQLite, SQL editor a instalace na plochu jako PWA. Součástí je skutečná ukázková SQLite databáze e-shopu s tabulkami, pohledy, indexy a triggerem.
+Databázový workspace ve Vue 3 v češtině a angličtině, se světlým a tmavým vzhledem. Procházení Oracle, PostgreSQL a SQLite, SQL editor a instalace na plochu jako PWA. Součástí je skutečná ukázková SQLite databáze e-shopu s tabulkami, pohledy, indexy a triggerem.
 
 ## Spuštění
 
@@ -33,7 +33,7 @@ Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu s
 ## Funkce
 
 - Vytváření, úpravy a odstranění uložených připojení. Heslo se zadává při připojení a zůstává pouze v paměti serverového procesu.
-- PostgreSQL, Oracle v Thin režimu a SQLite přes vestavěný `node:sqlite`.
+- PostgreSQL, Oracle v režimech Thin / Thick a SQLite přes vestavěný `node:sqlite`.
 - SQL editor se zvýrazněním syntaxe, záložkami a automatickým uložením rozepsaných dotazů v aktuálním prohlížeči.
 - `Ctrl+Enter` / `Cmd+Enter` spustí označený text, případně celý obsah editoru. Jedno spuštění přijímá jeden SQL příkaz nebo celý PL/SQL blok.
 - Výsledky SELECT i DML s RETURNING zachovávají pořadí a duplicitní názvy sloupců. Prázdný SELECT stále zobrazí hlavičky.
@@ -44,6 +44,12 @@ Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu s
 - Trvalý log posledních 500 SQL příkazů včetně chyb, délky běhu a počtu řádků. Dotaz lze z historie znovu otevřít.
 - Výchozí režim pouze pro čtení, volitelné zápisy s automatickým potvrzením, ukončení připojení při dlouhém dotazu.
 - Responzivní rozhraní a instalovatelná PWA s lokálními fonty a ikonami.
+
+## Jazyk a vzhled
+
+V horní liště je volba **Čeština / English** a tlačítko se sluncem nebo měsícem pro **světlý / tmavý režim**. Změny jsou okamžité a nevyžadují nové databázové připojení. Volby se ukládají do `localStorage` jako `sqldb-locale` a `sqldb-theme` a fungují i offline. Výchozí nastavení je čeština a tmavý vzhled.
+
+Texty aplikace jsou v samostatných souborech **`shared/locales/cs.json`** a **`shared/locales/en.json`** se shodnými klíči. Překlady podporují parametry jako `{name}` a `{count}`. Společná logika je v `shared/i18n.js`, předvolby rozhraní v `src/preferences.js` a světlá paleta v `src/themes.css`. Aplikační hlášení z API se překládají při zobrazení; původní databázové chyby zůstávají beze změny. Názvy uživatelských připojení, objektů, data a uložené SQL se nepřekládají.
 
 ## Připojení databází
 

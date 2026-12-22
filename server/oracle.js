@@ -1,3 +1,4 @@
+import { translate } from '../shared/i18n.js';
 import oracledb from 'oracledb';
 
 export async function connectOracle(profile, password, driver = oracledb) {
@@ -7,7 +8,7 @@ export async function connectOracle(profile, password, driver = oracledb) {
     if (profile.oracleClientLibDir) options.libDir = profile.oracleClientLibDir;
     try { driver.initOracleClient(options); }
     catch (error) {
-      throw new Error(`Oracle Client se nepodařilo načíst. Ověřte cestu ke knihovnám a shodnou architekturu Node.js a Oracle Clientu. ${error.message}`);
+      throw new Error(`${translate('cs','error.oracleClient')} ${error.message}`);
     }
   }
   const host = profile.host.includes(':') && !profile.host.startsWith('[') ? `[${profile.host}]` : profile.host;
@@ -18,7 +19,7 @@ export async function connectOracle(profile, password, driver = oracledb) {
     });
   } catch (error) {
     if (error.code === 'NJS-116' || error.message?.startsWith('NJS-116:')) {
-      throw new Error(`${error.message}\nV nastavení připojení vyberte režim Oracle Thick a zadejte cestu k nainstalovanému Oracle Clientu. Heslo ani účet v databázi není nutné měnit.`);
+      throw new Error(`${error.message}\n${translate('cs','error.oracleThick')}`);
     }
     throw error;
   }
