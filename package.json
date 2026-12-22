@@ -18,6 +18,7 @@
     "@fontsource/dm-sans": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@lucide/vue": "^1.95.0",
+    "exceljs": "^4.4.0",
     "express": "^5.1.0",
     "oracledb": "^6.10.0",
     "pg": "^8.16.0",

@@ -38,13 +38,22 @@ Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu s
 - `Ctrl+Enter` / `Cmd+Enter` spustí označený text, případně celý obsah editoru. Jedno spuštění přijímá jeden SQL příkaz nebo celý PL/SQL blok.
 - `F8` spustí pouze příkaz pod kurzorem, i když zabírá více řádků. `F9` postupně spustí všechny příkazy od **začátku aktuálního řádku** do konce editoru. Obě akce mají také tlačítko v liště editoru.
 - Výsledky SELECT i DML s RETURNING zachovávají pořadí a duplicitní názvy sloupců. Prázdný SELECT stále zobrazí hlavičky.
-- Filtrování a řazení načtených řádků, stránkování a export filtrovaného výsledku do CSV. CSV obsahuje ochranu před tabulkovými vzorci a UTF-8 BOM pro Excel.
-- Nastavitelný limit 100 / 1 000 / 10 000 načtených řádků s indikací zkrácení. Filtr, řazení a CSV pracují s načtenou částí výsledku.
+- Filtrování a řazení načtených řádků, stránkování a export filtrovaného výsledku do CSV, JSON, XML nebo Excelu (.xlsx).
+- Nastavitelný limit 100 / 1 000 / 10 000 načtených řádků s indikací zkrácení. Filtr, řazení a exporty pracují s načtenou částí výsledku.
 - Průzkumník schémat a objektů se sloupci, datovými typy, primárními klíči, NULL a výchozími hodnotami. Tlačítko Zobrazit data připraví a spustí SELECT.
 - Definice tabulek, pohledů, triggerů, funkcí, procedur, indexů a Oracle packages podle možností a oprávnění databáze.
 - Trvalý log posledních 500 SQL příkazů včetně chyb, délky běhu a počtu řádků. Dotaz lze z historie znovu otevřít.
 - Výchozí režim pouze pro čtení, volitelné zápisy s automatickým potvrzením, ukončení připojení při dlouhém dotazu.
 - Responzivní rozhraní a instalovatelná PWA s lokálními fonty a ikonami.
+
+## Export výsledků
+
+Vedle filtru výsledků vyberte **CSV, JSON, XML nebo Excel (.xlsx)** a klikněte na **Exportovat**. Export obsahuje všechny načtené řádky odpovídající filtru ve zvoleném pořadí, včetně řádků na dalších stránkách tabulky. Další řádky nad nastaveným limitem SQL dotazu se automaticky nedotahují. Soubory vznikají přímo v prohlížeči a export funguje i offline, pokud jsou výsledky již načtené; Excel knihovna se cachuje s PWA.
+
+- **CSV:** oddělovač středník, UTF-8 BOM a ochrana před vyhodnocením textových hodnot jako vzorců.
+- **JSON:** objekt `{ "columns": [{ "name": "id", "type": "INTEGER" }], "rows": [[1]] }`. Poziční řádky zachovávají duplicitní názvy sloupců, čísla, boolean, NULL i vnořené JSON hodnoty. Prázdný výsledek stále obsahuje metadata sloupců.
+- **XML:** kořen `result`, metadata v `columns/column` a data v `rows/row/cell`. Buňky odkazují na pořadí sloupce atributem `column`; `xsi:nil="true"` označuje NULL. Hodnoty mají datový typ a XML znaky se escapují. Pro text nepovolený v XML 1.0 se použije JSON zápis s atributem `encoding="json"`, u neobvyklých názvů sloupců `nameEncoding="json"`.
+- **Excel:** skutečný soubor `.xlsx` s hlavičkou, automatickým filtrem a připnutým prvním řádkem. Čísla a boolean zůstávají typované, velká celočíselná ID se ukládají jako text kvůli přesnosti Excelu. Texty začínající `=` zůstávají textem. Při překročení limitu Excelu pro délku buňky nebo nepodporovaných řídicích znacích se zobrazí chyba; hodnoty se tiše nezkracují. Pro taková data lze zvolit JSON nebo XML.
 
 ## Jazyk a vzhled
 

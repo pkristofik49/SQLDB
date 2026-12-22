@@ -7,7 +7,7 @@ test('actual SQLite query, filtering, CSV, explorer, SQL errors and history', as
   await expect(page.getByRole('cell',{name:'Anna Nováková',exact:true})).toBeVisible();
   await page.getByRole('textbox',{name:'Filtrovat výsledky',exact:true}).fill('Brno');
   await expect(page.getByRole('cell',{name:'Brno',exact:true})).toHaveCount(2);
-  const download=page.waitForEvent('download'); await page.getByRole('button',{name:'CSV',exact:true}).click();
+  const download=page.waitForEvent('download'); await page.getByRole('button',{name:'Exportovat',exact:true}).click();
   expect((await download).suggestedFilename()).toMatch(/\.csv$/);
   await page.getByRole('button',{name:'customers',exact:true}).click();
   await expect(page.getByRole('heading',{name:'customers.'})).toBeVisible();

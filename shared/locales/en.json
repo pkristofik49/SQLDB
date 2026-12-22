@@ -248,5 +248,13 @@
   "editor.scriptStopped": "Script stopped at statement {current} of {total}.",
   "help.f8": "runs the statement under the cursor.",
   "help.f9": "runs statements from the start of the current line to the end of the editor. Separate statements with semicolons and PL/SQL blocks with / on its own line. The script stops on error; earlier writes may already be committed. Every statement is logged and Results shows the last successful result.",
-  "editor.lastSuccessful": "Showing the result of the last successful statement."
+  "editor.lastSuccessful": "Showing the result of the last successful statement.",
+  "export.format": "Export format",
+  "export.download": "Export",
+  "export.preparing": "Preparing…",
+  "export.failed": "Could not create the export. Please try again.",
+  "export.unsupported": "Unsupported export format.",
+  "export.excelSizeLimit": "The result exceeds Excel's row or column limit. Use JSON or XML.",
+  "export.excelTextLimit": "The cell at row {row}, column {column} exceeds Excel's 32,767-character limit. Use JSON or XML.",
+  "export.excelInvalidText": "The cell at row {row}, column {column} contains characters unsupported by this Excel export. Use JSON or XML."
 }

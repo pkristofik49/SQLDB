@@ -248,5 +248,13 @@
   "editor.scriptStopped": "Sada zastavena u příkazu {current} z {total}.",
   "help.f8": "spustí jeden příkaz pod kurzorem.",
   "help.f9": "spustí sadu od začátku aktuálního řádku do konce editoru. Příkazy oddělujte středníkem, PL/SQL bloky také lomítkem / na samostatném řádku. Při chybě se sada zastaví; předchozí zápisy mohou být již potvrzené. Každý příkaz je v historii a Výsledky zobrazují poslední úspěšný výsledek.",
-  "editor.lastSuccessful": "Zobrazen je výsledek posledního úspěšného příkazu."
+  "editor.lastSuccessful": "Zobrazen je výsledek posledního úspěšného příkazu.",
+  "export.format": "Formát exportu",
+  "export.download": "Exportovat",
+  "export.preparing": "Příprava…",
+  "export.failed": "Export se nepodařilo vytvořit. Zkuste to znovu.",
+  "export.unsupported": "Nepodporovaný formát exportu.",
+  "export.excelSizeLimit": "Výsledek překračuje maximální počet řádků nebo sloupců Excelu. Použijte JSON nebo XML.",
+  "export.excelTextLimit": "Buňka na řádku {row}, ve sloupci {column} přesahuje limit Excelu 32 767 znaků. Použijte JSON nebo XML.",
+  "export.excelInvalidText": "Buňka na řádku {row}, ve sloupci {column} obsahuje znaky nepodporované tímto exportem do Excelu. Použijte JSON nebo XML."
 }
