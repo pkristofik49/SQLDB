@@ -1,0 +1,134 @@
+import { DatabaseSync } from 'node:sqlite';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import pg from 'pg';
+import oracledb from 'oracledb';
+
+const quote = value => `"${value.replaceAll('"', '""')}"`;
+const scalar = value => {
+  if (typeof value === 'bigint') return value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= BigInt(Number.MIN_SAFE_INTEGER) ? Number(value) : value.toString();
+  if (value instanceof Uint8Array) return `[BLOB ${value.length} B]`;
+  if (value instanceof Date) return value.toISOString();
+  return value;
+};
+const normalize = result => ({ ...result, rows: result.rows.map(row => row.map(scalar)) });
+
+export async function connectAdapter(profile, password) {
+  let db;
+  if (profile.type === 'sqlite') {
+    const filename = resolve(profile.filename);
+    if (!existsSync(filename)) throw new Error('Soubor SQLite neexistuje. Zadejte cestu na počítači, kde běží SQLDB server.');
+    db = new DatabaseSync(filename, { readOnly: profile.readOnly, timeout: 5000, allowExtension: false });
+    db.exec('PRAGMA foreign_keys=ON');
+  } else if (profile.type === 'postgres') {
+    db = new pg.Client({ host:profile.host, port:profile.port, database:profile.database, user:profile.username, password,
+      ssl:profile.ssl ? { rejectUnauthorized:true } : false, connectionTimeoutMillis:10000, statement_timeout:25000,
+      application_name:'SQLDB' });
+    db.on('error', () => {});
+    await db.connect();
+    if (profile.readOnly) await db.query('SET default_transaction_read_only = on');
+  } else {
+    const host = profile.host.includes(':') ? `[${profile.host}]` : profile.host;
+    db = await oracledb.getConnection({ user:profile.username, password,
+      connectString:`${profile.ssl ? 'tcps' : 'tcp'}://${host}:${profile.port}/${profile.database}?connect_timeout=10` });
+    db.callTimeout = 25000;
+  }
+
+  async function execute(sql, limit = 1000, binds = []) {
+    if (profile.type === 'sqlite') {
+      if (profile.readOnly) db.exec('PRAGMA query_only=ON');
+      const statement = db.prepare(sql);
+      const tail = sql.slice(statement.sourceSQL.length).replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\r\n]*/g, '').trim();
+      if (tail) throw new Error('Spouštějte vždy jeden SQL příkaz nebo označte konkrétní příkaz v editoru.');
+      statement.setReadBigInts(true);
+      statement.setReturnArrays(true);
+      const columns = statement.columns().map(c => ({ name:c.name, type:c.type || '' }));
+      if (columns.length) {
+        const rows = [];
+        for (const row of statement.iterate(...binds)) { rows.push(row); if (rows.length > limit) break; }
+        return normalize({ columns, rows:rows.slice(0, limit), rowCount:Math.min(rows.length, limit), truncated:rows.length > limit });
+      }
+      const result = statement.run(...binds);
+      return { columns:[], rows:[], rowCount:Number(result.changes), truncated:false };
+    }
+    if (profile.type === 'postgres') {
+      if (profile.readOnly) await db.query('BEGIN READ ONLY');
+      try { return await new Promise((resolveQuery, reject) => {
+        const rows = [];
+        const query = new pg.Query({ text:sql, values:binds, rowMode:'array', queryMode:'extended' });
+        query.on('row', row => { if (rows.length <= limit) rows.push(row); });
+        query.on('error', reject);
+        query.on('end', result => resolveQuery(normalize({
+          columns:result.fields.map(f => ({ name:f.name, type:String(f.dataTypeID) })),
+          rows:rows.slice(0, limit), rowCount:result.rowCount ?? 0, truncated:rows.length > limit,
+        })));
+        db.query(query);
+      }); } finally { if (profile.readOnly) await db.query('ROLLBACK'); }
+    }
+    // Oracle receives the entire PL/SQL block, including its terminating semicolon.
+    const leading = sql.replace(/^(?:\s|--[^\r\n]*(?:\r?\n|$)|\/\*[\s\S]*?\*\/)+/, '');
+    const text = /^(?:BEGIN|DECLARE|CREATE\s+(?:OR\s+REPLACE\s+)?(?:PACKAGE|PROCEDURE|FUNCTION|TRIGGER))\b/i.test(leading) ? sql.replace(/\s*\/\s*$/, '') : sql.replace(/;\s*$/, '');
+    if (profile.readOnly && (await db.getStatementInfo(text)).statementType !== oracledb.STMT_TYPE_SELECT) throw new Error('Připojení je pouze pro čtení. Povoleny jsou jen SELECT dotazy.');
+    if (profile.readOnly) await db.execute('SET TRANSACTION READ ONLY');
+    try {
+      const result = await db.execute(text, binds, {
+        outFormat:oracledb.OUT_FORMAT_ARRAY, resultSet:true, autoCommit:!profile.readOnly,
+        fetchTypeHandler: metadata => [oracledb.DB_TYPE_CLOB,oracledb.DB_TYPE_NCLOB].includes(metadata.dbType) ? { type:oracledb.STRING } : metadata.dbType === oracledb.DB_TYPE_BLOB ? { type:oracledb.BUFFER } : undefined,
+      });
+      try {
+        const rows = result.resultSet ? await result.resultSet.getRows(limit + 1) : [];
+        return normalize({ columns:(result.metaData || []).map(c => ({ name:c.name, type:c.dbTypeName || '' })),
+          rows:rows.slice(0, limit), rowCount:result.resultSet ? Math.min(rows.length, limit) : (result.rowsAffected || 0), truncated:rows.length > limit });
+      } finally { if (result.resultSet) await result.resultSet.close(); }
+    } finally { if (profile.readOnly) await db.rollback(); }
+  }
+
+  const records = async (sql, binds = [], limit = 10000) => {
+    const result = await execute(sql, limit, binds);
+    return result.rows.map(row => Object.fromEntries(result.columns.map((c,i) => [c.name.toLowerCase(), row[i]])));
+  };
+  async function objects() {
+    if (profile.type === 'sqlite') return records(`SELECT 'main' AS schema, name, upper(type) AS type FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name`);
+    if (profile.type === 'postgres') return records(`
+      SELECT n.nspname AS schema, c.relname AS name, CASE c.relkind WHEN 'r' THEN 'TABLE' WHEN 'p' THEN 'TABLE' WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'S' THEN 'SEQUENCE' WHEN 'i' THEN 'INDEX' END AS type
+      FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE c.relkind IN ('r','p','v','m','S','i') AND n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%'
+      UNION ALL SELECT n.nspname, p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', CASE p.prokind WHEN 'p' THEN 'PROCEDURE' ELSE 'FUNCTION' END
+      FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prokind IN ('f','p')
+      UNION ALL SELECT n.nspname, t.tgname || ' ON ' || c.relname, 'TRIGGER' FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE NOT t.tgisinternal AND n.nspname NOT IN ('pg_catalog','information_schema') ORDER BY 1,3,2`);
+    return records(`SELECT owner AS "schema", object_name AS "name", object_type AS "type" FROM all_objects
+      WHERE owner=SYS_CONTEXT('USERENV','CURRENT_SCHEMA') AND object_type IN ('TABLE','VIEW','MATERIALIZED VIEW','TRIGGER','PACKAGE','PACKAGE BODY','PROCEDURE','FUNCTION','SEQUENCE','INDEX','TYPE') ORDER BY object_type,object_name`);
+  }
+
+  async function details(object) {
+    const all = await objects();
+    if (!all.some(o => o.schema === object.schema && o.name === object.name && o.type === object.type)) throw new Error('Objekt již neexistuje nebo k němu nemáte přístup.');
+    let columns = [], definition = '';
+    if (profile.type === 'sqlite') {
+      const rows = await records('SELECT sql FROM sqlite_schema WHERE name = ? AND upper(type) = ?', [object.name, object.type]);
+      definition = rows[0]?.sql || '';
+      if (['TABLE','VIEW'].includes(object.type)) columns = (await records('SELECT * FROM pragma_table_xinfo(?)', [object.name])).map(c => ({ name:c.name, type:c.type, nullable:!c.notnull && !c.pk, primaryKey:!!c.pk, defaultValue:c.dflt_value }));
+    } else if (profile.type === 'postgres') {
+      if (['TABLE','VIEW','MATERIALIZED VIEW'].includes(object.type)) {
+        columns = (await records(`SELECT a.attname AS name, format_type(a.atttypid,a.atttypmod) AS type, NOT a.attnotnull AS nullable,
+          EXISTS(SELECT 1 FROM pg_index i WHERE i.indrelid=c.oid AND i.indisprimary AND a.attnum=ANY(i.indkey)) AS "primaryKey", pg_get_expr(d.adbin,d.adrelid) AS "defaultValue"
+          FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+          LEFT JOIN pg_attrdef d ON d.adrelid=c.oid AND d.adnum=a.attnum
+          WHERE n.nspname=$1 AND c.relname=$2 AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum`, [object.schema,object.name])).map(c => ({ ...c, primaryKey:c.primarykey, defaultValue:c.defaultvalue }));
+        if (object.type !== 'TABLE') definition = (await records('SELECT pg_get_viewdef(to_regclass($1), true) AS definition', [`${quote(object.schema)}.${quote(object.name)}`]))[0]?.definition || '';
+        else definition = `-- Sloupce a výchozí hodnoty; indexy a triggery jsou samostatné objekty.\nCREATE TABLE ${quote(object.schema)}.${quote(object.name)} (\n${columns.map(c => `  ${quote(c.name)} ${c.type}${c.nullable ? '' : ' NOT NULL'}${c.defaultValue ? ` DEFAULT ${c.defaultValue}` : ''}`).join(',\n')}\n);`;
+      } else if (['FUNCTION','PROCEDURE'].includes(object.type)) definition = (await records(`SELECT pg_get_functiondef(p.oid) AS definition FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=$1 AND p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'=$2 AND p.prokind IN ('f','p')`, [object.schema,object.name]))[0]?.definition || '';
+      else if (object.type === 'INDEX') definition = (await records('SELECT pg_get_indexdef(to_regclass($1)) AS definition', [`${quote(object.schema)}.${quote(object.name)}`]))[0]?.definition || '';
+      else if (object.type === 'TRIGGER') definition = (await records(`SELECT pg_get_triggerdef(t.oid,true) AS definition FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND t.tgname || ' ON ' || c.relname=$2`,[object.schema,object.name]))[0]?.definition || '';
+      else definition = JSON.stringify(await records('SELECT * FROM pg_sequences WHERE schemaname=$1 AND sequencename=$2',[object.schema,object.name]), null, 2);
+    } else {
+      if (['TABLE','VIEW','MATERIALIZED VIEW'].includes(object.type)) columns = (await records(`SELECT c.column_name AS "name", c.data_type AS "type", c.nullable AS "nullable", c.data_default AS "defaultValue",
+        (SELECT COUNT(*) FROM all_cons_columns cc JOIN all_constraints ac ON ac.owner=cc.owner AND ac.constraint_name=cc.constraint_name WHERE ac.constraint_type='P' AND cc.owner=c.owner AND cc.table_name=c.table_name AND cc.column_name=c.column_name) AS "primaryKey"
+        FROM all_tab_columns c WHERE owner=:1 AND table_name=:2 ORDER BY column_id`, [object.schema,object.name])).map(c => ({ ...c, nullable:c.nullable==='Y', primaryKey:!!c.primarykey, defaultValue:c.defaultvalue }));
+      try { definition = (await records(`SELECT DBMS_METADATA.GET_DDL(:1, :2, :3) AS "definition" FROM dual`, [object.type.replaceAll(' ','_'),object.name,object.schema]))[0]?.definition || ''; }
+      catch { definition = (await records('SELECT text FROM all_source WHERE owner=:1 AND name=:2 AND type=:3 ORDER BY line',[object.schema,object.name,object.type])).map(r => r.text).join('') || '-- Definice není pro tohoto uživatele dostupná.'; }
+    }
+    return { columns, definition };
+  }
+  return { execute, objects, details, close:() => profile.type === 'postgres' ? db.end() : db.close() };
+}

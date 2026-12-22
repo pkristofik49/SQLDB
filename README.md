@@ -1,0 +1,89 @@
+# SQLDB
+
+Český databázový workspace ve Vue 3. Procházení Oracle, PostgreSQL a SQLite, SQL editor a instalace na plochu jako PWA. Součástí je skutečná ukázková SQLite databáze e-shopu s tabulkami, pohledy, indexy a triggerem.
+
+## Spuštění
+
+Vyžaduje **Node.js 24 LTS** a npm. Na Windows můžete v adresáři projektu spustit:
+
+```powershell
+.\start.ps1
+```
+
+Skript použije systémový Node.js nebo přenosný runtime v `.tools/`, doinstaluje chybějící závislosti a sestaví i spustí aplikaci. Runtime v `.tools/` je lokální pomůcka tohoto pracovního prostoru a nepatří do verzovaných souborů.
+
+Ruční spuštění na libovolném podporovaném systému:
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+Otevřete **http://127.0.0.1:3001**. Při prvním spuštění server vytvoří složku `data/` a ukázkovou databázi. Rozhraní se připojí k ukázkovému e-shopu v režimu čtení. Pokud je v editoru výchozí ukázkový dotaz, také ho spustí.
+
+Vývoj s automatickým obnovením:
+
+```sh
+npm run dev
+```
+
+Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu serveru na portu 3001. Na Windows lze použít také `./start.ps1 -Dev`.
+
+## Funkce
+
+- Vytváření, úpravy a odstranění uložených připojení. Heslo se zadává při připojení a zůstává pouze v paměti serverového procesu.
+- PostgreSQL, Oracle v Thin režimu a SQLite přes vestavěný `node:sqlite`.
+- SQL editor se zvýrazněním syntaxe, záložkami a automatickým uložením rozepsaných dotazů v aktuálním prohlížeči.
+- `Ctrl+Enter` / `Cmd+Enter` spustí označený text, případně celý obsah editoru. Jedno spuštění přijímá jeden SQL příkaz nebo celý PL/SQL blok.
+- Výsledky SELECT i DML s RETURNING zachovávají pořadí a duplicitní názvy sloupců. Prázdný SELECT stále zobrazí hlavičky.
+- Filtrování a řazení načtených řádků, stránkování a export filtrovaného výsledku do CSV. CSV obsahuje ochranu před tabulkovými vzorci a UTF-8 BOM pro Excel.
+- Nastavitelný limit 100 / 1 000 / 10 000 načtených řádků s indikací zkrácení. Filtr, řazení a CSV pracují s načtenou částí výsledku.
+- Průzkumník schémat a objektů se sloupci, datovými typy, primárními klíči, NULL a výchozími hodnotami. Tlačítko Zobrazit data připraví a spustí SELECT.
+- Definice tabulek, pohledů, triggerů, funkcí, procedur, indexů a Oracle packages podle možností a oprávnění databáze.
+- Trvalý log posledních 500 SQL příkazů včetně chyb, délky běhu a počtu řádků. Dotaz lze z historie znovu otevřít.
+- Výchozí režim pouze pro čtení, volitelné zápisy s automatickým potvrzením, ukončení připojení při dlouhém dotazu.
+- Responzivní rozhraní a instalovatelná PWA s lokálními fonty a ikonami.
+
+## Připojení databází
+
+**SQLite:** zadejte cestu k existujícímu souboru na počítači, kde běží server. Nové soubory se omylem nevytvářejí. Průzkumník zobrazuje schéma `main`; včetně pohledů, indexů a triggerů.
+
+**PostgreSQL:** server, port (výchozí 5432), databáze a uživatel. Volitelné SSL ověřuje certifikát serveru. Pro vlastní certifikační autoritu nastavte při spuštění standardní Node.js proměnnou `NODE_EXTRA_CA_CERTS`. Průzkumník zobrazuje uživatelská schémata a také funkce, procedury, sekvence a materializované pohledy. Definice tabulky je rekonstrukce sloupců a výchozích hodnot, nikoliv kompletní migrační DDL; indexy a triggery se prohlížejí samostatně.
+
+**Oracle:** server, port (výchozí 1521), **service name**, uživatel. Připojení používá ovladač `oracledb` v Thin režimu; běžné připojení nepotřebuje Oracle Instant Client. Volitelné zabezpečení používá TCPS a vyžaduje odpovídající konfiguraci důvěry databázového serveru. Průzkumník načítá objekty aktuálního schématu přes `ALL_OBJECTS`. DDL čte přes `DBMS_METADATA.GET_DDL`, při nedostatečných oprávněních zkusí `ALL_SOURCE`. PL/SQL se posílá jako jeden blok. Režim pouze pro čtení připouští SELECT; pro spuštění PL/SQL a zápisů ho v nastavení profilu vypněte.
+
+Režim čtení využívá SQLite read-only otevření a `query_only`, PostgreSQL read-only transakce a Oracle SELECT kontrolu s read-only transakcí. Pro skutečné omezení oprávnění použijte také databázového uživatele s právem pouze SELECT. V režimu zápisu aplikace používá automatické potvrzení; nenabízí správu vícepříkazových transakcí ani formulář pro bind / OUT parametry.
+
+## Instalace PWA
+
+PWA je aktivní v **produkčním sestavení** (`npm run build` a `npm start`). V Chrome / Edge použijte instalaci v adresním řádku nebo tlačítko Instalovat aplikaci. Na iOS použijte Sdílet → Přidat na plochu. Localhost splňuje podmínku bezpečného kontextu pro service worker.
+
+Instalovaná aplikace vyžaduje stále spuštěný Node.js server pro práci s databázemi. Offline zůstává dostupné rozhraní a editace uložených dotazů. API, databázové výsledky, profily ani historie se service workerem necachují. Nová verze se aktivuje po zavření všech oken aplikace.
+
+## Uložení a provoz
+
+- `data/sqldb.sqlite`: profily bez hesel a historie SQL.
+- `data/demo.sqlite`: samostatná ukázková databáze.
+- `localStorage` v prohlížeči: rozepsané SQL záložky.
+- `SQLDB_DATA_DIR`: volitelné umístění dat serveru.
+- `PORT`: port serveru, výchozí 3001. Při změně portu ve vývoji upravte i proxy ve `vite.config.js`.
+
+Jde o nástroj pro jednoho uživatele na lokálním počítači. Server naslouchá na `127.0.0.1`, kontroluje Host a původ API požadavků. Nemá víceuživatelské přihlášení. Profily, soubory SQLite, SQL historie i rozepsané dotazy mohou obsahovat citlivá data; spravujte přístup ke složce `data/` a profilu prohlížeče podle toho.
+
+Každé připojení běží ve vlastním podprocesu. Připojení má limit navázání 20 sekund; jednotlivá operace 30 sekund. Překročení limitu ukončí celý podproces, včetně nativního SQLite výpočtu. Je povoleno nejvýše 12 současných připojení, nečinná se ukončí po 30 minutách. Přerušený zápis může být již potvrzený; jeho stav je potřeba ověřit v databázi. Průzkumník načítá maximálně 10 000 objektů / řádků metadat. PostgreSQL zpracuje proud výsledku s omezenou pamětí a do prohlížeče vrátí jen nastavený počet řádků; pro omezení práce databáze používejte také SQL LIMIT / FETCH.
+
+## Ověření
+
+```sh
+npm test
+npm run check
+npm run build
+npm run test:e2e
+```
+
+Integrační testy používají dočasnou SQLite databázi: profily bez hesel, skutečné dotazy, metadata, read-only zápisy, DDL/DML, triggery, logování, limity, velká celá čísla, CSV, blokování cizího původu a ukončení nekonečného nativního dotazu.
+
+Prohlížečové testy používají instalovaný Microsoft Edge, spouštějí vlastní produkční server na portu 3011 a data oddělují do `data/browser-tests`. Na jiném systému upravte `channel` v `playwright.config.js` nebo nainstalujte Chromium pomocí `npx playwright install chromium` a použijte jeho výchozí kanál. Testy ověřují SQL, tabulku, filtr, CSV, průzkumník, formulář připojení, historii, PWA manifest, offline editor i mobilní rozložení.
+
+Oracle a PostgreSQL adaptéry jsou implementované, ale živé připojení k těmto systémům vyžaduje vlastní server a přihlašovací údaje; automatické integrační testy zde běží nad SQLite.

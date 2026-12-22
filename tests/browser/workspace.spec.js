@@ -1,0 +1,71 @@
+import { test, expect } from '@playwright/test';
+
+test('actual SQLite query, filtering, CSV, explorer, SQL errors and history', async ({page}) => {
+  const errors=[]; page.on('pageerror',error=>errors.push(error.message));
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await expect(page.getByRole('cell',{name:'Anna Nováková',exact:true})).toBeVisible();
+  await page.getByRole('textbox',{name:'Filtrovat výsledky',exact:true}).fill('Brno');
+  await expect(page.getByRole('cell',{name:'Brno',exact:true})).toHaveCount(2);
+  const download=page.waitForEvent('download'); await page.getByRole('button',{name:'CSV',exact:true}).click();
+  expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+  await page.getByRole('button',{name:'customers',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'customers.'})).toBeVisible();
+  await expect(page.getByRole('cell',{name:'NOT NULL',exact:true})).toHaveCount(4);
+  await page.getByRole('button',{name:'Definice',exact:true}).click();
+  await expect(page.locator('.definition-view pre')).toContainText('CREATE TABLE customers');
+  await page.getByRole('button',{name:'Zobrazit data',exact:true}).click();
+  await expect(page.getByRole('cell',{name:'Anna Nováková',exact:true})).toBeVisible();
+  await page.getByRole('textbox',{name:'SQL editor',exact:true}).fill('SELECT missing_column FROM customers;');
+  await page.getByRole('textbox',{name:'SQL editor',exact:true}).press('Control+Enter');
+  await expect(page.getByRole('heading',{name:'Dotaz se nepodařilo provést'})).toBeVisible();
+  await page.getByRole('button',{name:'Historie SQL',exact:true}).click();
+  await expect(page.locator('.history-entry').first()).toContainText('missing_column');
+  await page.screenshot({path:'test-results/history.png',fullPage:true});
+  expect(errors).toEqual([]);
+});
+
+test('connection form validates and saves real profiles without passwords', async ({page}) => {
+  await page.goto('/'); await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await page.getByRole('button',{name:'Nové připojení',exact:true}).click();
+  await page.getByRole('textbox',{name:'Název připojení',exact:true}).fill('Test PostgreSQL');
+  await page.getByRole('textbox',{name:'Databáze',exact:true}).fill('example');
+  await page.getByRole('textbox',{name:'Uživatelské jméno',exact:true}).fill('reader');
+  await page.getByRole('button',{name:'Uložit připojení',exact:true}).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await page.getByRole('button',{name:/Test PostgreSQL PostgreSQL/}).click();
+  await expect(page.getByRole('heading',{name:'Připojit k databázi'})).toBeVisible();
+  await page.getByRole('button',{name:'Zrušit',exact:true}).click();
+  const profiles=await (await page.request.get('/api/connections')).json();
+  const profile=profiles.find(p=>p.name==='Test PostgreSQL'); expect(profile.password).toBeUndefined();
+  await page.request.delete(`/api/connections/${profile.id}`,{data:{}});
+});
+
+test('PWA registration, manifest and offline editor are available', async ({page,context}) => {
+  await page.goto('/'); await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  const manifest=await (await page.request.get('/manifest.webmanifest')).json();
+  expect(manifest.display).toBe('standalone'); expect(manifest.icons.some(i=>i.sizes==='512x512')).toBe(true);
+  await page.getByRole('textbox',{name:'SQL editor',exact:true}).fill('-- offline draft\nSELECT 42;');
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('sqldb-tabs'))).toContain('offline draft');
+  await page.reload();
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await context.setOffline(true); await page.reload();
+  await expect(page.getByRole('textbox',{name:'SQL editor',exact:true})).toHaveValue('-- offline draft\nSELECT 42;');
+  await expect(page.locator('.offline-banner')).toBeVisible();
+  await page.getByRole('textbox',{name:'SQL editor',exact:true}).fill('SELECT 43;');
+  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('sqldb-tabs'))).toContain('SELECT 43;');
+  await context.setOffline(false);
+});
+
+test('desktop and mobile layouts fit their viewport', async ({page}) => {
+  await page.setViewportSize({width:1440,height:1000}); await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await page.screenshot({path:'test-results/desktop.png',fullPage:true});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Skrýt postranní panel',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'SQL editor',exact:true})).toBeVisible();
+  await page.screenshot({path:'test-results/mobile.png',fullPage:true});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

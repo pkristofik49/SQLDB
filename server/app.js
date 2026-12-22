@@ -1,0 +1,77 @@
+import express from 'express';
+import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { performance } from 'node:perf_hooks';
+import { validateProfile } from './store.js';
+
+export function createApp(store, sessions, { serveStatic = true } = {}) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use((req,res,next) => {
+    res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('X-Frame-Options','DENY');
+    let hostname;
+    try { hostname = new URL(`http://${req.headers.host}`).hostname; } catch {}
+    if (!['127.0.0.1','localhost','[::1]'].includes(hostname)) return res.status(403).json({ error:'SQLDB je dostupné pouze přes localhost.' });
+    if (req.path.startsWith('/api')) {
+      res.setHeader('Cache-Control','no-store');
+      const origin = req.headers.origin;
+      if (origin && origin !== `http://${req.headers.host}`) return res.status(403).json({ error:'Nepovolený původ požadavku.' });
+      if (req.headers['sec-fetch-site'] === 'cross-site') return res.status(403).json({ error:'Nepovolený původ požadavku.' });
+      if (!['GET','HEAD'].includes(req.method) && req.headers['content-type']?.split(';')[0] !== 'application/json') return res.status(415).json({ error:'Vyžadován formát application/json.' });
+    }
+    next();
+  });
+  app.use(express.json({ limit:'256kb' }));
+  app.get('/api/health', (req,res) => res.json({ ok:true, version:'1.0.0' }));
+  app.get('/api/connections', (req,res) => res.json(store.list()));
+  app.post('/api/connections', (req,res) => res.status(201).json(store.save(validateProfile(req.body))));
+  app.put('/api/connections/:id', (req,res) => {
+    if (!store.get(req.params.id)) return res.status(404).json({ error:'Připojení nenalezeno.' });
+    const profile = validateProfile(req.body, req.params.id);
+    sessions.closeProfile(profile.id);
+    res.json(store.save(profile));
+  });
+  app.delete('/api/connections/:id', (req,res) => { sessions.closeProfile(req.params.id); store.remove(req.params.id); res.json({ ok:true }); });
+  app.post('/api/connections/:id/connect', async (req,res) => {
+    const profile = store.get(req.params.id);
+    if (!profile) return res.status(404).json({ error:'Připojení nenalezeno.' });
+    const sessionId = await sessions.open(profile, typeof req.body.password === 'string' ? req.body.password : '');
+    res.json({ sessionId, profile });
+  });
+  app.delete('/api/sessions/:id', async (req,res) => { await sessions.close(req.params.id); res.json({ ok:true }); });
+  app.get('/api/sessions/:id/objects', async (req,res) => res.json(await sessions.call(req.params.id,'objects')));
+  app.post('/api/sessions/:id/details', async (req,res) => {
+    const object = req.body;
+    if (!object || !['schema','name','type'].every(k => typeof object[k] === 'string')) return res.status(400).json({ error:'Neplatný objekt.' });
+    res.json(await sessions.call(req.params.id,'details',object));
+  });
+  app.post('/api/sessions/:id/query', async (req,res) => {
+    const { sql, limit = 1000 } = req.body;
+    if (typeof sql !== 'string' || !sql.trim() || sql.length > 200000) return res.status(400).json({ error:'Zadejte SQL příkaz (maximálně 200 000 znaků).' });
+    if (!Number.isInteger(limit) || limit < 1 || limit > 10000) return res.status(400).json({ error:'Limit řádků musí být 1 až 10 000.' });
+    const session = sessions.get(req.params.id);
+    if (!session) return res.status(410).json({ error:'Připojení vypršelo. Připojte se znovu.' });
+    const start = performance.now();
+    try {
+      const result = await sessions.call(req.params.id,'execute',sql,limit);
+      const duration = Math.round((performance.now()-start)*10)/10;
+      const log = store.log({ connectionId:session.profile.id, connectionName:session.profile.name, sql, status:'success', duration, rowCount:result.rowCount });
+      res.json({ ...result, duration, log });
+    } catch (error) {
+      const duration = Math.round((performance.now()-start)*10)/10;
+      const log = store.log({ connectionId:session.profile.id, connectionName:session.profile.name, sql, status:'error', duration, error:error.message });
+      res.status(error.status || (!sessions.get(req.params.id) ? 410 : 400)).json({ error:error.message, log });
+    }
+  });
+  app.get('/api/history', (req,res) => res.json(store.history()));
+  app.delete('/api/history', (req,res) => { store.clearHistory(); res.json({ ok:true }); });
+  if (serveStatic && existsSync(resolve('dist/index.html'))) {
+    app.use(express.static(resolve('dist'), { setHeaders(res,path) { if (path.endsWith('.html') || path.endsWith('sw.js')) res.setHeader('Cache-Control','no-cache'); } }));
+    app.get('/{*path}', (req,res,next) => req.path.startsWith('/api/') ? next() : res.sendFile(resolve('dist/index.html')));
+  }
+  app.use('/api', (req,res) => res.status(404).json({ error:'API endpoint nenalezen.' }));
+  app.use((error,req,res,next) => { if (!res.headersSent) res.status(error.status || 400).json({ error:error.message || 'Požadavek selhal.' }); });
+  return app;
+}

@@ -1,0 +1,6 @@
+<script setup>
+import { Database, Plus, ChevronDown, ChevronRight, ChevronLeft, ChevronsLeft, ChevronsRight, Search, Play, Square, X, Table2, Eye, Zap, Code2, Braces, KeyRound, ListTree, Layers, PanelLeftClose, PanelLeftOpen, RefreshCw, History, Clock3, CircleCheck, CircleAlert, ArrowUpRight, ArrowDownToLine, Plug, Unplug, Settings2, MoreHorizontal, Pencil, Trash2, Copy, Check, FileCode2, FolderOpen, Columns3, Terminal, WifiOff, ArrowUpDown, Filter, ShieldCheck, LoaderCircle, ExternalLink, Command, Menu, BookOpen } from '@lucide/vue';
+defineProps({ name:String, size:{ type:Number, default:18 } });
+const icons = { Database, Plus, ChevronDown, ChevronRight, ChevronLeft, ChevronsLeft, ChevronsRight, Search, Play, Square, X, Table2, Eye, Zap, Code2, Braces, KeyRound, ListTree, Layers, PanelLeftClose, PanelLeftOpen, RefreshCw, History, Clock3, CircleCheck, CircleAlert, ArrowUpRight, ArrowDownToLine, Plug, Unplug, Settings2, MoreHorizontal, Pencil, Trash2, Copy, Check, FileCode2, FolderOpen, Columns3, Terminal, WifiOff, ArrowUpDown, Filter, ShieldCheck, LoaderCircle, ExternalLink, Command, Menu, BookOpen };
+</script>
+<template><component :is="icons[name] || Database" :size="size" :stroke-width="1.7" aria-hidden="true" /></template>

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+data/
+.tools/
+*.log
+*.zip
+node-shasums.txt
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+playwright-report/
+test-results/

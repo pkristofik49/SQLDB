@@ -1,0 +1,120 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import http from 'node:http';
+import { createStore, validateProfile } from '../server/store.js';
+import { seedDemo } from '../server/demo.js';
+import { createSessions } from '../server/sessions.js';
+import { createApp } from '../server/app.js';
+import { toCsv, tableQuery } from '../src/utils.js';
+
+let directory, store, sessions, server, base, sessionId;
+async function request(path, method='GET', body) {
+  const response = await fetch(`${base}${path}`,{method,headers:{'Content-Type':'application/json'},body:body===undefined ? undefined : JSON.stringify(body)});
+  return {status:response.status, data:await response.json()};
+}
+before(async () => {
+  directory=mkdtempSync(join(tmpdir(),'sqldb-test-'));
+  store=createStore(directory); seedDemo(directory,store); sessions=createSessions();
+  server=createApp(store,sessions,{serveStatic:false}).listen(0,'127.0.0.1');
+  await new Promise(resolve => server.once('listening',resolve));
+  base=`http://127.0.0.1:${server.address().port}/api`;
+});
+after(async () => {
+  await sessions.shutdown(); await new Promise(resolve => server.close(resolve)); store.close();
+  // Only the exact temporary directory created by this suite is removed.
+  rmSync(directory,{recursive:true,force:true,maxRetries:5,retryDelay:200});
+});
+
+test('profiles persist, exclude passwords and validate ports', async () => {
+  const result=await request('/connections','POST',{name:'Postgres test',type:'postgres',host:'localhost',port:5432,database:'test',username:'reader',password:'never-persist'});
+  assert.equal(result.status,201); assert.equal(result.data.readOnly,true); assert.equal(result.data.password,undefined);
+  assert.equal(store.get(result.data.id).password,undefined);
+  assert.throws(() => validateProfile({name:'invalid',type:'postgres',host:'x',port:70000,database:'x',username:'x'}),/Port/);
+  const reopened=createStore(directory); assert.equal(reopened.get(result.data.id).name,'Postgres test'); reopened.close();
+  assert.equal((await request(`/connections/${result.data.id}`,'PUT',{name:'Updated',type:'sqlite',filename:join(directory,'demo.sqlite')})).status,200);
+  assert.equal((await request(`/connections/${result.data.id}`,'DELETE',{})).status,200);
+});
+test('connects to actual SQLite database and queries seed data', async () => {
+  const connected=await request('/connections/demo-sqlite/connect','POST',{});
+  assert.equal(connected.status,200); sessionId=connected.data.sessionId;
+  const result=await request(`/sessions/${sessionId}/query`,'POST',{sql:'SELECT id, name, city FROM customers ORDER BY id;',limit:100});
+  assert.equal(result.status,200); assert.equal(result.data.rows.length,12);
+  assert.deepEqual(result.data.columns.map(c=>c.name),['id','name','city']); assert.equal(result.data.rows[0][1],'Anna Nováková');
+});
+test('row limit and duplicated column names preserve data', async () => {
+  const result=await request(`/sessions/${sessionId}/query`,'POST',{sql:'SELECT id, id FROM customers ORDER BY id',limit:3});
+  assert.equal(result.data.truncated,true); assert.equal(result.data.rows.length,3); assert.deepEqual(result.data.rows[0],[1,1]);
+});
+test('empty SELECT keeps column metadata', async () => {
+  const result=await request(`/sessions/${sessionId}/query`,'POST',{sql:'SELECT name FROM customers WHERE 1=0'});
+  assert.equal(result.data.rows.length,0); assert.equal(result.data.columns[0].name,'name');
+});
+test('64-bit integers are returned without precision loss', async () => {
+  const result=await request(`/sessions/${sessionId}/query`,'POST',{sql:'SELECT 9223372036854775807 AS big'});
+  assert.equal(result.data.rows[0][0],'9223372036854775807');
+});
+test('explorer includes tables, views, indexes and triggers with definitions', async () => {
+  const catalog=await request(`/sessions/${sessionId}/objects`);
+  for (const type of ['TABLE','VIEW','INDEX','TRIGGER']) assert.ok(catalog.data.some(o=>o.type===type));
+  const customers=catalog.data.find(o=>o.name==='customers');
+  const details=await request(`/sessions/${sessionId}/details`,'POST',customers);
+  assert.equal(details.data.columns.length,5); assert.equal(details.data.columns[0].primaryKey,true);
+  assert.equal(details.data.columns[0].nullable,false); assert.match(details.data.definition,/CREATE TABLE customers/);
+  const trigger=await request(`/sessions/${sessionId}/details`,'POST',catalog.data.find(o=>o.type==='TRIGGER'));
+  assert.match(trigger.data.definition,/CREATE TRIGGER/);
+  assert.equal((await request(`/sessions/${sessionId}/details`,'POST',{schema:'main',name:'missing',type:'TABLE'})).status,400);
+});
+test('read-only connection rejects writes and records SQL errors', async () => {
+  const result=await request(`/sessions/${sessionId}/query`,'POST',{sql:"DELETE FROM customers WHERE id=1"});
+  assert.equal(result.status,400); assert.match(result.data.error,/readonly/i);
+  const history=await request('/history');
+  assert.equal(history.data[0].status,'error'); assert.match(history.data[0].sql,/DELETE/);
+});
+test('rejects multiple SQLite statements instead of silently ignoring tail', async () => {
+  const result=await request(`/sessions/${sessionId}/query`,'POST',{sql:'SELECT 1; SELECT 2;'});
+  assert.equal(result.status,400); assert.match(result.data.error,/jeden SQL/);
+  const valid=await request(`/sessions/${sessionId}/query`,'POST',{sql:'SELECT 1; -- trailing comment\n /* comment */'});
+  assert.equal(valid.status,200);
+});
+test('writable profile commits DDL and DML, including triggers', async () => {
+  const profile=await request('/connections','POST',{name:'Writable',type:'sqlite',filename:join(directory,'demo.sqlite'),readOnly:false});
+  const connected=await request(`/connections/${profile.data.id}/connect`,'POST',{});
+  const id=connected.data.sessionId;
+  assert.equal((await request(`/sessions/${id}/query`,'POST',{sql:'CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)'})).status,200);
+  assert.equal((await request(`/sessions/${id}/query`,'POST',{sql:"CREATE TRIGGER note_insert AFTER INSERT ON notes BEGIN INSERT INTO activity_log(action) VALUES ('note added'); END;"})).status,200);
+  const insert=await request(`/sessions/${id}/query`,'POST',{sql:"INSERT INTO notes(body) VALUES ('hello')"});
+  assert.equal(insert.data.rowCount,1);
+  const persisted=await request(`/sessions/${sessionId}/query`,'POST',{sql:'SELECT body FROM notes'});
+  assert.deepEqual(persisted.data.rows,[['hello']]);
+  await request(`/connections/${profile.data.id}`,'DELETE',{});
+  assert.equal((await request(`/sessions/${id}/query`,'POST',{sql:'SELECT 1'})).status,410);
+});
+test('blocks requests from foreign browser origins', async () => {
+  const response=await fetch(`${base}/connections`,{headers:{Origin:'https://example.com'}});
+  assert.equal(response.status,403);
+  const rebindStatus=await new Promise((resolve,reject) => {
+    http.get(`${base}/connections`,{headers:{Host:'evil.example'}},res => { res.resume(); resolve(res.statusCode); }).on('error',reject);
+  });
+  assert.equal(rebindStatus,403);
+});
+test('disconnect expires session and history can be cleared', async () => {
+  await request(`/sessions/${sessionId}`,'DELETE',{});
+  assert.equal((await request(`/sessions/${sessionId}/query`,'POST',{sql:'SELECT 1'})).status,410);
+  await request('/history','DELETE',{}); assert.deepEqual((await request('/history')).data,[]);
+});
+test('CSV escapes formula cells, delimiters, quotes and nulls', () => {
+  const csv=toCsv([{name:'value'}],[['=SUM(A1)'],['a"b;c'],[null]]);
+  assert.equal(csv,'\uFEFF"value"\r\n"\'=SUM(A1)"\r\n"a""b;c"\r\n""');
+  assert.equal(tableQuery({schema:'strange"schema',name:'table name'}),'SELECT *\nFROM "strange""schema"."table name";');
+});
+test('query timeout terminates native SQLite work while API remains responsive', async () => {
+  const shortSessions=createSessions({timeout:50});
+  const id=await shortSessions.open(store.get('demo-sqlite'),'');
+  await assert.rejects(shortSessions.call(id,'execute','WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n) SELECT sum(x) FROM n',100),/časový limit/);
+  assert.equal(shortSessions.get(id),undefined);
+  assert.equal((await request('/health')).status,200);
+  await shortSessions.shutdown();
+});

@@ -1,0 +1,13 @@
+import { createApp } from 'vue';
+import '@fontsource/dm-sans/400.css';
+import '@fontsource/dm-sans/500.css';
+import '@fontsource/dm-sans/600.css';
+import '@fontsource/dm-sans/700.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
+import App from './App.vue';
+import './style.css';
+import { registerSW } from 'virtual:pwa-register';
+
+registerSW({ onNeedRefresh() { window.dispatchEvent(new Event('sqldb-update')); } });
+createApp(App).mount('#app');
