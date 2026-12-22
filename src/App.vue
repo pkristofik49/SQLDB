@@ -117,7 +117,10 @@ async function cancelQuery() { await disconnect(); busy.value=false; notify('Př
 async function openObject(object) {
   if (busy.value || exploring.value || connecting.value) return;
   selectedObject.value=object; objectDetails.value=null; objectView.value='structure'; showHistory.value=false; exploring.value=true; error.value='';
-  try { objectDetails.value=await api(`/sessions/${sessionId.value}/details`,{method:'POST',body:object}); }
+  try {
+    objectDetails.value=await api(`/sessions/${sessionId.value}/details`,{method:'POST',body:object});
+    objectView.value=objectDetails.value.columns.length ? 'structure' : 'definition';
+  }
   catch(e) { handleError(e); }
   finally { exploring.value=false; }
 }
