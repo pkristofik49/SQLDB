@@ -53,6 +53,11 @@ export function validateProfile(input, id = randomUUID()) {
     profile.database = text(input.database);
     profile.username = text(input.username);
     profile.ssl = input.ssl === true;
+    if (input.type === 'oracle') {
+      if (input.oracleMode !== undefined && !['thin','thick'].includes(input.oracleMode)) throw new Error('Nepodporovaný režim Oracle. Vyberte Thin nebo Thick.');
+      profile.oracleMode = input.oracleMode || 'thin';
+      profile.oracleClientLibDir = text(input.oracleClientLibDir, 2000);
+    }
     if (!profile.host || !profile.database || !profile.username) throw new Error('Vyplňte server, databázi / service name a uživatele.');
     if (!Number.isInteger(profile.port) || profile.port < 1 || profile.port > 65535) throw new Error('Port musí být v rozsahu 1 až 65535.');
   }

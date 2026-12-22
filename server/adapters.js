@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import pg from 'pg';
 import oracledb from 'oracledb';
+import { connectOracle } from './oracle.js';
 
 const quote = value => `"${value.replaceAll('"', '""')}"`;
 const scalar = value => {
@@ -28,9 +29,7 @@ export async function connectAdapter(profile, password) {
     await db.connect();
     if (profile.readOnly) await db.query('SET default_transaction_read_only = on');
   } else {
-    const host = profile.host.includes(':') ? `[${profile.host}]` : profile.host;
-    db = await oracledb.getConnection({ user:profile.username, password,
-      connectString:`${profile.ssl ? 'tcps' : 'tcp'}://${host}:${profile.port}/${profile.database}?connect_timeout=10` });
+    db = await connectOracle(profile, password);
     db.callTimeout = 25000;
   }
 

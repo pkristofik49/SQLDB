@@ -5,7 +5,7 @@ import { api } from '../api';
 const props = defineProps({ profile:Object });
 const emit = defineEmits(['close','saved']);
 const dialog = ref(null), saving = ref(false), error = ref('');
-const form = ref({ name:'', type:'postgres', host:'localhost', port:5432, database:'', username:'', filename:'', readOnly:true, ssl:false, color:'green', ...props.profile });
+const form = ref({ name:'', type:'postgres', host:'localhost', port:5432, database:'', username:'', filename:'', readOnly:true, ssl:false, color:'green', oracleMode:'thin', oracleClientLibDir:'', ...props.profile });
 watch(() => form.value.type, type => { form.value.port = type === 'oracle' ? 1521 : 5432; });
 onMounted(() => dialog.value.showModal());
 async function save() {
@@ -30,6 +30,11 @@ async function save() {
         <div class="form-row host-row"><label class="field">Server<input v-model="form.host" required placeholder="localhost" /></label><label class="field">Port<input v-model.number="form.port" type="number" min="1" max="65535" required /></label></div>
         <label class="field">{{ form.type === 'oracle' ? 'Service name' : 'Databáze' }}<input v-model="form.database" required :placeholder="form.type === 'oracle' ? 'FREEPDB1' : 'postgres'" /></label>
         <label class="field">Uživatelské jméno<input v-model="form.username" autocomplete="username" required placeholder="Uživatel databáze" /></label>
+        <template v-if="form.type === 'oracle'">
+          <label class="field">Režim Oracle<select v-model="form.oracleMode" aria-label="Režim Oracle"><option value="thin">Thin — bez Oracle Clientu</option><option value="thick">Thick — s Oracle Clientem</option></select></label>
+          <template v-if="form.oracleMode === 'thick'"><label class="field">Složka knihoven Oracle Clientu<input v-model="form.oracleClientLibDir" placeholder="C:\Oracle\instantclient_19_25" /></label><p class="field-help">Složka obsahující oci.dll (Windows) nebo knihovny Oracle Clientu. Prázdné pole použije systémové vyhledávání knihoven. Na Linuxu nastavte systémovou cestu ke knihovnám před spuštěním serveru.</p></template>
+          <p v-else class="field-help">Při chybě NJS-116 vyberte Thick a nastavte nainstalovaný Oracle Client.</p>
+        </template>
         <label class="check-field"><input v-model="form.ssl" type="checkbox" /> Zabezpečené připojení {{ form.type === 'oracle' ? '(TCPS)' : '(SSL)' }}</label>
         <p class="field-help"><Icon name="KeyRound" :size="13" /> Heslo zadáte při připojení. Neukládáme ho na disk.</p>
       </template>

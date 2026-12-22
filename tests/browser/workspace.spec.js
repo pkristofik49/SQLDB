@@ -41,6 +41,29 @@ test('connection form validates and saves real profiles without passwords', asyn
   await page.request.delete(`/api/connections/${profile.id}`,{data:{}});
 });
 
+test('Oracle Thick profile can be saved and reopened with its client directory', async ({page}) => {
+  await page.goto('/'); await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await page.getByRole('button',{name:'Nové připojení',exact:true}).click();
+  await page.getByRole('textbox',{name:'Název připojení',exact:true}).fill('Test Oracle Thick');
+  await page.locator('.database-option.oracle').click();
+  await page.getByRole('textbox',{name:'Service name',exact:true}).fill('testservice');
+  await page.getByRole('textbox',{name:'Uživatelské jméno',exact:true}).fill('reader');
+  await page.getByLabel('Režim Oracle',{exact:true}).selectOption('thick');
+  await page.getByRole('textbox',{name:'Složka knihoven Oracle Clientu',exact:true}).fill('C:\\Oracle\\client');
+  await page.getByRole('button',{name:'Uložit připojení',exact:true}).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  const profiles=await (await page.request.get('/api/connections')).json();
+  const profile=profiles.find(p=>p.name==='Test Oracle Thick');
+  try {
+    expect(profile.oracleMode).toBe('thick'); expect(profile.oracleClientLibDir).toBe('C:\\Oracle\\client');
+    expect(profile.password).toBeUndefined();
+    await page.getByRole('button',{name:'Správa připojení',exact:true}).click();
+    await page.getByRole('button',{name:'Upravit Test Oracle Thick',exact:true}).click();
+    await expect(page.getByLabel('Režim Oracle',{exact:true})).toHaveValue('thick');
+    await expect(page.getByRole('textbox',{name:'Složka knihoven Oracle Clientu',exact:true})).toHaveValue('C:\\Oracle\\client');
+  } finally { if(profile) await page.request.delete(`/api/connections/${profile.id}`,{data:{}}); }
+});
+
 test('PWA registration, manifest and offline editor are available', async ({page,context}) => {
   await page.goto('/'); await expect(page.getByText('Dotaz dokončen')).toBeVisible();
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
