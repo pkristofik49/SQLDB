@@ -64,6 +64,32 @@ test('Oracle Thick profile can be saved and reopened with its client directory',
   } finally { if(profile) await page.request.delete(`/api/connections/${profile.id}`,{data:{}}); }
 });
 
+test('Oracle explorer shows collapsed categories, empty types and object definitions', async ({page}) => {
+  const profile={id:'oracle-catalog-ui',name:'Oracle catalog UI',type:'oracle',host:'db.example.test',port:1521,database:'service',username:'APP',readOnly:true,ssl:false};
+  const catalog=[{schema:'APP',name:'T_CUSTOMERS',type:'TABLE'},{schema:'APP',name:'V_CUSTOMERS',type:'VIEW'},{schema:'APP',name:'TRG_CUSTOMERS',type:'TRIGGER'},{schema:'APP',name:'CUSTOMER_TYPE',type:'TYPE BODY'}];
+  await page.route('**/api/connections',async route=>{
+    const response=await route.fetch(); const profiles=await response.json();
+    await route.fulfill({json:[...profiles,profile]});
+  });
+  await page.route('**/api/connections/oracle-catalog-ui/connect',route=>route.fulfill({json:{sessionId:'oracle-catalog-session',profile}}));
+  await page.route('**/api/sessions/oracle-catalog-session/objects',route=>route.fulfill({json:catalog}));
+  await page.route('**/api/sessions/oracle-catalog-session/details',route=>route.fulfill({json:{columns:[],definition:`CREATE ${route.request().postDataJSON().type} ${route.request().postDataJSON().name}`}}));
+  await page.goto('/'); await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await page.getByRole('button',{name:/Oracle catalog UI Oracle/}).click();
+  await page.getByRole('button',{name:'Připojit',exact:true}).click();
+  for(const name of ['Pohledy 1','Triggery 1','Typy 0','Těla typů 1','Balíčky 0','Synonyma 0']) {
+    await expect(page.getByRole('button',{name,exact:true})).toHaveAttribute('aria-expanded','false');
+  }
+  await page.getByRole('button',{name:'Pohledy 1',exact:true}).click();
+  await expect(page.getByRole('button',{name:'V_CUSTOMERS',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Triggery 1',exact:true}).click();
+  await page.getByRole('button',{name:'TRG_CUSTOMERS',exact:true}).click();
+  await expect(page.locator('.definition-view pre')).toContainText('CREATE TRIGGER TRG_CUSTOMERS');
+  await page.getByRole('button',{name:'Těla typů 1',exact:true}).click();
+  await page.getByRole('button',{name:'CUSTOMER_TYPE',exact:true}).click();
+  await expect(page.locator('.definition-view pre')).toContainText('CREATE TYPE BODY CUSTOMER_TYPE');
+});
+
 test('PWA registration, manifest and offline editor are available', async ({page,context}) => {
   await page.goto('/'); await expect(page.getByText('Dotaz dokončen')).toBeVisible();
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });

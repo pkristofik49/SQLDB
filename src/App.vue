@@ -6,6 +6,7 @@ import SqlEditor from './components/SqlEditor.vue';
 import DataGrid from './components/DataGrid.vue';
 import { api } from './api';
 import { tableQuery } from './utils';
+import { buildObjectTree, objectKinds } from './explorer';
 
 const connections=ref([]), active=ref(null), sessionId=ref(''), objects=ref([]), history=ref([]);
 const initializing=ref(true), connecting=ref(''), busy=ref(false), exploring=ref(false), error=ref(''), toast=ref('');
@@ -24,18 +25,9 @@ const tab=computed(() => tabs.value.find(t => t.id===currentTabId.value) || tabs
 watch(() => tabs.value.map(t => ({sql:t.sql})), value => { try { localStorage.setItem('sqldb-tabs',JSON.stringify(value)); } catch {} },{deep:true});
 const dbName = type => ({sqlite:'SQLite',postgres:'PostgreSQL',oracle:'Oracle'}[type] || type);
 const dbLetter = type => ({sqlite:'S',postgres:'P',oracle:'O'}[type] || 'D');
-const groupNames = { TABLE:'Tabulky', VIEW:'Pohledy', 'MATERIALIZED VIEW':'Materializované pohledy', INDEX:'Indexy', TRIGGER:'Triggery', FUNCTION:'Funkce', PROCEDURE:'Procedury', PACKAGE:'Balíčky', 'PACKAGE BODY':'Těla balíčků', SEQUENCE:'Sekvence', TYPE:'Typy' };
-const objectIcon = type => ({ TABLE:'Table2', VIEW:'Eye', 'MATERIALIZED VIEW':'Eye', INDEX:'KeyRound', TRIGGER:'Zap', FUNCTION:'Braces', PROCEDURE:'Code2', PACKAGE:'Layers','PACKAGE BODY':'Layers',SEQUENCE:'ListTree',TYPE:'Braces' }[type] || 'FileCode2');
-const tree=computed(() => {
-  const schemas=new Map();
-  for (const object of objects.value.filter(o => !objectSearch.value || `${o.schema}.${o.name} ${groupNames[o.type]}`.toLocaleLowerCase('cs').includes(objectSearch.value.toLocaleLowerCase('cs')))) {
-    if (!schemas.has(object.schema)) schemas.set(object.schema,new Map());
-    const groups=schemas.get(object.schema);
-    if (!groups.has(object.type)) groups.set(object.type,[]);
-    groups.get(object.type).push(object);
-  }
-  return [...schemas].map(([name,groups]) => ({ name,groups:[...groups].sort(([a],[b]) => Object.keys(groupNames).indexOf(a)-Object.keys(groupNames).indexOf(b)).map(([type,items]) => ({type,items})) }));
-});
+const groupNames = Object.fromEntries(Object.entries(objectKinds).map(([type,kind]) => [type,kind.label]));
+const objectIcon = type => objectKinds[type]?.icon || 'FileCode2';
+const tree=computed(() => buildObjectTree(objects.value,{databaseType:active.value?.type,search:objectSearch.value}));
 const filteredHistory=computed(() => history.value.filter(item => `${item.sql} ${item.connectionName} ${item.error||''}`.toLocaleLowerCase('cs').includes(historySearch.value.toLocaleLowerCase('cs'))));
 const canReadObject=computed(() => ['TABLE','VIEW','MATERIALIZED VIEW'].includes(selectedObject.value?.type));
 function notify(message) { toast.value=message; clearTimeout(toastTimer); toastTimer=setTimeout(() => toast.value='',3500); }
@@ -82,7 +74,21 @@ async function disconnect() {
 async function refreshObjects() {
   if (!sessionId.value || busy.value || exploring.value) return;
   exploring.value=true;
-  try { objects.value=await api(`/sessions/${sessionId.value}/objects`); }
+  try {
+    const previousGroups=new Set(buildObjectTree(objects.value,{databaseType:active.value?.type})
+      .flatMap(schema => schema.groups.map(group => `${schema.name}:${group.type}`)));
+    objects.value=await api(`/sessions/${sessionId.value}/objects`);
+    if (active.value?.type==='oracle') {
+      const collapsed=new Set(closedGroups.value);
+      for (const schema of buildObjectTree(objects.value,{databaseType:'oracle'})) {
+        for (const group of schema.groups) {
+          const key=`${schema.name}:${group.type}`;
+          if (!previousGroups.has(key)) collapsed.add(key);
+        }
+      }
+      closedGroups.value=collapsed;
+    }
+  }
   catch(e) { handleError(e); }
   finally { exploring.value=false; }
 }

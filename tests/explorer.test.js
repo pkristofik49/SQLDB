@@ -1,0 +1,66 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildObjectTree } from '../src/explorer.js';
+import { listOracleObjects, oracleObjectExists } from '../server/oracle-catalog.js';
+
+const table = { schema:'APP', name:'CUSTOMERS', type:'TABLE' };
+
+test('Oracle exposes views, triggers, types and package categories even when empty', () => {
+  const [schema] = buildObjectTree([table],{databaseType:'oracle'});
+  assert.equal(schema.name,'APP');
+  for (const type of ['VIEW','TRIGGER','TYPE','TYPE BODY','PACKAGE','PACKAGE BODY','SYNONYM']) {
+    assert.deepEqual(schema.groups.find(group=>group.type===type)?.items,[]);
+  }
+  assert.deepEqual(schema.groups.find(group=>group.type==='TABLE').items,[table]);
+});
+
+test('all catalog types remain visible, including types outside the predefined list', () => {
+  const objects=[table,{schema:'APP',name:'MY_TYPE_BODY',type:'TYPE BODY'},{schema:'APP',name:'MY_RULE',type:'RULE'}];
+  const [schema]=buildObjectTree(objects,{databaseType:'oracle'});
+  assert.equal(schema.groups.find(group=>group.type==='TYPE BODY').items[0].name,'MY_TYPE_BODY');
+  assert.equal(schema.groups.find(group=>group.type==='RULE').items[0].name,'MY_RULE');
+});
+
+test('explorer search supports Czech labels, Oracle type names and object names', () => {
+  const objects=[table,{schema:'APP',name:'ACTIVE_CUSTOMERS',type:'VIEW'}];
+  for (const search of ['pohledy','VIEW','active_customers']) {
+    const [schema]=buildObjectTree(objects,{databaseType:'oracle',search});
+    assert.equal(schema.groups.find(group=>group.type==='VIEW').items[0].name,'ACTIVE_CUSTOMERS');
+    assert.equal(schema.groups.some(group=>group.type==='TABLE'),false);
+  }
+  assert.deepEqual(buildObjectTree(objects,{databaseType:'oracle',search:'does_not_exist'}),[]);
+});
+
+test('SQLite and PostgreSQL keep only categories present in their catalogs', () => {
+  for(const databaseType of ['sqlite','postgres']) {
+    assert.deepEqual(buildObjectTree([table],{databaseType})[0].groups.map(group=>group.type),['TABLE']);
+  }
+});
+
+test('Oracle catalog retains types after the previous 10000-row boundary', async () => {
+  const data=Array.from({length:10003},(_,index)=>({schema:'APP',name:`IDX_${index}`,type:'INDEX'}));
+  data.push({schema:'APP',name:'TRG_1',type:'TRIGGER'},{schema:'APP',name:'T_1',type:'TYPE'},{schema:'APP',name:'V_1',type:'VIEW'});
+  const pages=[];
+  const result=await listOracleObjects(async (sql,[start,end],limit)=>{
+    assert.equal(limit,2000); assert.ok(end-start<=10000);
+    pages.push([start,end]); return data.slice(start,end);
+  });
+  assert.equal(result.length,10006);
+  for(const type of ['VIEW','TRIGGER','TYPE']) assert.ok(result.some(object=>object.type===type));
+  assert.equal(pages.length,6);
+});
+
+test('Oracle pagination ends when the final full page is followed by an empty page', async () => {
+  const data=Array.from({length:4000},(_,index)=>({...table,name:`T_${index}`}));
+  let requests=0;
+  const result=await listOracleObjects(async (sql,[start,end])=>{requests++;return data.slice(start,end);});
+  assert.equal(result.length,4000); assert.equal(requests,3);
+});
+
+test('Oracle detail lookup verifies only the requested object using bound values', async () => {
+  const object={schema:'APP',name:'AFTER_LIMIT',type:'TYPE BODY'};
+  assert.equal(await oracleObjectExists(async(sql,binds,limit)=>{
+    assert.deepEqual(binds,['APP','AFTER_LIMIT','TYPE BODY']); assert.equal(limit,1); return [{found:1}];
+  },object),true);
+  assert.equal(await oracleObjectExists(async()=>[],object),false);
+});

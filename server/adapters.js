@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import pg from 'pg';
 import oracledb from 'oracledb';
 import { connectOracle } from './oracle.js';
+import { listOracleObjects, oracleObjectExists } from './oracle-catalog.js';
 
 const quote = value => `"${value.replaceAll('"', '""')}"`;
 const scalar = value => {
@@ -95,13 +96,14 @@ export async function connectAdapter(profile, password) {
       UNION ALL SELECT n.nspname, p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')', CASE p.prokind WHEN 'p' THEN 'PROCEDURE' ELSE 'FUNCTION' END
       FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prokind IN ('f','p')
       UNION ALL SELECT n.nspname, t.tgname || ' ON ' || c.relname, 'TRIGGER' FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE NOT t.tgisinternal AND n.nspname NOT IN ('pg_catalog','information_schema') ORDER BY 1,3,2`);
-    return records(`SELECT owner AS "schema", object_name AS "name", object_type AS "type" FROM all_objects
-      WHERE owner=SYS_CONTEXT('USERENV','CURRENT_SCHEMA') AND object_type IN ('TABLE','VIEW','MATERIALIZED VIEW','TRIGGER','PACKAGE','PACKAGE BODY','PROCEDURE','FUNCTION','SEQUENCE','INDEX','TYPE') ORDER BY object_type,object_name`);
+    return listOracleObjects(records);
   }
 
   async function details(object) {
-    const all = await objects();
-    if (!all.some(o => o.schema === object.schema && o.name === object.name && o.type === object.type)) throw new Error('Objekt již neexistuje nebo k němu nemáte přístup.');
+    const exists = profile.type === 'oracle'
+      ? await oracleObjectExists(records, object)
+      : (await objects()).some(o => o.schema === object.schema && o.name === object.name && o.type === object.type);
+    if (!exists) throw new Error('Objekt již neexistuje nebo k němu nemáte přístup.');
     let columns = [], definition = '';
     if (profile.type === 'sqlite') {
       const rows = await records('SELECT sql FROM sqlite_schema WHERE name = ? AND upper(type) = ?', [object.name, object.type]);
