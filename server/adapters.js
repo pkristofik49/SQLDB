@@ -6,6 +6,7 @@ import pg from 'pg';
 import oracledb from 'oracledb';
 import { connectOracle } from './oracle.js';
 import { listOracleObjects, oracleObjectExists } from './oracle-catalog.js';
+import { createQueryObserver } from './query-activity.js';
 
 const quote = value => `"${value.replaceAll('"', '""')}"`;
 const scalar = value => {
@@ -16,28 +17,30 @@ const scalar = value => {
 };
 const normalize = result => ({ ...result, rows: result.rows.map(row => row.map(scalar)) });
 
-export async function connectAdapter(profile, password) {
+export async function connectAdapter(profile, password, onActivity) {
+  const activity=createQueryObserver(onActivity);
   let db;
   if (profile.type === 'sqlite') {
     const filename = resolve(profile.filename);
     if (!existsSync(filename)) throw new Error(translate('cs', 'error.sqliteMissing'));
     db = new DatabaseSync(filename, { readOnly: profile.readOnly, timeout: 5000, allowExtension: false });
-    db.exec('PRAGMA foreign_keys=ON');
+    await activity.run('PRAGMA foreign_keys=ON',[],()=>db.exec('PRAGMA foreign_keys=ON'),{phase:'setup'});
   } else if (profile.type === 'postgres') {
     db = new pg.Client({ host:profile.host, port:profile.port, database:profile.database, user:profile.username, password,
       ssl:profile.ssl ? { rejectUnauthorized:true } : false, connectionTimeoutMillis:10000, statement_timeout:25000,
       application_name:'SQLDB' });
     db.on('error', () => {});
     await db.connect();
-    if (profile.readOnly) await db.query('SET default_transaction_read_only = on');
+    if (profile.readOnly) await activity.run('SET default_transaction_read_only = on',[],()=>db.query('SET default_transaction_read_only = on'),{phase:'setup'});
   } else {
     db = await connectOracle(profile, password);
     db.callTimeout = 25000;
   }
 
-  async function execute(sql, limit = 1000, binds = []) {
+  async function execute(sql, limit = 1000, binds = [], source = 'user') {
     if (profile.type === 'sqlite') {
-      if (profile.readOnly) db.exec('PRAGMA query_only=ON');
+      if (profile.readOnly) await activity.run('PRAGMA query_only=ON',[],()=>db.exec('PRAGMA query_only=ON'),{phase:'setup'});
+      return activity.run(sql,binds,()=>{
       const statement = db.prepare(sql);
       const tail = sql.slice(statement.sourceSQL.length).replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\r\n]*/g, '').trim();
       if (tail) throw new Error(translate('cs', 'error.singleStatement'));
@@ -51,10 +54,11 @@ export async function connectAdapter(profile, password) {
       }
       const result = statement.run(...binds);
       return { columns:[], rows:[], rowCount:Number(result.changes), truncated:false };
+      },{source});
     }
     if (profile.type === 'postgres') {
-      if (profile.readOnly) await db.query('BEGIN READ ONLY');
-      try { return await new Promise((resolveQuery, reject) => {
+      if (profile.readOnly) await activity.run('BEGIN READ ONLY',[],()=>db.query('BEGIN READ ONLY'),{phase:'transaction'});
+      try { return await activity.run(sql,binds,()=>new Promise((resolveQuery, reject) => {
         const rows = [];
         const query = new pg.Query({ text:sql, values:binds, rowMode:'array', queryMode:'extended' });
         query.on('row', row => { if (rows.length <= limit) rows.push(row); });
@@ -64,14 +68,15 @@ export async function connectAdapter(profile, password) {
           rows:rows.slice(0, limit), rowCount:result.rowCount ?? 0, truncated:rows.length > limit,
         })));
         db.query(query);
-      }); } finally { if (profile.readOnly) await db.query('ROLLBACK'); }
+      }),{source}); } finally { if (profile.readOnly) await activity.run('ROLLBACK',[],()=>db.query('ROLLBACK'),{phase:'transaction'}); }
     }
     // Oracle receives the entire PL/SQL block, including its terminating semicolon.
     const leading = sql.replace(/^(?:\s|--[^\r\n]*(?:\r?\n|$)|\/\*[\s\S]*?\*\/)+/, '');
     const text = /^(?:BEGIN|DECLARE|CREATE\s+(?:OR\s+REPLACE\s+)?(?:PACKAGE|PROCEDURE|FUNCTION|TRIGGER))\b/i.test(leading) ? sql.replace(/\s*\/\s*$/, '') : sql.replace(/;\s*$/, '');
-    if (profile.readOnly && (await db.getStatementInfo(text)).statementType !== oracledb.STMT_TYPE_SELECT) throw new Error(translate('cs', 'error.readOnly'));
-    if (profile.readOnly) await db.execute('SET TRANSACTION READ ONLY');
+    if (profile.readOnly && (await activity.run(text,binds,()=>db.getStatementInfo(text),{source,phase:'prepare'})).statementType !== oracledb.STMT_TYPE_SELECT) throw new Error(translate('cs', 'error.readOnly'));
+    if (profile.readOnly) await activity.run('SET TRANSACTION READ ONLY',[],()=>db.execute('SET TRANSACTION READ ONLY'),{phase:'transaction'});
     try {
+      return await activity.run(text,binds,async()=>{
       const result = await db.execute(text, binds, {
         outFormat:oracledb.OUT_FORMAT_ARRAY, resultSet:true, autoCommit:!profile.readOnly,
         fetchTypeHandler: metadata => [oracledb.DB_TYPE_CLOB,oracledb.DB_TYPE_NCLOB].includes(metadata.dbType) ? { type:oracledb.STRING } : metadata.dbType === oracledb.DB_TYPE_BLOB ? { type:oracledb.BUFFER } : undefined,
@@ -81,11 +86,12 @@ export async function connectAdapter(profile, password) {
         return normalize({ columns:(result.metaData || []).map(c => ({ name:c.name, type:c.dbTypeName || '' })),
           rows:rows.slice(0, limit), rowCount:result.resultSet ? Math.min(rows.length, limit) : (result.rowsAffected || 0), truncated:rows.length > limit });
       } finally { if (result.resultSet) await result.resultSet.close(); }
-    } finally { if (profile.readOnly) await db.rollback(); }
+      },{source});
+    } finally { if (profile.readOnly) await activity.run('ROLLBACK',[],()=>db.rollback(),{phase:'transaction'}); }
   }
 
   const records = async (sql, binds = [], limit = 10000) => {
-    const result = await execute(sql, limit, binds);
+    const result = await execute(sql, limit, binds, 'internal');
     return result.rows.map(row => Object.fromEntries(result.columns.map((c,i) => [c.name.toLowerCase(), row[i]])));
   };
   async function objects() {

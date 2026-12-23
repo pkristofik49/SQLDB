@@ -2,7 +2,9 @@ import { connectAdapter } from './adapters.js';
 
 process.once('message', async ({ profile, password }) => {
  try {
-  const adapter = await connectAdapter(profile, password);
+  const adapter = await connectAdapter(profile, password, activity => {
+    if(process.connected)try{process.send({type:'activity',activity},()=>{});}catch{}
+  });
   password = undefined;
   process.send({ id:'ready', result:true });
   let chain = Promise.resolve();

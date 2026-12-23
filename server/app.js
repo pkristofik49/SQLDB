@@ -42,6 +42,22 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     res.json({ sessionId, profile });
   });
   app.delete('/api/sessions/:id', async (req,res) => { await sessions.close(req.params.id); res.json({ ok:true }); });
+  app.get('/api/sessions/:id/activity', (req,res) => {
+    const session=sessions.get(req.params.id);
+    if(!session)return res.status(410).json({error:translate('cs','error.expired')});
+    res.set({'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store','Connection':'keep-alive','X-Accel-Buffering':'no'});
+    res.flushHeaders();
+    let unsubscribe=()=>{},heartbeat;
+    const cleanup=()=>{unsubscribe();clearInterval(heartbeat);};
+    res.on('close',cleanup);
+    unsubscribe=session.activity.subscribe(snapshot=>{
+      if(res.destroyed)return;
+      res.write(`event: activity\ndata: ${JSON.stringify(snapshot)}\n\n`);
+      if(snapshot.closed)res.end();
+    });
+    heartbeat=setInterval(()=>{if(!res.destroyed)res.write(': keep-alive\n\n');},15000);
+    heartbeat.unref();
+  });
   app.get('/api/sessions/:id/objects', async (req,res) => res.json(await sessions.call(req.params.id,'objects')));
   app.post('/api/sessions/:id/details', async (req,res) => {
     const object = req.body;

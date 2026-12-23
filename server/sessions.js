@@ -1,6 +1,7 @@
 import { translate } from '../shared/i18n.js';
 import { fork } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { createActivityState } from './query-activity.js';
 
 export function createSessions({ timeout = 30000 } = {}) {
   const sessions = new Map();
@@ -14,6 +15,7 @@ export function createSessions({ timeout = 30000 } = {}) {
     const session = sessions.get(id);
     if (!session) return;
     sessions.delete(id);
+    session.activity.close();
     for (const pending of session.pending.values()) { clearTimeout(pending.timer); pending.reject(new Error(translate('cs', 'error.sessionClosed'))); }
     session.pending.clear();
     session.worker.kill();
@@ -35,13 +37,14 @@ export function createSessions({ timeout = 30000 } = {}) {
       const id = randomUUID();
       // A child process can be killed even while SQLite is inside a native call.
       const worker = fork(new URL('./worker.js', import.meta.url), [], { stdio:['ignore','ignore','pipe','ipc'], serialization:'advanced', windowsHide:true });
-      const session = { id, worker, profile, pending:new Map(), lastUsed:Date.now(), busy:false };
+      const session = { id, worker, profile, pending:new Map(), lastUsed:Date.now(), busy:false, activity:createActivityState() };
       session.closed = new Promise(resolve => worker.once('close', resolve));
       children.add(session.closed);
       session.closed.then(() => children.delete(session.closed));
       worker.stderr.resume();
       sessions.set(id, session);
-      worker.on('message', ({ id:messageId, result, error }) => {
+      worker.on('message', ({ id:messageId, result, error, type, activity }) => {
+        if(type==='activity'){session.activity.update(activity);return;}
         const pending = session.pending.get(messageId);
         if (!pending) return;
         session.pending.delete(messageId);

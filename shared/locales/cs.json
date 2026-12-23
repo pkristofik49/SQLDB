@@ -256,5 +256,18 @@
   "export.unsupported": "Nepodporovaný formát exportu.",
   "export.excelSizeLimit": "Výsledek překračuje maximální počet řádků nebo sloupců Excelu. Použijte JSON nebo XML.",
   "export.excelTextLimit": "Buňka na řádku {row}, ve sloupci {column} přesahuje limit Excelu 32 767 znaků. Použijte JSON nebo XML.",
-  "export.excelInvalidText": "Buňka na řádku {row}, ve sloupci {column} obsahuje znaky nepodporované tímto exportem do Excelu. Použijte JSON nebo XML."
+  "export.excelInvalidText": "Buňka na řádku {row}, ve sloupci {column} obsahuje znaky nepodporované tímto exportem do Excelu. Použijte JSON nebo XML.",
+  "activity.label": "Aktivita databáze",
+  "activity.running": "Právě běží",
+  "activity.preparing": "Příprava SQL",
+  "activity.last": "Poslední SQL",
+  "activity.failed": "Chyba SQL",
+  "activity.idle": "Připraveno",
+  "activity.empty": "Žádný SQL příkaz právě neběží.",
+  "activity.user": "Uživatelský dotaz",
+  "activity.internal": "Interní SQL",
+  "activity.unavailable": "Stav nedostupný",
+  "activity.details": "Detail SQL příkazu",
+  "activity.expand": "Otevřít celý SQL příkaz",
+  "activity.binds": "Vázané parametry v pořadí použití v SQL"
 }

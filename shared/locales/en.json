@@ -256,5 +256,18 @@
   "export.unsupported": "Unsupported export format.",
   "export.excelSizeLimit": "The result exceeds Excel's row or column limit. Use JSON or XML.",
   "export.excelTextLimit": "The cell at row {row}, column {column} exceeds Excel's 32,767-character limit. Use JSON or XML.",
-  "export.excelInvalidText": "The cell at row {row}, column {column} contains characters unsupported by this Excel export. Use JSON or XML."
+  "export.excelInvalidText": "The cell at row {row}, column {column} contains characters unsupported by this Excel export. Use JSON or XML.",
+  "activity.label": "Database activity",
+  "activity.running": "Running now",
+  "activity.preparing": "Preparing SQL",
+  "activity.last": "Last SQL",
+  "activity.failed": "SQL error",
+  "activity.idle": "Ready",
+  "activity.empty": "No SQL statement is currently running.",
+  "activity.user": "User query",
+  "activity.internal": "Internal SQL",
+  "activity.unavailable": "Status unavailable",
+  "activity.details": "SQL statement details",
+  "activity.expand": "Open full SQL statement",
+  "activity.binds": "Bind parameters in SQL order"
 }

@@ -5,6 +5,7 @@ import Icon from './components/AppIcon.vue';
 import ConnectionModal from './components/ConnectionModal.vue';
 import SqlEditor from './components/SqlEditor.vue';
 import DataGrid from './components/DataGrid.vue';
+import QueryActivity from './components/QueryActivity.vue';
 import { api } from './api';
 import { tableQuery } from './utils';
 import { buildObjectTree, objectKinds } from './explorer';
@@ -96,6 +97,7 @@ async function refreshObjects() {
   finally { exploring.value=false; }
 }
 function handleError(e) { error.value=e.message; if (e.status===410) { sessionId.value=''; objects.value=[]; } }
+function activityClosed(id){if(sessionId.value===id){sessionId.value='';objects.value=[];}}
 function newTab(sql='') {
   if (busy.value) return;
   if (tabs.value.length>=20) return notify('editor.maxTabs');
@@ -234,6 +236,7 @@ onBeforeUnmount(() => { clearTimeout(toastTimer); window.removeEventListener('be
           <section class="results-panel panel"><header class="panel-tabs"><button :class="{active:resultView==='results'}" @click="resultView='results'"><Icon name="Table2" :size="15" />{{ t('results.title') }}<span v-if="tab.result?.columns.length">{{ tab.result.rows.length }}</span></button><button :class="{active:resultView==='log'}" @click="resultView='log'"><Icon name="Terminal" :size="15" />{{ t('results.log') }}<span>{{ history.length }}</span><span v-if="tab.error" class="error-indicator"></span></button><div class="spacer"></div><span v-if="tab.result && !busy && !tab.error" class="query-success"><Icon name="CircleCheck" :size="13" />{{ t('results.completed') }}</span><span v-if="busy" class="query-running"><Icon name="LoaderCircle" :size="13" class="spinning" />{{ scriptProgress ? t('editor.scriptProgress',scriptProgress) : t('results.running') }}</span><button class="icon-button" :title="t('results.allHistory')" :aria-label="t('results.allHistory')" @click="showHistory=true"><Icon name="History" :size="15" /></button></header><div v-if="tab.error && resultView==='results'" class="query-error" :class="{'with-result':!!tab.result}" role="alert"><Icon name="CircleAlert" :size="24" /><h3>{{ t('results.failed') }}</h3><pre>{{ messageText(tab.error) }}</pre><span>{{ tab.result ? t('editor.lastSuccessful') : t('results.errorHint') }}</span></div><DataGrid v-if="resultView==='results' && (!tab.error || tab.result)" :result="tab.result" :loading="busy || initializing" /><div v-else-if="resultView==='log'" class="execution-log"><div v-for="item in history.slice(0,100)" :key="item.id" class="log-line"><span class="log-time">{{ new Date(item.createdAt).toLocaleTimeString(locale) }}</span><Icon :name="item.status==='success' ? 'CircleCheck' : 'CircleAlert'" :class="item.status" :size="14" /><div><pre>{{ item.sql }}</pre><span>{{ item.connectionName }}<span class="dot-separator">·</span>{{ item.duration }} ms<span class="dot-separator">·</span>{{ item.error ? messageText(item.error) : t('results.rowCount', { count:item.rowCount }) }}</span></div><button class="icon-button" :disabled="busy" :aria-label="t('history.openLog')" :title="t('history.openEditor')" @click="reuseHistory(item)"><Icon name="ArrowUpRight" :size="14" /></button></div><div v-if="!history.length" class="result-empty"><Icon name="Terminal" :size="26" /><p>{{ t('history.empty') }}</p></div></div></section>
         </template>
       </template>
+      <QueryActivity :session-id="sessionId" :connection-name="active?.name" @closed="activityClosed" />
       <footer class="statusbar"><div><span :class="sessionId ? 'live-dot' : 'disconnected-dot'"></span><span>{{ sessionId ? t('status.ready') : connecting ? t('common.connecting') : t('status.noConnection') }}</span><span class="statusbar-separator">/</span><span>{{ active && sessionId ? t('status.objectCount', { database: dbName(active.type), count: objects.length }) : t('status.chooseConnection') }}</span></div><div><Icon name="ShieldCheck" :size="12" /><span>{{ t('status.private') }}</span><span class="statusbar-separator">/</span><span class="status-brand">SQLDB</span></div></footer>
     </main>
     <ConnectionModal v-if="modalOpen" :profile="editProfile" @close="modalOpen=false" @saved="saved" />

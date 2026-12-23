@@ -8,6 +8,7 @@ import '@fontsource/ibm-plex-mono/500.css';
 import App from './App.vue';
 import './style.css';
 import './themes.css';
+import './activity.css';
 import { registerSW } from 'virtual:pwa-register';
 
 registerSW({ onNeedRefresh() { window.dispatchEvent(new Event('sqldb-update')); } });

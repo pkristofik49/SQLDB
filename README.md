@@ -43,8 +43,17 @@ Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu s
 - Průzkumník schémat a objektů se sloupci, datovými typy, primárními klíči, NULL a výchozími hodnotami. Tlačítko Zobrazit data připraví a spustí SELECT.
 - Definice tabulek, pohledů, triggerů, funkcí, procedur, indexů a Oracle packages podle možností a oprávnění databáze.
 - Trvalý log posledních 500 SQL příkazů včetně chyb, délky běhu a počtu řádků. Dotaz lze z historie znovu otevřít.
+- Spodní stavové pole s aktuálním SQL a dobou běhu, včetně interních metadatových dotazů aplikace. Kliknutím se otevře celý příkaz a vázané parametry.
 - Výchozí režim pouze pro čtení, volitelné zápisy s automatickým potvrzením, ukončení připojení při dlouhém dotazu.
 - Responzivní rozhraní a instalovatelná PWA s lokálními fonty a ikonami.
+
+## Stav právě prováděného SQL
+
+Nad spodním stavovým řádkem je pole **Aktivita databáze**. Zobrazuje skutečný SQL příkaz hlášený databázovým procesem, rozlišuje **Uživatelský dotaz / Interní SQL** a průběžně ukazuje dobu běhu. Zahrnuje načítání katalogu objektů, sloupců a definic i explicitní nastavení a transakční operace aplikace. Načítání i odesílání výsledků je součástí sledované operace.
+
+Po dokončení zůstává poslední věcný dotaz označený **Poslední SQL**; následný interní ROLLBACK ho nepřepíše, ale během svého běhu se zobrazí. Kliknutím na SQL se otevře detail s plným textem a vázanými parametry v pořadí použití. Při ztrátě sledování pole ukáže **Stav nedostupný** místo předstírání běžícího dotazu.
+
+Aktualizace se přenášejí přes SSE endpoint `/api/sessions/:id/activity`. Sledování funguje i během synchronního výpočtu SQLite v podprocesu. Přenáší se pouze SQL a jeho parametry; přihlašovací heslo se do událostí neposílá. V paměti zůstává aktuální a poslední operace, interní SQL se tímto sledováním nepřidává do trvalé historie uživatelských příkazů. Nejde o trasování skrytých operací uvnitř databázového serveru nebo Oracle Clientu.
 
 ## Export výsledků
 
