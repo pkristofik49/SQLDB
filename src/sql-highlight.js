@@ -1,0 +1,37 @@
+const keywords=new Set(`SELECT FROM WHERE JOIN LEFT RIGHT INNER OUTER FULL CROSS ON AS AND OR NOT NULL IS IN LIKE BETWEEN ORDER BY GROUP HAVING LIMIT OFFSET INSERT INTO VALUES UPDATE SET DELETE MERGE USING MATCHED CREATE ALTER DROP TABLE VIEW INDEX TRIGGER BEGIN END DECLARE REPLACE PROCEDURE FUNCTION PACKAGE BODY TYPE WITH DISTINCT ASC DESC UNION INTERSECT MINUS ALL CASE WHEN THEN ELSE ELSIF EXISTS TRUE FALSE RETURN RETURNING FETCH FIRST NEXT ROW ROWS ONLY COMMIT ROLLBACK SAVEPOINT TRANSACTION READ IF LOOP WHILE FOR FORALL REVERSE EXIT CONTINUE GOTO EXCEPTION RAISE OTHERS NO_DATA_FOUND TOO_MANY_ROWS DUP_VAL_ON_INDEX CURSOR OPEN CLOSE BULK COLLECT EXECUTE IMMEDIATE IN OUT INOUT NOCOPY CONSTANT DEFAULT PRAGMA AUTHID DEFINER CURRENT_USER DETERMINISTIC PIPELINED PIPE RESULT_CACHE PARALLEL_ENABLE EDITIONABLE NONEDITIONABLE BEFORE AFTER EACH OF REFERENCING NEW OLD INSTEAD COMPOUND FOLLOWS ENABLE DISABLE RESTRICT_REFERENCES AUTONOMOUS_TRANSACTION RECORD VARRAY ARRAY SUBTYPE OBJECT UNDER MEMBER STATIC MAP CONSTRUCTOR OVERRIDING FINAL INSTANTIABLE NOTFOUND FOUND ISOPEN ROWCOUNT ROWTYPE NUMBER NUMERIC DECIMAL INTEGER INT PLS_INTEGER BINARY_INTEGER SIMPLE_INTEGER FLOAT BINARY_FLOAT BINARY_DOUBLE VARCHAR VARCHAR2 NVARCHAR2 CHAR NCHAR BOOLEAN DATE TIMESTAMP INTERVAL CLOB NCLOB BLOB RAW LONG NATURAL POSITIVE`.split(/\s+/));
+const functions=new Set(`COUNT SUM AVG MIN MAX COALESCE ROUND UPPER LOWER NOW CAST CONCAT LENGTH CURRENT_TIMESTAMP NVL NVL2 DECODE TO_CHAR TO_DATE TO_NUMBER TO_TIMESTAMP TRUNC SUBSTR INSTR REPLACE REGEXP_LIKE REGEXP_REPLACE REGEXP_SUBSTR LTRIM RTRIM TRIM ABS MOD POWER CEIL FLOOR SYSDATE SYSTIMESTAMP SQLERRM SQLCODE RAISE_APPLICATION_ERROR DBMS_OUTPUT PUT_LINE DBMS_METADATA GET_DDL`.split(/\s+/));
+const escapeHtml=text=>text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+
+// Render text only: all source tokens are escaped before adding fixed markup.
+// This lexer also accepts incomplete tokens while the user is typing.
+export function highlightSql(source='') {
+  const text=source??'',parts=[];
+  const word=/[\p{L}_][\p{L}\p{N}_$#]*/uy,number=/(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?[fFdD]?/y;
+  const alternative=/(?:nq|q)'/iy,space=/\s+/y,dollar=/\$(?:[A-Za-z_]\w*)?\$/y;
+  function match(expression,index){expression.lastIndex=index;return expression.exec(text)?.[0];}
+  for(let i=0;i<text.length;){
+    const start=i,char=text[i];let style='';
+    if(text.startsWith('--',i)){const end=text.indexOf('\n',i+2);i=end<0?text.length:end;style='comment';}
+    else if(text.startsWith('/*',i)){
+      let depth=1;i+=2;
+      while(i<text.length&&depth){if(text.startsWith('/*',i)){depth++;i+=2;}else if(text.startsWith('*/',i)){depth--;i+=2;}else i++;}
+      style='comment';
+    }else{
+      const prefix=(char==='q'||char==='Q'||char==='n'||char==='N')&&match(alternative,i);
+      const tag=char==='$'&&match(dollar,i);
+      if(prefix){const open=text[i+prefix.length],close=({'[':']','{':'}','(':')','<':'>'})[open]||open;const end=text.indexOf(`${close}'`,i+prefix.length+1);i=end<0?text.length:end+2;style='string';}
+      else if(tag){const end=text.indexOf(tag,i+tag.length);i=end<0?text.length:end+tag.length;style='string';}
+      else if(char==="'"||char==='"'){
+        const escapes=char==="'"&&/[eE]/.test(text[i-1]??'')&&!/[\w$]/.test(text[i-2]??'');i++;
+        while(i<text.length){if(escapes&&text[i]==='\\'){i=Math.min(i+2,text.length);continue;}if(text[i]===char){if(text[i+1]===char){i+=2;continue;}i++;break;}i++;}
+        style='string';
+      }else{
+        const identifier=match(word,i),numeric=!identifier&&match(number,i),whitespace=!identifier&&!numeric&&match(space,i);
+        if(identifier){i+=identifier.length;const upper=identifier.toUpperCase();style=keywords.has(upper)?'keyword':functions.has(upper)?'function':'';}
+        else if(numeric){i+=numeric.length;style='number';}else i+=whitespace?.length||1;
+      }
+    }
+    const safe=escapeHtml(text.slice(start,i));parts.push(style?`<span class="syntax-${style}">${safe}</span>`:safe);
+  }
+  return parts.join('');
+}

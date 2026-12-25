@@ -41,7 +41,7 @@ Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu s
 - Filtrování a řazení načtených řádků, stránkování a export filtrovaného výsledku do CSV, JSON, XML nebo Excelu (.xlsx).
 - Nastavitelný limit 100 / 1 000 / 10 000 načtených řádků s indikací zkrácení. Filtr, řazení a exporty pracují s načtenou částí výsledku.
 - Průzkumník schémat a objektů se sloupci, datovými typy, primárními klíči, NULL a výchozími hodnotami. Tlačítko Zobrazit data připraví a spustí SELECT.
-- Definice tabulek, pohledů, triggerů, funkcí, procedur, indexů a Oracle packages podle možností a oprávnění databáze.
+- Definice tabulek, pohledů, triggerů, funkcí, procedur, indexů a Oracle packages podle možností a oprávnění databáze. Definice otevřené z průzkumníku mají zvýraznění SQL a PL/SQL syntaxe, včetně komentářů, řetězců, klíčových slov a datových typů, ve světlém i tmavém režimu. Kopírování zachovává původní text definice.
 - Trvalý log posledních 500 SQL příkazů včetně chyb, délky běhu a počtu řádků. Dotaz lze z historie znovu otevřít.
 - Spodní stavové pole s aktuálním SQL a dobou běhu, včetně interních metadatových dotazů aplikace. Kliknutím se otevře celý příkaz a vázané parametry.
 - Výchozí režim pouze pro čtení, volitelné zápisy s automatickým potvrzením, ukončení připojení při dlouhém dotazu.

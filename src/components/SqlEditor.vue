@@ -1,26 +1,12 @@
 <script setup>
 import { t } from '../preferences';
+import { highlightSql } from '../sql-highlight';
 import { computed, ref, watch, nextTick } from 'vue';
 const props = defineProps({ modelValue:String, disabled:Boolean });
 const emit = defineEmits(['update:modelValue','run','run-current','run-script']);
 const input = ref(null), highlight = ref(null), gutter = ref(null), position = ref({ line:1, column:1 });
 const lines = computed(() => Math.max((props.modelValue || '').split('\n').length, 9));
-const keywords = new Set('SELECT FROM WHERE JOIN LEFT RIGHT INNER OUTER FULL ON AS AND OR NOT NULL IS IN LIKE BETWEEN ORDER BY GROUP HAVING LIMIT OFFSET INSERT INTO VALUES UPDATE SET DELETE CREATE ALTER DROP TABLE VIEW INDEX TRIGGER BEGIN END DECLARE REPLACE PROCEDURE FUNCTION PACKAGE WITH DISTINCT ASC DESC UNION ALL CASE WHEN THEN ELSE EXISTS TRUE FALSE RETURNING FETCH FIRST ROWS ONLY COMMIT ROLLBACK'.split(' '));
-const functions = new Set('COUNT SUM AVG MIN MAX COALESCE ROUND UPPER LOWER NOW CAST CONCAT LENGTH CURRENT_TIMESTAMP'.split(' '));
-const html = computed(() => {
-  const text = props.modelValue || '';
-  const tokens = text.match(/--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|"(?:""|[^"])*"|\b[A-Za-z_][\w$]*\b|\b\d+(?:\.\d+)?\b|[\s\S]/g) || [];
-  return tokens.map(token => {
-    const safe = token.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-    let style = '';
-    if (token.startsWith('--') || token.startsWith('/*')) style='comment';
-    else if (token.startsWith("'") || token.startsWith('"')) style='string';
-    else if (keywords.has(token.toUpperCase())) style='keyword';
-    else if (functions.has(token.toUpperCase())) style='function';
-    else if (/^\d/.test(token)) style='number';
-    return style ? `<span class="syntax-${style}">${safe}</span>` : safe;
-  }).join('') + '\n';
-});
+const html = computed(() => highlightSql(props.modelValue) + '\n');
 function sync() { highlight.value.scrollTop = input.value.scrollTop; highlight.value.scrollLeft = input.value.scrollLeft; gutter.value.scrollTop = input.value.scrollTop; }
 function cursor() { const part = input.value.value.slice(0,input.value.selectionStart).split('\n'); position.value = { line:part.length, column:part.at(-1).length+1 }; }
 function keydown(event) {

@@ -73,7 +73,18 @@ test('Oracle explorer shows collapsed categories, empty types and object definit
   });
   await page.route('**/api/connections/oracle-catalog-ui/connect',route=>route.fulfill({json:{sessionId:'oracle-catalog-session',profile}}));
   await page.route('**/api/sessions/oracle-catalog-session/objects',route=>route.fulfill({json:catalog}));
-  await page.route('**/api/sessions/oracle-catalog-session/details',route=>route.fulfill({json:{columns:[],definition:`CREATE ${route.request().postDataJSON().type} ${route.request().postDataJSON().name}`}}));
+  const trigger=`CREATE TRIGGER TRG_CUSTOMERS BEFORE INSERT ON T_CUSTOMERS
+FOR EACH ROW
+DECLARE
+  v_count NUMBER := 42;
+BEGIN
+  -- Keep the original text
+  IF :NEW.id IS NULL THEN
+    DBMS_OUTPUT.PUT_LINE(q'[don't SELECT <img src=x onerror=alert(1)>]');
+  END IF;
+EXCEPTION WHEN OTHERS THEN RAISE;
+END;`;
+  await page.route('**/api/sessions/oracle-catalog-session/details',route=>route.fulfill({json:{columns:[],definition:route.request().postDataJSON().type==='TRIGGER'?trigger:`CREATE ${route.request().postDataJSON().type} ${route.request().postDataJSON().name}`}}));
   await page.goto('/'); await expect(page.getByText('Dotaz dokončen')).toBeVisible();
   await page.getByRole('button',{name:/Oracle catalog UI Oracle/}).click();
   await page.getByRole('button',{name:'Připojit',exact:true}).click();
@@ -85,6 +96,17 @@ test('Oracle explorer shows collapsed categories, empty types and object definit
   await page.getByRole('button',{name:'Triggery 1',exact:true}).click();
   await page.getByRole('button',{name:'TRG_CUSTOMERS',exact:true}).click();
   await expect(page.locator('.definition-view pre')).toContainText('CREATE TRIGGER TRG_CUSTOMERS');
+  const definition=page.locator('.definition-view pre');
+  await expect(definition).toHaveText(trigger);
+  await expect(definition.locator('.syntax-keyword').filter({hasText:/^EXCEPTION$/})).toBeVisible();
+  await expect(definition.locator('.syntax-number')).toHaveText('42');
+  await expect(definition.locator('.syntax-comment')).toContainText('Keep the original text');
+  await expect(definition.locator('.syntax-string')).toHaveText("q'[don't SELECT <img src=x onerror=alert(1)>]'");
+  await expect(definition.locator('img')).toHaveCount(0);
+  const color=await definition.locator('.syntax-keyword').first().evaluate(element=>getComputedStyle(element).color);
+  await page.getByRole('button',{name:'Světlý režim',exact:true}).click();
+  expect(await definition.locator('.syntax-keyword').first().evaluate(element=>getComputedStyle(element).color)).not.toBe(color);
+  await expect(definition).toHaveText(trigger);
   await page.getByRole('button',{name:'Těla typů 1',exact:true}).click();
   await page.getByRole('button',{name:'CUSTOMER_TYPE',exact:true}).click();
   await expect(page.locator('.definition-view pre')).toContainText('CREATE TYPE BODY CUSTOMER_TYPE');
