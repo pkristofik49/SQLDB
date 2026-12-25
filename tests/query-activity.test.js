@@ -7,6 +7,22 @@ import { DatabaseSync } from 'node:sqlite';
 import { createQueryObserver, createActivityState } from '../server/query-activity.js';
 import { connectAdapter } from '../server/adapters.js';
 
+test('session retains every execution without a cap and paginates consistently while new SQL arrives',()=>{
+  const state=createActivityState();
+  for(let i=1;i<=750;i++){
+    const entry={id:String(i),sql:'SELECT repeated',binds:[i],phase:i%2?'execute':'setup',source:i%2?'user':'internal',startedAt:Date.now()};
+    state.update({...entry,state:'running'});state.update({...entry,state:'success'});
+  }
+  assert.equal(state.snapshot().count,750);assert.equal(state.snapshot().revision,1500);
+  const first=state.history({limit:100});assert.equal(first.entries.length,100);assert.equal(first.nextBefore,651);
+  state.update({id:'751',sql:'SELECT newest',state:'running',source:'user',phase:'execute',startedAt:Date.now()});
+  const second=state.history({before:first.nextBefore,limit:500});assert.equal(second.entries[0].sequence,650);assert.equal(second.entries.at(-1).sequence,151);
+  const third=state.history({before:second.nextBefore,limit:500});assert.equal(third.entries.length,150);assert.equal(third.nextBefore,null);
+  assert.equal(state.history({search:'[500]',source:'internal'}).entries[0].id,'500');
+  assert.equal(state.history({search:'[500]',source:'user'}).entries.length,0);
+  state.close();assert.equal(state.history().entries[0].state,'cancelled');assert.equal(state.snapshot().count,751);
+});
+
 test('SQL activity is published before execution and includes exact text and bound values',async()=>{
   const events=[],observer=createQueryObserver(event=>events.push(event));let finish;
   const binds=['CUSTOMERS',2000];

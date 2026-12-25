@@ -39,6 +39,15 @@ test('SSE delivers real internal SQL, then a live native query before it complet
     assert.equal((await pending).status,410);
     assert.equal((await request('/health')).status,200);
     assert.equal((await request(`/sessions/${id}/activity`)).status,410);
+    const history=await(await request(`/sessions/${id}/activity/history`)).json();
+    assert.equal(history.closed,true);assert.equal(history.entries[0].sql,sql);assert.equal(history.entries[0].state,'cancelled');
+    assert.equal(history.entries.filter(entry=>entry.sql===sql).length,1);
+    assert.ok(history.entries.some(entry=>entry.sql.includes('pragma_table_xinfo')));
+    assert.ok(history.entries.some(entry=>entry.phase==='setup'));
+    assert.ok(!JSON.stringify(history).includes('never-publish-this'));
+    assert.equal((await request(`/sessions/${id}/activity/history?limit=0`)).status,400);
+    assert.equal((await request(`/sessions/${id}/activity/history?source=other`)).status,400);
+    assert.equal((await request('/sessions/missing/activity/history')).status,410);
   }finally{
     controller.abort();if(pending)await pending.catch(()=>{});await sessions.shutdown();await new Promise(resolve=>server.close(resolve));store.close();
     assert.ok(directory.startsWith(join(tmpdir(),'sqldb-stream-')));rmSync(directory,{recursive:true,force:true,maxRetries:5,retryDelay:200});

@@ -5,9 +5,11 @@ import { createActivityState } from './query-activity.js';
 
 export function createSessions({ timeout = 30000 } = {}) {
   const sessions = new Map();
+  const archives = new Map();
   const children = new Set();
   const idleTimer = setInterval(() => {
     for (const [id, session] of sessions) if (session.pending.size === 0 && Date.now()-session.lastUsed > 30*60*1000) close(id);
+    for (const [id, archive] of archives) if (Date.now()-archive.closedAt>30*60*1000) archives.delete(id);
   }, 60000);
   idleTimer.unref();
 
@@ -15,6 +17,7 @@ export function createSessions({ timeout = 30000 } = {}) {
     const session = sessions.get(id);
     if (!session) return;
     sessions.delete(id);
+    archives.set(id,{activity:session.activity,closedAt:Date.now()});
     session.activity.close();
     for (const pending of session.pending.values()) { clearTimeout(pending.timer); pending.reject(new Error(translate('cs', 'error.sessionClosed'))); }
     session.pending.clear();
@@ -60,6 +63,7 @@ export function createSessions({ timeout = 30000 } = {}) {
       return id;
     },
     get: id => sessions.get(id),
+    getActivity: id => sessions.get(id)?.activity??archives.get(id)?.activity,
     async call(id, method, ...args) {
       const session = sessions.get(id);
       if (!session) { const error = new Error(translate('cs', 'error.expired')); error.status = 410; throw error; }
@@ -73,6 +77,6 @@ export function createSessions({ timeout = 30000 } = {}) {
     },
     close,
     closeProfile(profileId) { for (const [id, session] of sessions) if (session.profile.id === profileId) close(id); },
-    async shutdown() { clearInterval(idleTimer); for (const id of sessions.keys()) close(id); await Promise.all([...children]); },
+    async shutdown() { clearInterval(idleTimer); for (const id of sessions.keys()) close(id); await Promise.all([...children]);archives.clear(); },
   };
 }

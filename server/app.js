@@ -59,6 +59,15 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     heartbeat.unref();
   });
   app.get('/api/sessions/:id/objects', async (req,res) => res.json(await sessions.call(req.params.id,'objects')));
+  app.get('/api/sessions/:id/activity/history',(req,res)=>{
+    const activity=sessions.getActivity(req.params.id);
+    if(!activity)return res.status(410).json({error:translate('cs','error.activityHistoryExpired')});
+    const before=req.query.before===undefined?Infinity:Number(req.query.before),limit=req.query.limit===undefined?100:Number(req.query.limit);
+    const search=req.query.search??'',source=req.query.source??'all';
+    if((before!==Infinity&&(!Number.isSafeInteger(before)||before<1))||!Number.isInteger(limit)||limit<1||limit>500
+      ||typeof search!=='string'||search.length>2000||!['all','user','internal'].includes(source))return res.status(400).json({error:translate('cs','error.activityHistoryFilter')});
+    res.json(activity.history({before,limit,search,source}));
+  });
   app.post('/api/sessions/:id/details', async (req,res) => {
     const object = req.body;
     if (!object || !['schema','name','type'].every(k => typeof object[k] === 'string')) return res.status(400).json({ error:translate('cs', 'error.invalidObject') });

@@ -21,28 +21,41 @@ export function createQueryObserver(publish = () => {}) {
 }
 
 export function createActivityState() {
-  const running=new Map(), listeners=new Set();
-  let last=null,closed=false;
-  const snapshot=()=>({current:[...running.values()].at(-1)??null,last,closed});
-  function notify(){const state=snapshot();for(const listener of listeners){try{listener(state);}catch{listeners.delete(listener);}}}
+  const running=new Map(), entries=new Map(), listeners=new Set();
+  let last=null,closed=false,revision=0;
+  const snapshot=()=>({current:[...running.values()].at(-1)??null,last,closed,count:entries.size,revision});
+  function notify(entry){const state={...snapshot(),...(entry?{entry}:{})};for(const listener of listeners){try{listener(state);}catch{listeners.delete(listener);}}}
+  function remember(query){
+    const previous=entries.get(query.id);
+    const entry={...previous,...query,sequence:previous?.sequence??entries.size+1,revision:++revision};
+    entries.set(entry.id,entry);return entry;
+  }
   return {
     snapshot,
     update(query) {
       if(closed)return;
-      if(query.state==='running')running.set(query.id,query);
+      const entry=remember(query);
+      if(entry.state==='running')running.set(entry.id,entry);
       else {
-        running.delete(query.id);
+        running.delete(entry.id);
         // Keep the meaningful statement after a subsequent ROLLBACK or setup command.
-        if(query.phase==='execute'||!last||last.phase!=='execute')last=query;
+        if(entry.phase==='execute'||!last||last.phase!=='execute')last=entry;
       }
-      notify();
+      notify(entry);
+    },
+    history({before=Infinity,limit=100,search='',source='all'}={}) {
+      const term=search.trim().toLowerCase();
+      const matching=[...entries.values()].reverse().filter(entry=>(source==='all'||entry.source===source)
+        &&(!term||`${entry.sql}\n${JSON.stringify(entry.binds??[])}`.toLowerCase().includes(term)));
+      const eligible=matching.filter(entry=>entry.sequence<before),page=eligible.slice(0,limit);
+      return {entries:page,count:entries.size,matchingCount:matching.length,closed,revision,
+        nextBefore:eligible.length>limit?page.at(-1).sequence:null};
     },
     subscribe(listener){listeners.add(listener);listener(snapshot());return()=>listeners.delete(listener);},
     close() {
       if(closed)return;
-      const current=snapshot().current;
-      if(current)last={...current,state:'cancelled',endedAt:Date.now(),duration:Date.now()-current.startedAt};
-      running.clear();closed=true;notify();listeners.clear();
+      for(const query of running.values())last=remember({...query,state:'cancelled',endedAt:Date.now(),duration:Date.now()-query.startedAt});
+      running.clear();closed=true;notify(last);listeners.clear();
     },
   };
 }
