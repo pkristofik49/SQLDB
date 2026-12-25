@@ -4,5 +4,11 @@
 .object-comment p{font-size:12px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
 .object-structure .table-scroll{flex:1;min-height:0}
 .structure-table .type-value{white-space:nowrap}
+.object-panel>.panel-tabs{overflow-x:auto;flex-shrink:0}
+.object-panel>.panel-tabs>button{flex-shrink:0}
+.table-objects-table th,.table-objects-table td{padding:12px 16px;font-size:11px}
+.table-objects-table .index-columns{white-space:pre-wrap;min-width:190px;max-width:420px;overflow-wrap:anywhere;line-height:1.7}
+.table-object-link{padding:0;text-align:left;font:inherit;color:var(--green)}
+.table-object-link:hover{text-decoration:underline}
 .structure-table .column-comment{min-width:220px;max-width:440px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
 @media(max-width:680px){.object-comment{padding:10px 12px}.object-comment p{font-size:11px}.structure-table .column-comment{min-width:180px}}

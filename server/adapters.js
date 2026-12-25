@@ -8,6 +8,7 @@ import { connectOracle } from './oracle.js';
 import { listOracleObjects, oracleObjectExists } from './oracle-catalog.js';
 import { createQueryObserver } from './query-activity.js';
 import { oracleStructure, postgresStructure } from './object-metadata.js';
+import { tableTriggers, tableIndexes } from './table-objects.js';
 
 const quote = value => `"${value.replaceAll('"', '""')}"`;
 const scalar = value => {
@@ -108,10 +109,13 @@ export async function connectAdapter(profile, password, onActivity) {
   }
 
   async function details(object, view = ['TABLE','VIEW','MATERIALIZED VIEW'].includes(object.type)?'structure':'definition') {
+    if(['triggers','indexes'].includes(view)&&object.type!=='TABLE')throw new Error(translate('cs','error.invalidObjectView'));
     const exists = profile.type === 'oracle'
       ? await oracleObjectExists(records, object)
       : (await objects()).some(o => o.schema === object.schema && o.name === object.name && o.type === object.type);
     if (!exists) throw new Error(translate('cs', 'error.objectGone'));
+    if(view==='triggers')return {triggers:await tableTriggers(records,profile.type,object)};
+    if(view==='indexes')return {indexes:await tableIndexes(records,profile.type,object)};
     const relational=['TABLE','VIEW','MATERIALIZED VIEW'].includes(object.type);
     let columns = [], definition = '', comment = null;
     if(view==='structure') {

@@ -70,6 +70,9 @@ test('explorer includes tables, views, indexes and triggers with definitions', a
   assert.match(trigger.data.definition,/CREATE TRIGGER/);
   assert.equal((await request(`/sessions/${sessionId}/details`,'POST',{schema:'main',name:'missing',type:'TABLE'})).status,400);
   assert.equal((await request(`/sessions/${sessionId}/details`,'POST',{...customers,view:'both'})).status,400);
+  assert.equal((await request(`/sessions/${sessionId}/details`,'POST',{...customers,type:'VIEW',view:'indexes'})).status,400);
+  const indexes=await request(`/sessions/${sessionId}/details`,'POST',{...customers,view:'indexes'});
+  assert.equal(indexes.status,200);assert.ok(indexes.data.indexes.some(index=>index.unique));assert.equal(indexes.data.columns,undefined);
 });
 test('read-only connection rejects writes and records SQL errors', async () => {
   const result=await request(`/sessions/${sessionId}/query`,'POST',{sql:"DELETE FROM customers WHERE id=1"});
