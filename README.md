@@ -40,12 +40,18 @@ Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu s
 - Výsledky SELECT i DML s RETURNING zachovávají pořadí a duplicitní názvy sloupců. Prázdný SELECT stále zobrazí hlavičky.
 - Filtrování a řazení načtených řádků, stránkování a export filtrovaného výsledku do CSV, JSON, XML nebo Excelu (.xlsx).
 - Nastavitelný limit 100 / 1 000 / 10 000 načtených řádků s indikací zkrácení. Filtr, řazení a exporty pracují s načtenou částí výsledku.
-- Průzkumník schémat a objektů se sloupci, datovými typy, primárními klíči, NULL a výchozími hodnotami. Tlačítko Zobrazit data připraví a spustí SELECT.
+- Průzkumník schémat a objektů se sloupci, úplnými datovými typy včetně rozměru, primárními klíči, NULL a výchozími hodnotami. Oracle a PostgreSQL zobrazují také komentář tabulky/pohledu nad strukturou a komentáře jednotlivých sloupců. Tlačítko Zobrazit data připraví a spustí SELECT.
 - Definice tabulek, pohledů, triggerů, funkcí, procedur, indexů a Oracle packages podle možností a oprávnění databáze. Definice otevřené z průzkumníku mají zvýraznění SQL a PL/SQL syntaxe, včetně komentářů, řetězců, klíčových slov a datových typů, ve světlém i tmavém režimu. Kopírování zachovává původní text definice.
 - Trvalý log posledních 500 SQL příkazů včetně chyb, délky běhu a počtu řádků. Dotaz lze z historie znovu otevřít.
 - Spodní stavové pole s aktuálním SQL a dobou běhu, včetně interních metadatových dotazů aplikace. Kliknutím se otevře celý příkaz a vázané parametry.
 - Výchozí režim pouze pro čtení, volitelné zápisy s automatickým potvrzením, ukončení připojení při dlouhém dotazu.
 - Responzivní rozhraní a instalovatelná PWA s lokálními fonty a ikonami.
+
+## Datové typy a komentáře ve struktuře
+
+U Oracle se zobrazuje například `VARCHAR2(100 CHAR)`, `VARCHAR2(100 BYTE)`, `NVARCHAR2(100)` nebo `NUMBER(12,2)`. Délka se řídí deklarovanou znakovou či bajtovou sémantikou, nikoli odhadem podle velikosti uložených dat; názvy typů zůstávají podle databáze. Rozměry vycházejí z [ALL_TAB_COLUMNS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_TAB_COLUMNS.html), komentáře z [ALL_TAB_COMMENTS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_TAB_COMMENTS.html) a [ALL_COL_COMMENTS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_COL_COMMENTS.html). Stejné zobrazení platí pro materializované pohledy.
+
+PostgreSQL používá `format_type` pro úplný typ a katalogové funkce `obj_description` / `col_description` pro komentáře. Chybějící komentář objektu se označí **Bez komentáře.**, u sloupce se zobrazí pomlčka. Víceřádkové komentáře zachovávají zalomení. SQLite zachovává typ deklarovaný v databázi, ale protože nemá samostatná katalogová metadata komentářů, panel a sloupec komentářů se u něj nezobrazují.
 
 ## Uložení hesla
 

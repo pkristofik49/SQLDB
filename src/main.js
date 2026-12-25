@@ -9,6 +9,7 @@ import App from './App.vue';
 import './style.css';
 import './themes.css';
 import './activity.css';
+import './structure.css';
 import { registerSW } from 'virtual:pwa-register';
 
 registerSW({ onNeedRefresh() { window.dispatchEvent(new Event('sqldb-update')); } });

@@ -63,6 +63,7 @@ test('explorer includes tables, views, indexes and triggers with definitions', a
   const details=await request(`/sessions/${sessionId}/details`,'POST',customers);
   assert.equal(details.data.columns.length,5); assert.equal(details.data.columns[0].primaryKey,true);
   assert.equal(details.data.columns[0].nullable,false); assert.match(details.data.definition,/CREATE TABLE customers/);
+  assert.equal(details.data.comment,null);assert.equal(details.data.commentsSupported,false);assert.equal(details.data.columns[0].comment,null);
   const trigger=await request(`/sessions/${sessionId}/details`,'POST',catalog.data.find(o=>o.type==='TRIGGER'));
   assert.match(trigger.data.definition,/CREATE TRIGGER/);
   assert.equal((await request(`/sessions/${sessionId}/details`,'POST',{schema:'main',name:'missing',type:'TABLE'})).status,400);

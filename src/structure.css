@@ -1,0 +1,8 @@
+.object-structure{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
+.object-comment{padding:14px 18px;border-bottom:1px solid var(--line);flex-shrink:0;max-height:25dvh;overflow:auto;background:var(--panel)}
+.object-comment h3{font-size:10px;font-weight:550;color:var(--muted);margin:0 0 7px}
+.object-comment p{font-size:12px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.object-structure .table-scroll{flex:1;min-height:0}
+.structure-table .type-value{white-space:nowrap}
+.structure-table .column-comment{min-width:220px;max-width:440px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+@media(max-width:680px){.object-comment{padding:10px 12px}.object-comment p{font-size:11px}.structure-table .column-comment{min-width:180px}}

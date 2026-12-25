@@ -303,5 +303,8 @@
   "error.savedPasswordUnavailable": "Uložené heslo nelze načíst. Zadejte ho bez uložení nebo obnovte původní soubor credentials.key.",
   "error.passwordOptions": "Neplatné nastavení hesla. Heslo může mít nejvýše 10 000 znaků.",
   "error.passwordRequired": "Zadejte heslo pro uložení. Po změně cíle připojení je nutné heslo zadat znovu.",
-  "error.connectionChanged": "Připojení bylo během přihlašování změněno nebo odstraněno. Připojte se znovu."
+  "error.connectionChanged": "Připojení bylo během přihlašování změněno nebo odstraněno. Připojte se znovu.",
+  "explorer.objectComment": "Komentář tabulky / pohledu",
+  "explorer.columnComment": "Komentář sloupce",
+  "explorer.noComment": "Bez komentáře."
 }

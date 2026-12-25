@@ -7,6 +7,7 @@ import oracledb from 'oracledb';
 import { connectOracle } from './oracle.js';
 import { listOracleObjects, oracleObjectExists } from './oracle-catalog.js';
 import { createQueryObserver } from './query-activity.js';
+import { oracleStructure, postgresStructure } from './object-metadata.js';
 
 const quote = value => `"${value.replaceAll('"', '""')}"`;
 const scalar = value => {
@@ -111,18 +112,14 @@ export async function connectAdapter(profile, password, onActivity) {
       ? await oracleObjectExists(records, object)
       : (await objects()).some(o => o.schema === object.schema && o.name === object.name && o.type === object.type);
     if (!exists) throw new Error(translate('cs', 'error.objectGone'));
-    let columns = [], definition = '';
+    let columns = [], definition = '', comment = null;
     if (profile.type === 'sqlite') {
       const rows = await records('SELECT sql FROM sqlite_schema WHERE name = ? AND upper(type) = ?', [object.name, object.type]);
       definition = rows[0]?.sql || '';
-      if (['TABLE','VIEW'].includes(object.type)) columns = (await records('SELECT * FROM pragma_table_xinfo(?)', [object.name])).map(c => ({ name:c.name, type:c.type, nullable:!c.notnull && !c.pk, primaryKey:!!c.pk, defaultValue:c.dflt_value }));
+      if (['TABLE','VIEW'].includes(object.type)) columns = (await records('SELECT * FROM pragma_table_xinfo(?)', [object.name])).map(c => ({ name:c.name, type:c.type, nullable:!c.notnull && !c.pk, primaryKey:!!c.pk, defaultValue:c.dflt_value, comment:null }));
     } else if (profile.type === 'postgres') {
       if (['TABLE','VIEW','MATERIALIZED VIEW'].includes(object.type)) {
-        columns = (await records(`SELECT a.attname AS name, format_type(a.atttypid,a.atttypmod) AS type, NOT a.attnotnull AS nullable,
-          EXISTS(SELECT 1 FROM pg_index i WHERE i.indrelid=c.oid AND i.indisprimary AND a.attnum=ANY(i.indkey)) AS "primaryKey", pg_get_expr(d.adbin,d.adrelid) AS "defaultValue"
-          FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
-          LEFT JOIN pg_attrdef d ON d.adrelid=c.oid AND d.adnum=a.attnum
-          WHERE n.nspname=$1 AND c.relname=$2 AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum`, [object.schema,object.name])).map(c => ({ ...c, primaryKey:c.primarykey, defaultValue:c.defaultvalue }));
+        ({columns,comment}=await postgresStructure(records,object));
         if (object.type !== 'TABLE') definition = (await records('SELECT pg_get_viewdef(to_regclass($1), true) AS definition', [`${quote(object.schema)}.${quote(object.name)}`]))[0]?.definition || '';
         else definition = `-- Sloupce a výchozí hodnoty; indexy a triggery jsou samostatné objekty.\nCREATE TABLE ${quote(object.schema)}.${quote(object.name)} (\n${columns.map(c => `  ${quote(c.name)} ${c.type}${c.nullable ? '' : ' NOT NULL'}${c.defaultValue ? ` DEFAULT ${c.defaultValue}` : ''}`).join(',\n')}\n);`;
       } else if (['FUNCTION','PROCEDURE'].includes(object.type)) definition = (await records(`SELECT pg_get_functiondef(p.oid) AS definition FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=$1 AND p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'=$2 AND p.prokind IN ('f','p')`, [object.schema,object.name]))[0]?.definition || '';
@@ -130,13 +127,11 @@ export async function connectAdapter(profile, password, onActivity) {
       else if (object.type === 'TRIGGER') definition = (await records(`SELECT pg_get_triggerdef(t.oid,true) AS definition FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND t.tgname || ' ON ' || c.relname=$2`,[object.schema,object.name]))[0]?.definition || '';
       else definition = JSON.stringify(await records('SELECT * FROM pg_sequences WHERE schemaname=$1 AND sequencename=$2',[object.schema,object.name]), null, 2);
     } else {
-      if (['TABLE','VIEW','MATERIALIZED VIEW'].includes(object.type)) columns = (await records(`SELECT c.column_name AS "name", c.data_type AS "type", c.nullable AS "nullable", c.data_default AS "defaultValue",
-        (SELECT COUNT(*) FROM all_cons_columns cc JOIN all_constraints ac ON ac.owner=cc.owner AND ac.constraint_name=cc.constraint_name WHERE ac.constraint_type='P' AND cc.owner=c.owner AND cc.table_name=c.table_name AND cc.column_name=c.column_name) AS "primaryKey"
-        FROM all_tab_columns c WHERE owner=:1 AND table_name=:2 ORDER BY column_id`, [object.schema,object.name])).map(c => ({ ...c, nullable:c.nullable==='Y', primaryKey:!!c.primarykey, defaultValue:c.defaultvalue }));
+      if (['TABLE','VIEW','MATERIALIZED VIEW'].includes(object.type)) ({columns,comment}=await oracleStructure(records,object));
       try { definition = (await records(`SELECT DBMS_METADATA.GET_DDL(:1, :2, :3) AS "definition" FROM dual`, [object.type.replaceAll(' ','_'),object.name,object.schema]))[0]?.definition || ''; }
       catch { definition = (await records('SELECT text FROM all_source WHERE owner=:1 AND name=:2 AND type=:3 ORDER BY line',[object.schema,object.name,object.type])).map(r => r.text).join('') || '-- Definice není pro tohoto uživatele dostupná.'; }
     }
-    return { columns, definition };
+    return { columns, definition, comment, commentsSupported:profile.type!=='sqlite' };
   }
   return { execute, objects, details, close:() => profile.type === 'postgres' ? db.end() : db.close() };
 }

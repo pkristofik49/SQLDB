@@ -1,0 +1,40 @@
+import { test, expect } from './fixtures';
+
+test('table and view structure show complete data types and safe multiline comments in both languages',async({page})=>{
+  await page.setViewportSize({width:1440,height:1000});
+  const profile={id:'structure-oracle',name:'Oracle structure',type:'oracle',host:'test',username:'reader',hasSavedPassword:true};
+  const catalog=[{schema:'APP',name:'T_STRUCTURE',type:'TABLE'},{schema:'APP',name:'V_STRUCTURE',type:'VIEW'}];
+  const comment='Business description\n<script>window.structureInjected=true</script>';
+  await page.route('**/api/connections',async route=>{const response=await route.fetch();await route.fulfill({json:[...await response.json(),profile]});});
+  await page.route('**/api/connections/structure-oracle/connect',route=>route.fulfill({json:{sessionId:'structure-session',profile}}));
+  await page.route('**/api/sessions/structure-session/objects',route=>route.fulfill({json:catalog}));
+  await page.route('**/api/sessions/structure-session/details',route=>route.fulfill({json:{
+    columns:[{name:'ID',type:'NUMBER(12,2)',nullable:false,primaryKey:true,defaultValue:'0',comment:'Identifier'},
+      {name:'NAME',type:'VARCHAR2(100 CHAR)',nullable:true,defaultValue:null,comment},
+      {name:'CODE',type:'VARCHAR2(100 BYTE)',nullable:true,comment:null}],
+    comment:route.request().postDataJSON().type==='VIEW'?'Description of the view':comment,
+    definition:'CREATE TABLE example(id NUMBER);',commentsSupported:true,
+  }}));
+  await page.goto('/');await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await page.getByRole('button',{name:/Oracle structure Oracle/}).click();
+  await page.getByRole('button',{name:'Tabulky 1',exact:true}).click();
+  await page.getByRole('button',{name:'T_STRUCTURE',exact:true}).click();
+  await expect(page.locator('.object-comment p')).toHaveText(comment);
+  await expect(page.getByRole('columnheader',{name:'Komentář sloupce',exact:true})).toBeVisible();
+  await expect(page.locator('.structure-table .type-value')).toHaveText(['NUMBER(12,2)','VARCHAR2(100 CHAR)','VARCHAR2(100 BYTE)']);
+  await expect(page.locator('.structure-table .column-comment')).toHaveText(['Identifier',comment,'—']);
+  await expect(page.locator('.object-structure script')).toHaveCount(0);expect(await page.evaluate(()=>window.structureInjected)).toBeUndefined();
+  await page.getByRole('button',{name:'Pohledy 1',exact:true}).click();
+  await page.getByRole('button',{name:'V_STRUCTURE',exact:true}).click();
+  await expect(page.locator('.object-comment p')).toHaveText('Description of the view');
+  await page.getByRole('combobox',{name:'Jazyk',exact:true}).selectOption('en');
+  await expect(page.getByRole('columnheader',{name:'Column comment',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Table / view comment',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Light mode',exact:true}).click();
+  await page.screenshot({path:'test-results/structure-comments-desktop.png',fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Hide sidebar',exact:true}).click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await expect(page.locator('.object-comment p')).toBeVisible();
+  await page.screenshot({path:'test-results/structure-comments-mobile.png',fullPage:true});
+});
