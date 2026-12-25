@@ -49,6 +49,10 @@ Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu s
 
 ## Datové typy a komentáře ve struktuře
 
+Záložky **Struktura** a **Definice** se načítají samostatně až při otevření. Tabulky a pohledy se otevírají na struktuře, PL/SQL objekty a ostatní objekty bez tabulkových dat přímo na definici. Otevření struktury nenačítá DDL; definice u Oracle nenačítá sloupce ani komentáře. Úspěšně načtená záložka zůstává v paměti po dobu otevření objektu a přepnutí zpět neprovádí nové dotazy. Opětovné otevření objektu načte čerstvá metadata. Pokud načtení selže, lze ho zopakovat bez ztráty druhé načtené záložky.
+
+API `/api/sessions/:id/details` přijímá v těle požadavku `view: "structure"` nebo `view: "definition"` a vrací pouze odpovídající část detailu. Bez `view` zvolí stejnou výchozí záložku jako rozhraní. PostgreSQL sestavuje definici tabulky z metadat sloupců, proto je pro toto zobrazení načte, ale vynechá komentáře.
+
 U Oracle se zobrazuje například `VARCHAR2(100 CHAR)`, `VARCHAR2(100 BYTE)`, `NVARCHAR2(100)` nebo `NUMBER(12,2)`. Délka se řídí deklarovanou znakovou či bajtovou sémantikou, nikoli odhadem podle velikosti uložených dat; názvy typů zůstávají podle databáze. Rozměry vycházejí z [ALL_TAB_COLUMNS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_TAB_COLUMNS.html), komentáře z [ALL_TAB_COMMENTS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_TAB_COMMENTS.html) a [ALL_COL_COMMENTS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_COL_COMMENTS.html). Stejné zobrazení platí pro materializované pohledy.
 
 PostgreSQL používá `format_type` pro úplný typ a katalogové funkce `obj_description` / `col_description` pro komentáře. Chybějící komentář objektu se označí **Bez komentáře.**, u sloupce se zobrazí pomlčka. Víceřádkové komentáře zachovávají zalomení. SQLite zachovává typ deklarovaný v databázi, ale protože nemá samostatná katalogová metadata komentářů, panel a sloupec komentářů se u něj nezobrazují.

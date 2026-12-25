@@ -306,5 +306,6 @@
   "error.connectionChanged": "The connection was changed or removed during login. Please reconnect.",
   "explorer.objectComment": "Table / view comment",
   "explorer.columnComment": "Column comment",
-  "explorer.noComment": "No comment."
+  "explorer.noComment": "No comment.",
+  "error.invalidObjectView": "Invalid database object tab."
 }

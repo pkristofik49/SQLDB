@@ -306,5 +306,6 @@
   "error.connectionChanged": "Připojení bylo během přihlašování změněno nebo odstraněno. Připojte se znovu.",
   "explorer.objectComment": "Komentář tabulky / pohledu",
   "explorer.columnComment": "Komentář sloupce",
-  "explorer.noComment": "Bez komentáře."
+  "explorer.noComment": "Bez komentáře.",
+  "error.invalidObjectView": "Neplatná záložka databázového objektu."
 }

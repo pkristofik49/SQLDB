@@ -52,3 +52,9 @@ test('PostgreSQL structure preserves format_type dimensions and uses catalog com
   assert.match(calls[0].sql,/format_type\(a.atttypid,a.atttypmod\)/);assert.match(calls[0].sql,/col_description\(c.oid,a.attnum\)/);assert.match(calls[1].sql,/obj_description\(c.oid,'pg_class'\)/);
   for(const call of calls)assert.deepEqual(call.binds,[object.schema,object.name]);
 });
+
+test('PostgreSQL table DDL can obtain required columns without loading comments',async()=>{
+  const calls=[];
+  await postgresStructure(async sql=>{calls.push(sql);return [];},{schema:'public',name:'sample'},{includeComments:false});
+  assert.equal(calls.length,1);assert.match(calls[0],/format_type/);assert.doesNotMatch(calls[0],/col_description|obj_description/);
+});

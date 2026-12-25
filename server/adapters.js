@@ -107,31 +107,39 @@ export async function connectAdapter(profile, password, onActivity) {
     return listOracleObjects(records);
   }
 
-  async function details(object) {
+  async function details(object, view = ['TABLE','VIEW','MATERIALIZED VIEW'].includes(object.type)?'structure':'definition') {
     const exists = profile.type === 'oracle'
       ? await oracleObjectExists(records, object)
       : (await objects()).some(o => o.schema === object.schema && o.name === object.name && o.type === object.type);
     if (!exists) throw new Error(translate('cs', 'error.objectGone'));
+    const relational=['TABLE','VIEW','MATERIALIZED VIEW'].includes(object.type);
     let columns = [], definition = '', comment = null;
+    if(view==='structure') {
+      if(relational) {
+        if(profile.type==='sqlite')columns=(await records('SELECT * FROM pragma_table_xinfo(?)',[object.name])).map(c=>({name:c.name,type:c.type,nullable:!c.notnull&&!c.pk,primaryKey:!!c.pk,defaultValue:c.dflt_value,comment:null}));
+        else ({columns,comment}=await (profile.type==='postgres'?postgresStructure:oracleStructure)(records,object));
+      }
+      return {columns,comment,commentsSupported:profile.type!=='sqlite'};
+    }
     if (profile.type === 'sqlite') {
       const rows = await records('SELECT sql FROM sqlite_schema WHERE name = ? AND upper(type) = ?', [object.name, object.type]);
       definition = rows[0]?.sql || '';
-      if (['TABLE','VIEW'].includes(object.type)) columns = (await records('SELECT * FROM pragma_table_xinfo(?)', [object.name])).map(c => ({ name:c.name, type:c.type, nullable:!c.notnull && !c.pk, primaryKey:!!c.pk, defaultValue:c.dflt_value, comment:null }));
     } else if (profile.type === 'postgres') {
       if (['TABLE','VIEW','MATERIALIZED VIEW'].includes(object.type)) {
-        ({columns,comment}=await postgresStructure(records,object));
         if (object.type !== 'TABLE') definition = (await records('SELECT pg_get_viewdef(to_regclass($1), true) AS definition', [`${quote(object.schema)}.${quote(object.name)}`]))[0]?.definition || '';
-        else definition = `-- Sloupce a výchozí hodnoty; indexy a triggery jsou samostatné objekty.\nCREATE TABLE ${quote(object.schema)}.${quote(object.name)} (\n${columns.map(c => `  ${quote(c.name)} ${c.type}${c.nullable ? '' : ' NOT NULL'}${c.defaultValue ? ` DEFAULT ${c.defaultValue}` : ''}`).join(',\n')}\n);`;
+        else {
+          ({columns}=await postgresStructure(records,object,{includeComments:false}));
+          definition = `-- Sloupce a výchozí hodnoty; indexy a triggery jsou samostatné objekty.\nCREATE TABLE ${quote(object.schema)}.${quote(object.name)} (\n${columns.map(c => `  ${quote(c.name)} ${c.type}${c.nullable ? '' : ' NOT NULL'}${c.defaultValue ? ` DEFAULT ${c.defaultValue}` : ''}`).join(',\n')}\n);`;
+        }
       } else if (['FUNCTION','PROCEDURE'].includes(object.type)) definition = (await records(`SELECT pg_get_functiondef(p.oid) AS definition FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=$1 AND p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'=$2 AND p.prokind IN ('f','p')`, [object.schema,object.name]))[0]?.definition || '';
       else if (object.type === 'INDEX') definition = (await records('SELECT pg_get_indexdef(to_regclass($1)) AS definition', [`${quote(object.schema)}.${quote(object.name)}`]))[0]?.definition || '';
       else if (object.type === 'TRIGGER') definition = (await records(`SELECT pg_get_triggerdef(t.oid,true) AS definition FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND t.tgname || ' ON ' || c.relname=$2`,[object.schema,object.name]))[0]?.definition || '';
       else definition = JSON.stringify(await records('SELECT * FROM pg_sequences WHERE schemaname=$1 AND sequencename=$2',[object.schema,object.name]), null, 2);
     } else {
-      if (['TABLE','VIEW','MATERIALIZED VIEW'].includes(object.type)) ({columns,comment}=await oracleStructure(records,object));
       try { definition = (await records(`SELECT DBMS_METADATA.GET_DDL(:1, :2, :3) AS "definition" FROM dual`, [object.type.replaceAll(' ','_'),object.name,object.schema]))[0]?.definition || ''; }
       catch { definition = (await records('SELECT text FROM all_source WHERE owner=:1 AND name=:2 AND type=:3 ORDER BY line',[object.schema,object.name,object.type])).map(r => r.text).join('') || '-- Definice není pro tohoto uživatele dostupná.'; }
     }
-    return { columns, definition, comment, commentsSupported:profile.type!=='sqlite' };
+    return {definition};
   }
   return { execute, objects, details, close:() => profile.type === 'postgres' ? db.end() : db.close() };
 }

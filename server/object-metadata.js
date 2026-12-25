@@ -28,15 +28,15 @@ export async function oracleStructure(records,object) {
   return {columns:rows.map(c=>({name:c.name,type:formatOracleType(c),nullable:c.nullable==='Y',primaryKey:!!c.primarykey,defaultValue:c.defaultvalue,comment:c.comment??null})),comment:comments[0]?.comment??null};
 }
 
-export async function postgresStructure(records,object) {
+export async function postgresStructure(records,object,{includeComments=true}={}) {
   const binds=[object.schema,object.name];
   const rows=await records(`SELECT a.attname AS name, format_type(a.atttypid,a.atttypmod) AS type, NOT a.attnotnull AS nullable,
     EXISTS(SELECT 1 FROM pg_index i WHERE i.indrelid=c.oid AND i.indisprimary AND a.attnum=ANY(i.indkey)) AS "primaryKey",
-    pg_get_expr(d.adbin,d.adrelid) AS "defaultValue", col_description(c.oid,a.attnum) AS "comment"
+    pg_get_expr(d.adbin,d.adrelid) AS "defaultValue", ${includeComments?'col_description(c.oid,a.attnum)':'NULL'} AS "comment"
     FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
     LEFT JOIN pg_attrdef d ON d.adrelid=c.oid AND d.adnum=a.attnum
     WHERE n.nspname=$1 AND c.relname=$2 AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum`,binds);
-  const comments=await records(`SELECT obj_description(c.oid,'pg_class') AS "comment" FROM pg_class c
-    JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname=$2`,binds);
+  const comments=includeComments?await records(`SELECT obj_description(c.oid,'pg_class') AS "comment" FROM pg_class c
+    JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname=$2`,binds):[];
   return {columns:rows.map(c=>({name:c.name,type:c.type,nullable:c.nullable,primaryKey:!!c.primarykey,defaultValue:c.defaultvalue,comment:c.comment??null})),comment:comments[0]?.comment??null};
 }

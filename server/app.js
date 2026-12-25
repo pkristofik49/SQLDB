@@ -80,7 +80,8 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   app.post('/api/sessions/:id/details', async (req,res) => {
     const object = req.body;
     if (!object || !['schema','name','type'].every(k => typeof object[k] === 'string')) return res.status(400).json({ error:translate('cs', 'error.invalidObject') });
-    res.json(await sessions.call(req.params.id,'details',object));
+    if(object.view!==undefined&&!['structure','definition'].includes(object.view))return res.status(400).json({error:translate('cs','error.invalidObjectView')});
+    res.json(await sessions.call(req.params.id,'details',{schema:object.schema,name:object.name,type:object.type},object.view));
   });
   app.post('/api/sessions/:id/query', async (req,res) => {
     const { sql, limit = 1000 } = req.body;
