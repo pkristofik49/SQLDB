@@ -1,18 +1,24 @@
 <script setup>
 import { t, messageText } from '../preferences';
-import { ref, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import Icon from './AppIcon.vue';
 import { api } from '../api';
 const props = defineProps({ profile:Object });
 const emit = defineEmits(['close','saved']);
 const dialog = ref(null), saving = ref(false), error = ref('');
+const password=ref(''),savePassword=ref(!!props.profile?.hasSavedPassword);
 const form = ref({ name:'', type:'postgres', host:'localhost', port:5432, database:'', username:'', filename:'', readOnly:true, ssl:false, color:'green', oracleMode:'thin', oracleClientLibDir:'', ...props.profile });
+const savedForTarget=computed(()=>props.profile?.hasSavedPassword&&['type','host','port','database','username','ssl'].every(key=>form.value[key]===props.profile[key]));
 watch(() => form.value.type, type => { form.value.port = type === 'oracle' ? 1521 : 5432; });
 onMounted(() => dialog.value.showModal());
+onBeforeUnmount(()=>{password.value='';});
 async function save() {
   saving.value = true; error.value = '';
   try {
-    const result = await api(`/connections${props.profile ? `/${props.profile.id}` : ''}`, { method:props.profile ? 'PUT' : 'POST', body:form.value });
+    const body={...form.value,savePassword:form.value.type!=='sqlite'&&savePassword.value};
+    if(body.savePassword&&password.value!=='')body.password=password.value;
+    const result = await api(`/connections${props.profile ? `/${props.profile.id}` : ''}`, { method:props.profile ? 'PUT' : 'POST', body });
+    password.value='';
     emit('saved', result);
   } catch (e) { error.value = e.message; }
   finally { saving.value = false; }
@@ -37,7 +43,10 @@ async function save() {
           <p v-else class="field-help">{{ t('connection.thinHelp') }}</p>
         </template>
         <label class="check-field"><input v-model="form.ssl" type="checkbox" /> {{ t('connection.secure') }} {{ form.type === 'oracle' ? '(TCPS)' : '(SSL)' }}</label>
-        <p class="field-help"><Icon name="KeyRound" :size="13" /> {{ t('connection.passwordHelp') }}</p>
+        <label class="check-field"><input v-model="savePassword" type="checkbox" /> {{ t('connection.savePassword') }}</label>
+        <label v-if="savePassword" class="field">{{ t('connection.password') }}<input v-model="password" type="password" autocomplete="new-password" maxlength="10000" :required="!savedForTarget" :placeholder="savedForTarget?t('connection.passwordKeep'):''" /></label>
+        <p class="field-help"><Icon name="KeyRound" :size="13" /> {{ t(savePassword?'connection.passwordStorageHelp':'connection.passwordHelp') }}</p>
+        <p v-if="profile?.hasSavedPassword&&!savePassword" class="field-help">{{ t('connection.passwordRemoveHelp') }}</p>
       </template>
       <template v-else><label class="field">{{ t('connection.filename') }}<input v-model="form.filename" required placeholder="C:\Data\databaze.sqlite" /></label><p class="field-help">{{ t('connection.filenameHelp') }}</p></template>
       <div class="read-only-option"><Icon name="ShieldCheck" :size="21" /><div><strong>{{ t('connection.readOnly') }}</strong><small>{{ t('connection.readOnlyHelp') }}</small></div><label class="switch"><input v-model="form.readOnly" type="checkbox" :aria-label="t('connection.readOnly')" /><span></span></label></div>

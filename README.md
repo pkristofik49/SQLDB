@@ -32,7 +32,7 @@ Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu s
 
 ## Funkce
 
-- Vytváření, úpravy a odstranění uložených připojení. Heslo se zadává při připojení a zůstává pouze v paměti serverového procesu.
+- Vytváření, úpravy a odstranění uložených připojení. Volitelné šifrované uložení hesla a automatické použití při dalším připojení.
 - PostgreSQL, Oracle v režimech Thin / Thick a SQLite přes vestavěný `node:sqlite`.
 - SQL editor se zvýrazněním syntaxe, záložkami a automatickým uložením rozepsaných dotazů v aktuálním prohlížeči.
 - `Ctrl+Enter` / `Cmd+Enter` spustí označený text, případně celý obsah editoru. Jedno spuštění přijímá jeden SQL příkaz nebo celý PL/SQL blok.
@@ -46,6 +46,16 @@ Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu s
 - Spodní stavové pole s aktuálním SQL a dobou běhu, včetně interních metadatových dotazů aplikace. Kliknutím se otevře celý příkaz a vázané parametry.
 - Výchozí režim pouze pro čtení, volitelné zápisy s automatickým potvrzením, ukončení připojení při dlouhém dotazu.
 - Responzivní rozhraní a instalovatelná PWA s lokálními fonty a ikonami.
+
+## Uložení hesla
+
+Pro Oracle a PostgreSQL lze zaškrtnout **Uložit heslo** při vytváření nebo úpravě připojení, případně při zadávání hesla v přihlašovacím dialogu. Bez zaškrtnutí se nové heslo neukládá. V přihlašovacím dialogu se heslo uloží až po úspěšném připojení. Příští připojení s uloženým heslem proběhne bez opětovného zadávání; při chybě se otevře dialog pro opravu hesla.
+
+Při úpravě profilu zůstává pole hesla prázdné: ponechání prázdného pole zachová původní uložené heslo, vyplnění ho nahradí. Odškrtnutí **Uložit heslo** a uložení profilu heslo odstraní. Změna typu databáze, serveru, portu, databáze, uživatele nebo nastavení SSL vyžaduje nové zadání hesla pro jeho další uložení. SQLite tuto volbu nepotřebuje.
+
+Hesla jsou v samostatné tabulce `credentials` v lokální databázi `data/sqldb.sqlite`, šifrovaná pomocí AES-256-GCM přes vestavěné [Node.js crypto](https://nodejs.org/docs/latest-v24.x/api/crypto.html). Náhodný klíč se při prvním uložení vytvoří v souboru `data/credentials.key` (při `SQLDB_DATA_DIR` ve zvolené složce dat). Pro přenos uložených hesel zálohujte databázi i tento klíč. Přístup k celé složce dat umožňuje také použití hesel; šifrování chrání samostatnou kopii databáze, nikoli celý počítač s dostupným klíčem. Složka `data/` není součástí Gitu. Při ztrátě klíče obnovte jeho původní soubor nebo zadejte heslo bez uložení.
+
+API vrací pouze příznak `hasSavedPassword`, nikoli uložené heslo či šifrovaný obsah. Heslo se neukládá do localStorage ani neposílá do SQL aktivity.
 
 ## Stav právě prováděného SQL
 

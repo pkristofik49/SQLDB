@@ -46,7 +46,7 @@
   "connections.all": "All your databases.",
   "connections.oneWorkspace": "One workspace.",
   "connections.guide": "Save connections to Oracle, PostgreSQL or SQLite and switch between them with one click.",
-  "connections.memoryOnly": "Passwords stay in memory only.",
+  "connections.memoryOnly": "Passwords can optionally be saved encrypted.",
   "connection.subtitle": "Your next database. In one place.",
   "connection.name": "Connection name",
   "connection.namePlaceholder": "E.g. Production · PostgreSQL",
@@ -64,7 +64,7 @@
   "connection.clientHelp": "Directory containing oci.dll (Windows) or Oracle Client libraries. Leave empty to use system library lookup. On Linux, configure the library search path before starting the server.",
   "connection.thinHelp": "For NJS-116, select Thick and configure your installed Oracle Client.",
   "connection.secure": "Secure connection",
-  "connection.passwordHelp": "Enter your password when connecting. It is never saved to disk.",
+  "connection.passwordHelp": "Enter your password when connecting. Saving it is optional.",
   "connection.filename": "File path on server",
   "connection.filenameHelp": "Enter the absolute path to an existing SQLite database on the computer running the SQLDB server.",
   "connection.readOnly": "Read only",
@@ -294,5 +294,14 @@
   "activity.phase.setup": "Setup",
   "activity.phase.transaction": "Transaction",
   "error.activityHistoryExpired": "Activity history is no longer available.",
-  "error.activityHistoryFilter": "Invalid activity history filter."
+  "error.activityHistoryFilter": "Invalid activity history filter.",
+  "connection.savePassword": "Save password",
+  "connection.passwordKeep": "Keep saved password",
+  "connection.passwordRemoveHelp": "Saving this connection will remove the saved password.",
+  "connection.passwordStorageHelp": "The password will be encrypted in the local SQLDB database and used automatically next time.",
+  "error.passwordStorage": "Cannot save the password. Check access to credentials.key in the data directory.",
+  "error.savedPasswordUnavailable": "Cannot read the saved password. Enter it without saving or restore the original credentials.key file.",
+  "error.passwordOptions": "Invalid password options. Passwords may contain up to 10,000 characters.",
+  "error.passwordRequired": "Enter a password to save. Changes to the connection target require entering the password again.",
+  "error.connectionChanged": "The connection was changed or removed during login. Please reconnect."
 }

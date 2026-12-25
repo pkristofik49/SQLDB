@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { createCredentialVault, sameCredentialTarget } from './credentials.js';
 
 export const dataDir = resolve(process.env.SQLDB_DATA_DIR || 'data');
 
@@ -10,18 +11,39 @@ export function createStore(directory = dataDir) {
   mkdirSync(directory, { recursive: true });
   const db = new DatabaseSync(resolve(directory, 'sqldb.sqlite'));
   db.exec(`PRAGMA journal_mode=WAL;
+    PRAGMA foreign_keys=ON;
     CREATE TABLE IF NOT EXISTS connections (id TEXT PRIMARY KEY, profile TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS credentials (connection_id TEXT PRIMARY KEY REFERENCES connections(id) ON DELETE CASCADE, encrypted TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS history (
       id TEXT PRIMARY KEY, connection_id TEXT, connection_name TEXT, sql TEXT,
       status TEXT, duration REAL, row_count INTEGER, error TEXT, created_at TEXT
     );`);
+  const vault=createCredentialVault(directory);
+  const publicProfile=row=>row?{...JSON.parse(row.profile),hasSavedPassword:!!row.has_password}:null;
+  const selectProfiles='SELECT c.profile, EXISTS(SELECT 1 FROM credentials p WHERE p.connection_id=c.id) AS has_password FROM connections c';
+  const get=id=>publicProfile(db.prepare(`${selectProfiles} WHERE c.id=?`).get(id));
   return {
-    list: () => db.prepare('SELECT profile FROM connections ORDER BY rowid').all().map(row => JSON.parse(row.profile)),
-    get: (id) => { const row = db.prepare('SELECT profile FROM connections WHERE id = ?').get(id); return row ? JSON.parse(row.profile) : null; },
-    save(profile) {
-      db.prepare('INSERT INTO connections VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET profile=excluded.profile')
-        .run(profile.id, JSON.stringify(profile));
-      return profile;
+    list: () => db.prepare(`${selectProfiles} ORDER BY c.rowid`).all().map(publicProfile),
+    get,
+    getPassword(id) {const row=db.prepare('SELECT encrypted FROM credentials WHERE connection_id=?').get(id);return row?vault.decrypt(id,row.encrypted):undefined;},
+    save(profile, {savePassword,password}={}) {
+      const previous=get(profile.id),sameTarget=sameCredentialTarget(previous,profile);
+      const remove=profile.type==='sqlite'||savePassword===false||!sameTarget;
+      if(profile.type!=='sqlite'&&savePassword===true&&password===undefined&&(!previous?.hasSavedPassword||!sameTarget)) {
+        const error=new Error(translate('cs','error.passwordRequired'));error.status=400;throw error;
+      }
+      const encrypted=profile.type!=='sqlite'&&savePassword===true&&password!==undefined
+        ?vault.encrypt(profile.id,password,!db.prepare('SELECT 1 FROM credentials LIMIT 1').get()):null;
+      // Secret fields never belong to the public connection JSON.
+      const {password:ignoredPassword,savePassword:ignoredOption,hasSavedPassword:ignoredFlag,...safeProfile}=profile;
+      db.exec('BEGIN');
+      try {
+        db.prepare('INSERT INTO connections VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET profile=excluded.profile').run(profile.id,JSON.stringify(safeProfile));
+        if(remove)db.prepare('DELETE FROM credentials WHERE connection_id=?').run(profile.id);
+        if(encrypted!==null)db.prepare('INSERT INTO credentials VALUES (?, ?) ON CONFLICT(connection_id) DO UPDATE SET encrypted=excluded.encrypted').run(profile.id,encrypted);
+        db.exec('COMMIT');
+      }catch(error){db.exec('ROLLBACK');throw error;}
+      return get(profile.id);
     },
     remove: (id) => db.prepare('DELETE FROM connections WHERE id = ?').run(id),
     log(entry) {

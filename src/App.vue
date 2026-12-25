@@ -13,7 +13,7 @@ import { statementAtCursor, statementsFromCursorLine } from './sql-statements';
 
 const connections=ref([]), active=ref(null), sessionId=ref(''), objects=ref([]), history=ref([]);
 const initializing=ref(true), connecting=ref(''), busy=ref(false), exploring=ref(false), error=ref(''), toast=ref('');
-const modalOpen=ref(false), editProfile=ref(null), passwordDialog=ref(null), password=ref(''), pendingConnection=ref(null), passwordError=ref('');
+const modalOpen=ref(false), editProfile=ref(null), passwordDialog=ref(null), password=ref(''), pendingConnection=ref(null), passwordError=ref(''), rememberPassword=ref(false);
 const sidebarOpen=ref(window.innerWidth>680), sideMode=ref('explorer'), objectSearch=ref(''), closedGroups=ref(new Set()), closedSchemas=ref(new Set());
 const resultView=ref('results'), historySearch=ref(''), showHistory=ref(false), selectedObject=ref(null), objectDetails=ref(null), objectView=ref('structure');
 const editor=ref(null), rowLimit=ref(1000), installPrompt=ref(null), updateReady=ref(false), online=ref(navigator.onLine), helpDialog=ref(null);
@@ -52,23 +52,28 @@ async function removeConnection(profile) {
 function requestConnect(profile) {
   if (connecting.value || busy.value || exploring.value) return;
   if (active.value?.id===profile.id && sessionId.value) { sideMode.value='explorer'; return; }
-  if (profile.type==='sqlite') return connect(profile);
-  pendingConnection.value=profile; password.value=''; passwordError.value='';
+  if (profile.type==='sqlite'||profile.hasSavedPassword) return connect(profile);
+  promptPassword(profile);
+}
+function promptPassword(profile,message='') {
+  pendingConnection.value=profile; password.value=''; passwordError.value=message;rememberPassword.value=!!profile.hasSavedPassword;
   nextTick(() => passwordDialog.value.showModal());
 }
-async function connect(profile, secret='') {
+async function connect(profile, secret=undefined, remember=undefined) {
   connecting.value=profile.id; error.value='';
   try {
-    const data=await api(`/connections/${profile.id}/connect`,{method:'POST',body:{password:secret}});
+    const body={};if(secret!==undefined)body.password=secret;if(remember!==undefined)body.savePassword=remember;
+    const data=await api(`/connections/${profile.id}/connect`,{method:'POST',body});
     if (sessionId.value) await api(`/sessions/${sessionId.value}`,{method:'DELETE'}).catch(() => {});
     sessionId.value=data.sessionId; active.value=data.profile;
+    connections.value=connections.value.map(item=>item.id===profile.id?data.profile:item);
     tabs.value.forEach(t => { t.result=null; t.error=''; });
     selectedObject.value=null; objects.value=[]; closedGroups.value=new Set(); closedSchemas.value=new Set(); sideMode.value='explorer';
     if (passwordDialog.value?.open) passwordDialog.value.close();
     pendingConnection.value=null; password.value='';
     await refreshObjects();
     notify('connections.connectedTo', { name: profile.name });
-  } catch(e) { if (pendingConnection.value) passwordError.value=e.message; else error.value=e.message; }
+  } catch(e) { if (pendingConnection.value) passwordError.value=e.message; else if(profile.type!=='sqlite'&&secret===undefined)promptPassword(profile,e.message);else error.value=e.message; }
   finally { connecting.value=''; }
 }
 async function disconnect() {
@@ -240,7 +245,7 @@ onBeforeUnmount(() => { clearTimeout(toastTimer); window.removeEventListener('be
       <footer class="statusbar"><div><span :class="sessionId ? 'live-dot' : 'disconnected-dot'"></span><span>{{ sessionId ? t('status.ready') : connecting ? t('common.connecting') : t('status.noConnection') }}</span><span class="statusbar-separator">/</span><span>{{ active && sessionId ? t('status.objectCount', { database: dbName(active.type), count: objects.length }) : t('status.chooseConnection') }}</span></div><div><Icon name="ShieldCheck" :size="12" /><span>{{ t('status.private') }}</span><span class="statusbar-separator">/</span><span class="status-brand">SQLDB</span></div></footer>
     </main>
     <ConnectionModal v-if="modalOpen" :profile="editProfile" @close="modalOpen=false" @saved="saved" />
-    <dialog ref="passwordDialog" class="modal password-modal" aria-labelledby="password-title" @cancel.prevent="!connecting && passwordDialog.close()"><header class="modal-heading"><span class="modal-symbol"><Icon name="KeyRound" :size="23" /></span><button class="icon-button" :disabled="!!connecting" :aria-label="t('common.close')" @click="passwordDialog.close();password=''" ><Icon name="X" /></button></header><h2 id="password-title">{{ t('connection.connectTitle') }}</h2><p class="muted">{{ pendingConnection?.name }} · {{ pendingConnection?.username }}@{{ pendingConnection?.host }}</p><form @submit.prevent="connect(pendingConnection,password)"><label class="field">{{ t('connection.password') }}<input v-model="password" type="password" autocomplete="current-password" autofocus :disabled="!!connecting" /></label><p class="field-help">{{ t('connection.passwordSession') }}</p><p v-if="passwordError" class="error-message" role="alert">{{ messageText(passwordError) }}</p><footer class="modal-footer"><button type="button" class="button secondary" :disabled="!!connecting" @click="passwordDialog.close();password=''">{{ t('common.cancel') }}</button><button class="button primary" :disabled="!!connecting"><Icon :name="connecting ? 'LoaderCircle' : 'Plug'" :class="{spinning:!!connecting}" :size="15" />{{ connecting ? t('common.connecting') : t('common.connect') }}</button></footer></form></dialog>
+    <dialog ref="passwordDialog" class="modal password-modal" aria-labelledby="password-title" @close="password='';pendingConnection=null" @cancel.prevent="!connecting && passwordDialog.close()"><header class="modal-heading"><span class="modal-symbol"><Icon name="KeyRound" :size="23" /></span><button class="icon-button" :disabled="!!connecting" :aria-label="t('common.close')" @click="passwordDialog.close();password=''" ><Icon name="X" /></button></header><h2 id="password-title">{{ t('connection.connectTitle') }}</h2><p class="muted">{{ pendingConnection?.name }} · {{ pendingConnection?.username }}@{{ pendingConnection?.host }}</p><form @submit.prevent="connect(pendingConnection,password,rememberPassword)"><label class="field">{{ t('connection.password') }}<input v-model="password" type="password" autocomplete="current-password" maxlength="10000" autofocus :disabled="!!connecting" /></label><label class="check-field"><input v-model="rememberPassword" type="checkbox" :disabled="!!connecting" /> {{ t('connection.savePassword') }}</label><p class="field-help">{{ t(rememberPassword?'connection.passwordStorageHelp':'connection.passwordSession') }}</p><p v-if="passwordError" class="error-message" role="alert">{{ messageText(passwordError) }}</p><footer class="modal-footer"><button type="button" class="button secondary" :disabled="!!connecting" @click="passwordDialog.close();password=''">{{ t('common.cancel') }}</button><button class="button primary" :disabled="!!connecting"><Icon :name="connecting ? 'LoaderCircle' : 'Plug'" :class="{spinning:!!connecting}" :size="15" />{{ connecting ? t('common.connecting') : t('common.connect') }}</button></footer></form></dialog>
     <dialog ref="helpDialog" class="modal help-modal" aria-labelledby="help-title"><header class="modal-heading"><span class="modal-symbol"><Icon name="Database" :size="23" /></span><button class="icon-button" :aria-label="t('common.close')" @click="helpDialog.close()"><Icon name="X" /></button></header><h2 id="help-title">{{ t('help.welcome') }}<span class="heading-dot">.</span></h2><p>{{ t('help.subtitle') }}</p><div class="help-section"><h3>{{ t('help.startTitle') }}</h3><p>{{ t('help.start') }}</p><h3>{{ t('help.sqlTitle') }}</h3><p><kbd>Ctrl + Enter</kbd> {{ t('help.sql') }}</p><p><kbd>F8</kbd> {{ t('help.f8') }} <kbd>F9</kbd> {{ t('help.f9') }}</p><h3>{{ t('help.installTitle') }}</h3><p>{{ t('help.install') }} <code>npm run build</code> {{ t('help.and') }} <code>npm start</code>.</p><h3>{{ t('help.localTitle') }}</h3><p>{{ t('help.local') }} <code>data/</code>{{ t('help.logPrivacy') }}</p></div><footer class="modal-footer"><button class="button primary" @click="helpDialog.close()">{{ t('help.begin') }}<Icon name="ArrowUpRight" :size="15" /></button></footer></dialog>
     <Transition name="toast"><div v-if="toast" class="toast-message" role="status"><Icon name="CircleCheck" :size="17" />{{ t(toast.key,toast.params) }}</div></Transition>
   </div>

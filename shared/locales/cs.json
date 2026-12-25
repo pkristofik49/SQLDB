@@ -46,7 +46,7 @@
   "connections.all": "Všechny databáze.",
   "connections.oneWorkspace": "Jeden workspace.",
   "connections.guide": "Uložte si připojení k Oracle, PostgreSQL nebo SQLite a přepínejte mezi nimi jedním kliknutím.",
-  "connections.memoryOnly": "Hesla zůstávají jen v paměti.",
+  "connections.memoryOnly": "Hesla lze volitelně uložit šifrovaně.",
   "connection.subtitle": "Vaše další databáze. Na jednom místě.",
   "connection.name": "Název připojení",
   "connection.namePlaceholder": "Např. Produkce · PostgreSQL",
@@ -64,7 +64,7 @@
   "connection.clientHelp": "Složka obsahující oci.dll (Windows) nebo knihovny Oracle Clientu. Prázdné pole použije systémové vyhledávání knihoven. Na Linuxu nastavte systémovou cestu ke knihovnám před spuštěním serveru.",
   "connection.thinHelp": "Při chybě NJS-116 vyberte Thick a nastavte nainstalovaný Oracle Client.",
   "connection.secure": "Zabezpečené připojení",
-  "connection.passwordHelp": "Heslo zadáte při připojení. Neukládáme ho na disk.",
+  "connection.passwordHelp": "Heslo zadáte při připojení. Volitelně ho lze uložit.",
   "connection.filename": "Cesta k souboru na serveru",
   "connection.filenameHelp": "Zadejte absolutní cestu k existující SQLite databázi na počítači, kde běží SQLDB server.",
   "connection.readOnly": "Pouze pro čtení",
@@ -294,5 +294,14 @@
   "activity.phase.setup": "Nastavení",
   "activity.phase.transaction": "Transakce",
   "error.activityHistoryExpired": "Historie aktivity již není dostupná.",
-  "error.activityHistoryFilter": "Neplatný filtr historie aktivity."
+  "error.activityHistoryFilter": "Neplatný filtr historie aktivity.",
+  "connection.savePassword": "Uložit heslo",
+  "connection.passwordKeep": "Ponechat uložené heslo",
+  "connection.passwordRemoveHelp": "Uložením připojení se uložené heslo odstraní.",
+  "connection.passwordStorageHelp": "Heslo se uloží šifrovaně do lokální databáze SQLDB a příště se použije automaticky.",
+  "error.passwordStorage": "Heslo nelze uložit. Zkontrolujte přístup k souboru credentials.key ve složce dat.",
+  "error.savedPasswordUnavailable": "Uložené heslo nelze načíst. Zadejte ho bez uložení nebo obnovte původní soubor credentials.key.",
+  "error.passwordOptions": "Neplatné nastavení hesla. Heslo může mít nejvýše 10 000 znaků.",
+  "error.passwordRequired": "Zadejte heslo pro uložení. Po změně cíle připojení je nutné heslo zadat znovu.",
+  "error.connectionChanged": "Připojení bylo během přihlašování změněno nebo odstraněno. Připojte se znovu."
 }

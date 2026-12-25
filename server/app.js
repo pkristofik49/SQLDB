@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { validateProfile } from './store.js';
+import { validateCredentialOptions, sameCredentialTarget } from './credentials.js';
 
 export function createApp(store, sessions, { serveStatic = true } = {}) {
   const app = express();
@@ -27,19 +28,27 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   app.use(express.json({ limit:'256kb' }));
   app.get('/api/health', (req,res) => res.json({ ok:true, version:'1.0.0' }));
   app.get('/api/connections', (req,res) => res.json(store.list()));
-  app.post('/api/connections', (req,res) => res.status(201).json(store.save(validateProfile(req.body))));
+  app.post('/api/connections', (req,res) => res.status(201).json(store.save(validateProfile(req.body),validateCredentialOptions(req.body))));
   app.put('/api/connections/:id', (req,res) => {
     if (!store.get(req.params.id)) return res.status(404).json({ error:translate('cs', 'error.connectionMissing') });
     const profile = validateProfile(req.body, req.params.id);
+    const saved=store.save(profile,validateCredentialOptions(req.body));
     sessions.closeProfile(profile.id);
-    res.json(store.save(profile));
+    res.json(saved);
   });
   app.delete('/api/connections/:id', (req,res) => { sessions.closeProfile(req.params.id); store.remove(req.params.id); res.json({ ok:true }); });
   app.post('/api/connections/:id/connect', async (req,res) => {
     const profile = store.get(req.params.id);
     if (!profile) return res.status(404).json({ error:translate('cs', 'error.connectionMissing') });
-    const sessionId = await sessions.open(profile, typeof req.body.password === 'string' ? req.body.password : '');
-    res.json({ sessionId, profile });
+    const options=validateCredentialOptions(req.body);
+    const password=options.password??(profile.type==='sqlite'?undefined:store.getPassword(profile.id))??'';
+    const sessionId = await sessions.open(profile,password);
+    try {
+      const current=store.get(profile.id);
+      if(!sameCredentialTarget(current,profile)){const error=new Error(translate('cs','error.connectionChanged'));error.status=409;throw error;}
+      const saved=options.savePassword===undefined?current:store.save(current,{savePassword:options.savePassword,password});
+      res.json({sessionId,profile:saved});
+    }catch(error){await sessions.close(sessionId);throw error;}
   });
   app.delete('/api/sessions/:id', async (req,res) => { await sessions.close(req.params.id); res.json({ ok:true }); });
   app.get('/api/sessions/:id/activity', (req,res) => {
