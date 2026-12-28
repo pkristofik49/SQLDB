@@ -3,6 +3,7 @@ import { ref, shallowRef, computed, watch, onBeforeUnmount } from 'vue';
 import { api } from '../api';
 import { t, locale, messageText } from '../preferences';
 import { matchesActivity, activitySource } from '../activity-utils';
+import SqlCode from './SqlCode.vue';
 
 const props = defineProps({
   sessionId: String,
@@ -109,7 +110,7 @@ function duration(entry) {
   >
     <h3>{{ t('activity.details') }} #{{ group.sequence }}</h3>
     <p class="muted">{{ t(activitySource(group)) }}</p>
-    <pre class="activity-detail-code">{{ group.sql }}</pre>
+    <pre class="activity-detail-code"><SqlCode :sql="group.sql" /></pre>
     <h3>{{ t('activity.runsTitle', { count: group.runCount }) }}</h3>
     <p
       v-if="error"

@@ -1,0 +1,11 @@
+<script setup>
+import { computed } from 'vue';
+import { highlightSql } from '../sql-highlight';
+
+const props = defineProps({ sql: { type: String, default: '' } });
+const html = computed(() => highlightSql(props.sql));
+</script>
+
+<template>
+  <code v-html="html"></code>
+</template>

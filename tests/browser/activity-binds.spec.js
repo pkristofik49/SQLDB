@@ -45,5 +45,8 @@ test('one SQL group shows each execution with its own bind parameters', async ({
   await expect(dialog.locator('.activity-detail-code')).toHaveText(
     'SELECT * FROM pragma_table_xinfo(?)',
   );
+  await expect(
+    dialog.locator('.activity-detail-code .syntax-keyword'),
+  ).toHaveText(['SELECT', 'FROM']);
   await page.screenshot({ path: 'test-results/activity-group-binds.png' });
 });

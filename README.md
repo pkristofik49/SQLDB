@@ -190,6 +190,10 @@ pokusy. Příprava a provedení Oracle SQL tvoří jeden běh, nikoli dva podobn
 záznamy. Doba běhu zahrnuje i přípravu; selhání přípravy se zobrazí jako chyba
 tohoto běhu.
 
+SQL ve spodním stavovém poli, v seznamu aktivity i v detailu používá stejné
+zvýraznění SQL/PLSQL syntaxe jako editor, ve světlém i tmavém režimu. Původní
+text zůstává zachovaný a řetězce či komentáře s HTML se zobrazují jako text.
+
 Oba seznamy se průběžně aktualizují. Vyhledávání podle SQL a bind hodnot i filtr
 zdroje prohledávají všechny běhy, včetně těch dosud nenačtených. Vpravo se při
 filtrování zobrazují odpovídající běhy, počet spuštění u SQL zahrnuje celou

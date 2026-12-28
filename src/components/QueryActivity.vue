@@ -12,6 +12,7 @@ import { api } from '../api';
 import { matchesActivity, activitySource } from '../activity-utils';
 import Icon from './AppIcon.vue';
 import ActivityRuns from './ActivityRuns.vue';
+import SqlCode from './SqlCode.vue';
 
 const props = defineProps({ sessionId: String, connectionName: String });
 const emit = defineEmits(['closed']);
@@ -261,7 +262,7 @@ onBeforeUnmount(() => {
       class="query-activity-sql"
       :title="query?.sql"
     >
-      <code>{{ query?.sql || t('activity.empty') }}</code>
+      <SqlCode :sql="query?.sql || t('activity.empty')" />
     </span>
     <span class="query-activity-count">{{ summary }}</span>
     <span
@@ -361,7 +362,7 @@ onBeforeUnmount(() => {
                     :aria-pressed="entry.id === selectedId"
                     @click="selectedId = entry.id"
                   >
-                    <code>{{ entry.sql }}</code>
+                    <SqlCode :sql="entry.sql" />
                     <small>{{ t(activitySource(entry)) }}</small>
                   </button>
                 </td>
