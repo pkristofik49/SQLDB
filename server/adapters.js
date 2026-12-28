@@ -39,6 +39,20 @@ export async function connectAdapter(profile, password, onActivity) {
     db.callTimeout = 25000;
   }
 
+  // The worker serializes operations on this connection. Nested SELECTs join
+  // the current operation's transaction instead of opening one per statement.
+  let oracleReadOnlyActive=false;
+  async function oracleReadOnly(operation) {
+    if(profile.type!=='oracle'||!profile.readOnly||oracleReadOnlyActive)return operation();
+    await activity.run('SET TRANSACTION READ ONLY',[],()=>db.execute('SET TRANSACTION READ ONLY'),{phase:'transaction'});
+    oracleReadOnlyActive=true;
+    try {return await operation();}
+    finally {
+      try {await activity.run('ROLLBACK',[],()=>db.rollback(),{phase:'transaction'});}
+      finally {oracleReadOnlyActive=false;}
+    }
+  }
+
   async function execute(sql, limit = 1000, binds = [], source = 'user') {
     if (profile.type === 'sqlite') {
       if (profile.readOnly) await activity.run('PRAGMA query_only=ON',[],()=>db.exec('PRAGMA query_only=ON'),{phase:'setup'});
@@ -76,9 +90,7 @@ export async function connectAdapter(profile, password, onActivity) {
     const leading = sql.replace(/^(?:\s|--[^\r\n]*(?:\r?\n|$)|\/\*[\s\S]*?\*\/)+/, '');
     const text = /^(?:BEGIN|DECLARE|CREATE\s+(?:OR\s+REPLACE\s+)?(?:PACKAGE|PROCEDURE|FUNCTION|TRIGGER))\b/i.test(leading) ? sql.replace(/\s*\/\s*$/, '') : sql.replace(/;\s*$/, '');
     if (profile.readOnly && (await activity.run(text,binds,()=>db.getStatementInfo(text),{source,phase:'prepare'})).statementType !== oracledb.STMT_TYPE_SELECT) throw new Error(translate('cs', 'error.readOnly'));
-    if (profile.readOnly) await activity.run('SET TRANSACTION READ ONLY',[],()=>db.execute('SET TRANSACTION READ ONLY'),{phase:'transaction'});
-    try {
-      return await activity.run(text,binds,async()=>{
+    return oracleReadOnly(()=>activity.run(text,binds,async()=>{
       const result = await db.execute(text, binds, {
         outFormat:oracledb.OUT_FORMAT_ARRAY, resultSet:true, autoCommit:!profile.readOnly,
         fetchTypeHandler: metadata => [oracledb.DB_TYPE_CLOB,oracledb.DB_TYPE_NCLOB].includes(metadata.dbType) ? { type:oracledb.STRING } : metadata.dbType === oracledb.DB_TYPE_BLOB ? { type:oracledb.BUFFER } : undefined,
@@ -88,8 +100,7 @@ export async function connectAdapter(profile, password, onActivity) {
         return normalize({ columns:(result.metaData || []).map(c => ({ name:c.name, type:c.dbTypeName || '' })),
           rows:rows.slice(0, limit), rowCount:result.resultSet ? Math.min(rows.length, limit) : (result.rowsAffected || 0), truncated:rows.length > limit });
       } finally { if (result.resultSet) await result.resultSet.close(); }
-      },{source});
-    } finally { if (profile.readOnly) await activity.run('ROLLBACK',[],()=>db.rollback(),{phase:'transaction'}); }
+    },{source}));
   }
 
   const records = async (sql, binds = [], limit = 10000) => {
@@ -145,5 +156,5 @@ export async function connectAdapter(profile, password, onActivity) {
     }
     return {definition};
   }
-  return { execute, objects, details, close:() => profile.type === 'postgres' ? db.end() : db.close() };
+  return { execute, objects:()=>oracleReadOnly(objects), details:(...args)=>oracleReadOnly(()=>details(...args)), close:() => profile.type === 'postgres' ? db.end() : db.close() };
 }
