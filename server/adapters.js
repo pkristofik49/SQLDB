@@ -73,8 +73,12 @@ export async function connectAdapter(profile, password, onActivity) {
   // The worker serializes operations on this connection. Nested SELECTs join
   // the current operation's transaction instead of opening one per statement.
   let oracleReadOnlyActive = false;
-  async function oracleReadOnly(operation) {
-    if (profile.type !== 'oracle' || !profile.readOnly || oracleReadOnlyActive)
+  async function oracleReadOnly(operation, forceReadOnly = false) {
+    if (
+      profile.type !== 'oracle' ||
+      !(profile.readOnly || forceReadOnly) ||
+      oracleReadOnlyActive
+    )
       return operation();
     await activity.run(
       'SET TRANSACTION READ ONLY',
@@ -96,9 +100,16 @@ export async function connectAdapter(profile, password, onActivity) {
     }
   }
 
-  async function execute(sql, limit = 1000, binds = [], source = 'user') {
+  async function execute(
+    sql,
+    limit = 1000,
+    binds = [],
+    source = 'user',
+    forceReadOnly = false,
+  ) {
+    const readOnly = profile.readOnly || forceReadOnly;
     if (profile.type === 'sqlite') {
-      if (profile.readOnly)
+      if (readOnly)
         await activity.run(
           'PRAGMA query_only=ON',
           [],
@@ -146,13 +157,25 @@ export async function connectAdapter(profile, password, onActivity) {
       );
     }
     if (profile.type === 'postgres') {
-      if (profile.readOnly)
-        await activity.run(
-          'BEGIN READ ONLY',
-          [],
-          () => db.query('BEGIN READ ONLY'),
-          { phase: 'transaction' },
-        );
+      if (readOnly) {
+        let existingTransaction = false;
+        const notice = (message) => {
+          if (message.code === '25001') existingTransaction = true;
+        };
+        if (forceReadOnly) db.on('notice', notice);
+        try {
+          await activity.run(
+            'BEGIN READ ONLY',
+            [],
+            () => db.query('BEGIN READ ONLY'),
+            { phase: 'transaction' },
+          );
+        } finally {
+          if (forceReadOnly) db.removeListener('notice', notice);
+        }
+        if (existingTransaction)
+          throw new Error(translate('cs', 'export.transactionActive'));
+      }
       try {
         return await activity.run(
           sql,
@@ -188,7 +211,7 @@ export async function connectAdapter(profile, password, onActivity) {
           { source },
         );
       } finally {
-        if (profile.readOnly)
+        if (readOnly)
           await activity.run('ROLLBACK', [], () => db.query('ROLLBACK'), {
             phase: 'transaction',
           });
@@ -211,7 +234,7 @@ export async function connectAdapter(profile, password, onActivity) {
       binds,
       async () => {
         if (
-          profile.readOnly &&
+          readOnly &&
           (await db.getStatementInfo(text)).statementType !==
             oracledb.STMT_TYPE_SELECT
         ) {
@@ -221,7 +244,7 @@ export async function connectAdapter(profile, password, onActivity) {
           const result = await db.execute(text, binds, {
             outFormat: oracledb.OUT_FORMAT_ARRAY,
             resultSet: true,
-            autoCommit: !profile.readOnly,
+            autoCommit: !readOnly,
             fetchTypeHandler: (metadata) =>
               [oracledb.DB_TYPE_CLOB, oracledb.DB_TYPE_NCLOB].includes(
                 metadata.dbType,
@@ -232,9 +255,18 @@ export async function connectAdapter(profile, password, onActivity) {
                   : undefined,
           });
           try {
-            const rows = result.resultSet
-              ? await result.resultSet.getRows(limit + 1)
-              : [];
+            const rows = [];
+            if (result.resultSet) {
+              if (Number.isFinite(limit)) {
+                rows.push(...(await result.resultSet.getRows(limit + 1)));
+              } else {
+                while (true) {
+                  const batch = await result.resultSet.getRows(1000);
+                  for (const row of batch) rows.push(row);
+                  if (batch.length < 1000) break;
+                }
+              }
+            }
             return normalize({
               columns: (result.metaData || []).map((c) => ({
                 name: c.name,
@@ -249,7 +281,7 @@ export async function connectAdapter(profile, password, onActivity) {
           } finally {
             if (result.resultSet) await result.resultSet.close();
           }
-        });
+        }, forceReadOnly);
       },
       { source },
     );
@@ -457,6 +489,19 @@ export async function connectAdapter(profile, password, onActivity) {
   }
   return {
     execute,
+    async exportRows(sql) {
+      try {
+        return await execute(sql, Infinity, [], 'user', true);
+      } finally {
+        if (profile.type === 'sqlite' && !profile.readOnly)
+          await activity.run(
+            'PRAGMA query_only=OFF',
+            [],
+            () => db.exec('PRAGMA query_only=OFF'),
+            { phase: 'setup' },
+          );
+      }
+    },
     objects: () => oracleReadOnly(objects),
     details: (...args) => oracleReadOnly(() => details(...args)),
     close: () => (profile.type === 'postgres' ? db.end() : db.close()),

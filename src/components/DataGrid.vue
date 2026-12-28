@@ -1,10 +1,16 @@
 <script setup>
-import { t, locale } from '../preferences';
+import { t, locale, messageText } from '../preferences';
 import { ref, computed, watch, nextTick } from 'vue';
 import Icon from './AppIcon.vue';
 import { cellText } from '../utils';
 import { createExport, exportFormats } from '../exports';
-const props = defineProps({ result: Object, loading: Boolean });
+import { selectResultRows } from '../result-rows';
+const props = defineProps({
+  result: Object,
+  loading: Boolean,
+  loadAll: Function,
+  exportBlocked: Boolean,
+});
 const search = ref(''),
   page = ref(1),
   pageSize = ref(50),
@@ -15,34 +21,17 @@ const exportFormat = ref('csv'),
   exportError = ref(null);
 const formatLabel = (format) =>
   format === 'xlsx' ? 'Excel (.xlsx)' : format.toUpperCase();
-const filtered = computed(() => {
-  let rows = props.result?.rows || [];
-  if (search.value) {
-    const term = search.value.toLocaleLowerCase(locale.value);
-    rows = rows.filter((row) =>
-      row.some((c) =>
-        cellText(c).toLocaleLowerCase(locale.value).includes(term),
-      ),
-    );
-  }
-  if (sortIndex.value >= 0)
-    rows = [...rows].sort((a, b) => {
-      const av = a[sortIndex.value],
-        bv = b[sortIndex.value];
-      if (av === bv) return 0;
-      if (av == null) return -direction.value;
-      if (bv == null) return direction.value;
-      return (
-        direction.value *
-        (typeof av === 'number' && typeof bv === 'number'
-          ? av - bv
-          : cellText(av).localeCompare(cellText(bv), locale.value, {
-              numeric: true,
-            }))
-      );
-    });
-  return rows;
-});
+function selection() {
+  return {
+    search: search.value,
+    sortIndex: sortIndex.value,
+    direction: direction.value,
+    locale: locale.value,
+  };
+}
+const filtered = computed(() =>
+  selectResultRows(props.result?.rows || [], selection()),
+);
 const pages = computed(() =>
   Math.max(1, Math.ceil(filtered.value.length / pageSize.value)),
 );
@@ -71,16 +60,40 @@ function sort(index) {
   }
 }
 async function exportData() {
-  if (exporting.value || props.loading || !props.result?.columns.length) return;
-  const columns = props.result.columns.map((column) => ({ ...column })),
-    rows = filtered.value.map((row) => [...row]),
-    format = exportFormat.value;
+  if (
+    exporting.value ||
+    props.loading ||
+    props.exportBlocked ||
+    !props.result?.columns.length
+  )
+    return;
+  const original = props.result,
+    options = selection(),
+    format = exportFormat.value,
+    sheetName = t('results.title');
   exporting.value = true;
   exportError.value = null;
   try {
     await nextTick();
-    const file = await createExport(format, columns, rows, {
-      sheetName: t('results.title'),
+    const result = original.truncated
+      ? await props.loadAll?.(original)
+      : original;
+    if (!result || result.truncated)
+      throw Object.assign(new Error(), {
+        translationKey: 'export.incomplete',
+      });
+    if (
+      result.columns.length !== original.columns.length ||
+      result.columns.some(
+        (column, index) => column.name !== original.columns[index].name,
+      )
+    )
+      throw Object.assign(new Error(), {
+        translationKey: 'export.resultChanged',
+      });
+    const rows = selectResultRows(result.rows, options);
+    const file = await createExport(format, result.columns, rows, {
+      sheetName,
     });
     const url = URL.createObjectURL(new Blob([file.data], { type: file.type }));
     const link = document.createElement('a');
@@ -142,7 +155,8 @@ async function exportData() {
           </option></select
         ><button
           class="button subtle compact"
-          :disabled="exporting || loading"
+          :disabled="exporting || loading || exportBlocked"
+          :title="result.truncated ? t('export.allRowsHint') : ''"
           @click="exportData"
         >
           <Icon
@@ -162,7 +176,9 @@ async function exportData() {
         name="CircleAlert"
         :size="14"
       /><span>{{
-        t(exportError.translationKey || 'export.failed', exportError.params)
+        exportError.translationKey
+          ? t(exportError.translationKey, exportError.params)
+          : t('export.failed') + ' ' + messageText(exportError.message)
       }}</span
       ><button
         class="icon-button"

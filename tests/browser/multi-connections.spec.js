@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { readFile } from 'node:fs/promises';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -67,6 +68,55 @@ async function run(page, sql = 'SELECT name FROM marker;') {
 function value(page, name) {
   return page.getByRole('cell', { name, exact: true });
 }
+
+test('full export stays bound when another database runs SQL', async ({
+  page,
+}) => {
+  const workspace = await setup(page);
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  try {
+    const alpha = await connect(page, 'ALPHA');
+    await run(
+      page,
+      'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT ' +
+        'i+1 FROM n WHERE i<1205) SELECT name, i FROM marker, n',
+    );
+    await expect(page.locator('.result-info strong')).toHaveText('1\u00a0000');
+    await connect(page, 'BETA');
+    await run(page);
+    await expect(value(page, 'BETA')).toBeVisible();
+    await selectTab(page, 'ALPHA');
+    let entered;
+    const pending = new Promise((resolve) => {
+      entered = resolve;
+    });
+    await page.route(`**/sessions/${alpha}/export`, async (route) => {
+      entered();
+      await gate;
+      await route.continue();
+    });
+    await page.locator('.export-format').selectOption('json');
+    const downloaded = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Exportovat', exact: true }).click();
+    await pending;
+    await selectTab(page, 'BETA');
+    await run(page);
+    await expect(value(page, 'BETA')).toBeVisible();
+    release();
+    const file = await readFile(await (await downloaded).path());
+    const result = JSON.parse(file.toString('utf8'));
+    expect(result.rows).toHaveLength(1205);
+    expect(result.rows.every((row) => row[0] === 'ALPHA')).toBe(true);
+    await expect(value(page, 'BETA')).toBeVisible();
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+    await workspace.cleanup();
+  }
+});
 
 test('seven live connections do not exhaust browser HTTP streams', async ({
   page,

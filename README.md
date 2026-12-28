@@ -57,7 +57,7 @@ portu 3001. Na Windows lze použít také `./start.ps1 -Dev`.
 - Filtrování a řazení načtených řádků, stránkování a export filtrovaného
   výsledku do CSV, JSON, XML nebo Excelu (.xlsx).
 - Nastavitelný limit 100 / 1 000 / 10 000 načtených řádků s indikací zkrácení.
-  Filtr, řazení a exporty pracují s načtenou částí výsledku.
+  Limit platí pro náhled; export načte všechny řádky výsledku dotazu.
 - Průzkumník schémat a objektů se sloupci, úplnými datovými typy včetně rozměru,
   primárními klíči, NULL a výchozími hodnotami. Oracle a PostgreSQL zobrazují
   také komentář tabulky/pohledu nad strukturou a komentáře jednotlivých sloupců.
@@ -217,11 +217,28 @@ skrytých operací uvnitř databázového serveru nebo Oracle Clientu.
 ## Export výsledků
 
 Vedle filtru výsledků vyberte **CSV, JSON, XML nebo Excel (.xlsx)** a klikněte
-na **Exportovat**. Export obsahuje všechny načtené řádky odpovídající filtru ve
-zvoleném pořadí, včetně řádků na dalších stránkách tabulky. Další řádky nad
-nastaveným limitem SQL dotazu se automaticky nedotahují. Soubory vznikají přímo
-v prohlížeči a export funguje i offline, pokud jsou výsledky již načtené; Excel
-knihovna se cachuje s PWA.
+na **Exportovat**. Export obsahuje všechny řádky výsledku odpovídající filtru ve
+zvoleném pořadí, včetně řádků nad limitem náhledu 100 / 1 000 / 10 000.
+
+Je-li náhled zkrácený, export znovu spustí původně provedené SQL na jeho
+původním živém spojení, bez limitu počtu načítaných řádků. Úprava textu v
+editoru nebo přepnutí záložky nezmění SQL ani cílovou databázi exportu. Filtr a
+řazení se aplikují na celý načtený výsledek; tabulka nadále zobrazuje omezený
+náhled. Případný `LIMIT` nebo `FETCH` zapsaný přímo v SQL zůstává součástí
+dotazu.
+
+Opakované načtení probíhá pouze pro čtení, včetně zapisovatelných profilů. DML s
+`RETURNING` se kvůli exportu neopakuje; pokus o jeho úplné načtení skončí
+chybou. V PostgreSQL je před úplným exportem potřeba dokončit případnou
+otevřenou transakci. Opakované SQL i jeho trvání jsou vidět v aktivitě a
+historii. Data se mezi původním dotazem a exportem mohou změnit. Po odpojení či
+obnovení spojení nejprve spusťte dotaz znovu. Chyba načítání nevytvoří částečný
+soubor.
+
+Soubory vznikají v prohlížeči. Celý export se zpracovává v paměti serveru a
+prohlížeče a platí běžné časové limity databázových operací. Pokud už je
+výsledek načtený celý, export funguje i offline; knihovna Excelu se cachuje s
+PWA.
 
 - **CSV:** oddělovač středník, UTF-8 BOM a ochrana před vyhodnocením textových
   hodnot jako vzorců.

@@ -156,9 +156,12 @@ watch(
   { deep: true },
 );
 function isConnectionBusy(id) {
-  return tabs.value.some(
-    (item) =>
-      item.connectionId === id && item.execution && !item.execution.cancelled,
+  return (
+    databases.value.get(id)?.exporting ||
+    tabs.value.some(
+      (item) =>
+        item.connectionId === id && item.execution && !item.execution.cancelled,
+    )
   );
 }
 const dbName = (type) =>
@@ -580,7 +583,7 @@ async function executeStatements(statements, isScript = false) {
         body: { sql: statements[index].sql, limit },
       });
       if (!current()) return;
-      target.result = result;
+      target.result = { ...result, sessionId: execution.sessionId };
       if (result.log)
         history.value = [
           result.log,
@@ -606,6 +609,31 @@ async function cancelQuery() {
   const id = tab.value.connectionId;
   await disconnect(id);
   notify('editor.cancelled');
+}
+
+async function loadExportRows(result) {
+  const id = result.log?.connectionId;
+  const state = databases.value.get(id);
+  const session = result.sessionId;
+  if (!session || state?.sessionId !== session)
+    throw new Error(t('export.connectionClosed'));
+  if (isConnectionBusy(id) || state.exploring) throw new Error(t('error.busy'));
+  state.exporting = true;
+  try {
+    const data = await api(`/sessions/${session}/export`, {
+      method: 'POST',
+      body: { sql: result.log.sql },
+    });
+    if (state.sessionId !== session || databases.value.get(id) !== state)
+      throw new Error(t('export.connectionClosed'));
+    return data;
+  } catch (error) {
+    if (error.status === 410) invalidateConnection(id, session);
+    throw error;
+  } finally {
+    state.exporting = false;
+    await refreshHistory();
+  }
 }
 
 async function openObject(object) {
@@ -1907,6 +1935,8 @@ onBeforeUnmount(() => {
             <DataGrid
               v-if="resultView === 'results' && (!tab.error || tab.result)"
               :result="tab.result"
+              :load-all="loadExportRows"
+              :export-blocked="databaseBusy || exploring"
               :loading="busy || initializing"
             />
             <div

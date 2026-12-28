@@ -167,18 +167,20 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
       ),
     );
   });
-  app.post('/api/sessions/:id/query', async (req, res) => {
+  async function runQuery(req, res, exportAll = false) {
     const { sql, limit = 1000 } = req.body;
     if (typeof sql !== 'string' || !sql.trim() || sql.length > 200000)
       return res.status(400).json({ error: translate('cs', 'error.sqlSize') });
-    if (!Number.isInteger(limit) || limit < 1 || limit > 10000)
+    if (!exportAll && (!Number.isInteger(limit) || limit < 1 || limit > 10000))
       return res.status(400).json({ error: translate('cs', 'error.rowLimit') });
     const session = sessions.get(req.params.id);
     if (!session)
       return res.status(410).json({ error: translate('cs', 'error.expired') });
     const start = performance.now();
     try {
-      const result = await sessions.call(req.params.id, 'execute', sql, limit);
+      const result = exportAll
+        ? await sessions.call(req.params.id, 'exportRows', sql)
+        : await sessions.call(req.params.id, 'execute', sql, limit);
       const duration = Math.round((performance.now() - start) * 10) / 10;
       const log = store.log({
         connectionId: session.profile.id,
@@ -203,7 +205,9 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
         .status(error.status || (!sessions.get(req.params.id) ? 410 : 400))
         .json({ error: error.message, log });
     }
-  });
+  }
+  app.post('/api/sessions/:id/query', (req, res) => runQuery(req, res));
+  app.post('/api/sessions/:id/export', (req, res) => runQuery(req, res, true));
   app.get('/api/history', (req, res) => res.json(store.history()));
   app.delete('/api/history', (req, res) => {
     store.clearHistory();
