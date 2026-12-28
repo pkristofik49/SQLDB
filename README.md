@@ -353,6 +353,32 @@ PostgreSQL zpracuje proud výsledku s omezenou pamětí a do prohlížeče vrát
 nastavený počet řádků; pro omezení práce databáze používejte také SQL LIMIT /
 FETCH.
 
+## Více databází současně
+
+Kliknutím na další uložené připojení otevřete další databázi, aniž se předchozí
+odpojí. Zelená tečka označuje všechna živá připojení. Opětovný výběr stejného
+profilu použije jeho existující spojení. Celkový limit serveru je 12 spojení.
+
+Každá SQL záložka je pevně svázaná s jedním profilem a jeho databázovým cílem.
+Jméno připojení je uvedeno v záložce, pod ní je také adresa databáze a stav
+spojení. Výběr jiného profilu otevře jeho vlastní SQL záložku. Přepnutí SQL
+záložky přepne i průzkumník a zobrazenou aktivitu na její databázi. Výsledky,
+chyby a běžící dotazy zůstávají u příslušné záložky.
+
+V různých databázích mohou běžet dotazy současně. V rámci jednoho spojení
+probíhá vždy jedna operace. Zavření SQL záložky neodpojí databázi; odpojení nebo
+zrušení dotazu ukončí pouze příslušné spojení.
+
+Rozepsané SQL a vazby záložek se ukládají do prohlížeče, výsledky a
+identifikátory živých spojení se neukládají. Po obnovení aplikace zůstávají
+záložky svázané se stejnou databází a lze je znovu připojit; ukázková databáze
+se připojí automaticky. Při zavření nebo obnovení aplikace se prohlížeč pokusí
+ukončit její spojení. Záložky ze starší verze bez vazby vyžadují výslovný výběr
+připojení.
+
+Změna adresy, databáze či uživatele uloženého profilu nepřesměruje staré SQL
+záložky. Pro změněný databázový cíl otevřete novou záložku výběrem profilu.
+
 ## Formátování zdrojového kódu
 
 Maximální délka řádku zdrojového kódu je **80 znaků**. Pravidlo platí pro

@@ -16,6 +16,13 @@ import QueryActivity from './components/QueryActivity.vue';
 import ObjectStructure from './components/ObjectStructure.vue';
 import TableObjects from './components/TableObjects.vue';
 import { api } from './api';
+import {
+  connectionTarget,
+  bindWorksheet,
+  worksheetConnection,
+  restoreWorksheets,
+  saveWorksheets,
+} from './workspace';
 import { tableQuery } from './utils';
 import { highlightSql } from './sql-highlight';
 import { buildObjectTree, objectKinds } from './explorer';
@@ -23,13 +30,9 @@ import { statementAtCursor, statementsFromCursorLine } from './sql-statements';
 
 const connections = ref([]),
   active = ref(null),
-  sessionId = ref(''),
-  objects = ref([]),
   history = ref([]);
 const initializing = ref(true),
   connecting = ref(''),
-  busy = ref(false),
-  exploring = ref(false),
   error = ref(''),
   toast = ref('');
 const modalOpen = ref(false),
@@ -41,9 +44,7 @@ const modalOpen = ref(false),
   rememberPassword = ref(false);
 const sidebarOpen = ref(window.innerWidth > 680),
   sideMode = ref('explorer'),
-  objectSearch = ref(''),
-  closedGroups = ref(new Set()),
-  closedSchemas = ref(new Set());
+  objectSearch = ref('');
 const resultView = ref('results'),
   historySearch = ref(''),
   showHistory = ref(false),
@@ -66,7 +67,7 @@ const editor = ref(null),
   helpDialog = ref(null);
 let toastTimer,
   executionId = 0;
-const scriptProgress = ref(null);
+
 const defaultSql = `-- ${t('editor.welcomeComment')}
 SELECT
     id,
@@ -80,33 +81,86 @@ let initialTabs;
 try {
   initialTabs = JSON.parse(localStorage.getItem('sqldb-tabs'));
 } catch {}
-const tabs = ref(
-  Array.isArray(initialTabs) && initialTabs.length && initialTabs.length <= 20
-    ? initialTabs
-        .filter((tab) => typeof tab.sql === 'string')
-        .map((savedTab, i) => ({
-          id: i + 1,
-          sql: savedTab.sql.slice(0, 200000),
-          result: null,
-          error: '',
-        }))
-    : [{ id: 1, sql: defaultSql, result: null, error: '' }],
-);
-if (!tabs.value.length)
-  tabs.value = [{ id: 1, sql: defaultSql, result: null, error: '' }];
-const currentTabId = ref(tabs.value[0].id);
+const tabs = ref(restoreWorksheets(initialTabs, defaultSql));
+let restoredIndex = 0;
+try {
+  restoredIndex = Number(localStorage.getItem('sqldb-current-tab'));
+} catch {}
+const currentTabId = ref(tabs.value[restoredIndex]?.id ?? tabs.value[0].id);
+let nextTabId = Math.max(...tabs.value.map((item) => item.id)) + 1;
 const tab = computed(
-  () => tabs.value.find((t) => t.id === currentTabId.value) || tabs.value[0],
+  () =>
+    tabs.value.find((item) => item.id === currentTabId.value) || tabs.value[0],
 );
+const databases = ref(new Map());
+const idle = ref({
+  objects: [],
+  exploring: false,
+  closedGroups: new Set(),
+  closedSchemas: new Set(),
+});
+const activeState = computed(() => databases.value.get(active.value?.id));
+const sessionId = computed(() => activeState.value?.sessionId ?? '');
+const objects = computed(() => activeState.value?.objects ?? []);
+const exploring = computed(() => !!activeState.value?.exploring);
+const closedGroups = computed({
+  get: () => (activeState.value ?? idle.value).closedGroups,
+  set: (value) => ((activeState.value ?? idle.value).closedGroups = value),
+});
+const closedSchemas = computed({
+  get: () => (activeState.value ?? idle.value).closedSchemas,
+  set: (value) => ((activeState.value ?? idle.value).closedSchemas = value),
+});
+const busy = computed(() => !!tab.value.execution);
+const databaseBusy = computed(() => isConnectionBusy(active.value?.id));
+const scriptProgress = computed(() => tab.value.execution?.progress);
+const queryState = computed(() =>
+  worksheetConnection(tab.value, databases.value),
+);
+const querySession = computed(() => queryState.value?.sessionId ?? '');
+const queryProfile = computed(
+  () =>
+    queryState.value?.profile ??
+    connections.value.find(
+      (profile) =>
+        profile.id === tab.value.connectionId &&
+        connectionTarget(profile) === tab.value.target,
+    ),
+);
+const queryBlocked = computed(
+  () =>
+    !querySession.value ||
+    isConnectionBusy(tab.value.connectionId) ||
+    queryState.value?.exploring ||
+    connecting.value === tab.value.connectionId,
+);
+const databaseStates = computed(() => [...databases.value.values()]);
+const activityConnection = computed(
+  () => active.value?.id ?? tab.value.connectionId,
+);
+const pendingTabId = ref(null);
 watch(
-  () => tabs.value.map((t) => ({ sql: t.sql })),
-  (value) => {
+  () => [saveWorksheets(tabs.value), currentTabId.value],
+  () => {
     try {
-      localStorage.setItem('sqldb-tabs', JSON.stringify(value));
+      localStorage.setItem(
+        'sqldb-tabs',
+        JSON.stringify(saveWorksheets(tabs.value)),
+      );
+      localStorage.setItem(
+        'sqldb-current-tab',
+        String(tabs.value.findIndex((item) => item.id === currentTabId.value)),
+      );
     } catch {}
   },
   { deep: true },
 );
+function isConnectionBusy(id) {
+  return tabs.value.some(
+    (item) =>
+      item.connectionId === id && item.execution && !item.execution.cancelled,
+  );
+}
 const dbName = (type) =>
   ({ sqlite: 'SQLite', postgres: 'PostgreSQL', oracle: 'Oracle' })[type] ||
   type;
@@ -160,15 +214,97 @@ function newConnection(profile = null) {
   editProfile.value = profile;
   modalOpen.value = true;
 }
+function clearObject() {
+  selectedObject.value = null;
+  objectRequest++;
+}
+function selectTab(id) {
+  const item = tabs.value.find((entry) => entry.id === id);
+  if (!item) return;
+  currentTabId.value = id;
+  clearObject();
+  showHistory.value = false;
+  const state = worksheetConnection(item, databases.value);
+  active.value =
+    state?.profile ??
+    connections.value.find(
+      (profile) =>
+        profile.id === item.connectionId &&
+        connectionTarget(profile) === item.target,
+    ) ??
+    null;
+  error.value = state?.error ?? '';
+  if (
+    !connecting.value &&
+    state?.sessionId &&
+    !state.loaded &&
+    !state.exploring &&
+    !isConnectionBusy(item.connectionId)
+  )
+    refreshObjects(item.connectionId);
+}
+function selectConnection(profile, preferredId = null) {
+  let item = tabs.value.find((entry) => entry.id === preferredId);
+  if (
+    item?.connectionId &&
+    (item.connectionId !== profile.id ||
+      item.target !== connectionTarget(profile))
+  ) {
+    notify('editor.connectionChanged');
+    return false;
+  }
+  item ??= tabs.value.find(
+    (entry) =>
+      entry.id === currentTabId.value &&
+      entry.connectionId === profile.id &&
+      entry.target === connectionTarget(profile),
+  );
+  item ??= tabs.value.find(
+    (entry) =>
+      entry.connectionId === profile.id &&
+      entry.target === connectionTarget(profile),
+  );
+  item ??= tabs.value.find(
+    (entry) =>
+      !entry.connectionId && (!entry.sql.trim() || entry.sql === defaultSql),
+  );
+  if (!item) return !!newTab('', profile);
+  bindWorksheet(item, profile);
+  selectTab(item.id);
+  return true;
+}
+function invalidateConnection(id, expectedSession) {
+  const state = databases.value.get(id);
+  if (!state || (expectedSession && state.sessionId !== expectedSession))
+    return;
+  const closedSession = state.sessionId;
+  state.sessionId = '';
+  state.objects = [];
+  state.loaded = false;
+  for (const item of tabs.value) {
+    if (
+      item.connectionId === id &&
+      item.execution?.sessionId === closedSession
+    ) {
+      item.execution.cancelled = true;
+      item.execution = null;
+    }
+  }
+  if (active.value?.id === id) clearObject();
+}
 async function saved(profile) {
   modalOpen.value = false;
   connections.value = await api('/connections');
-  if (active.value?.id === profile.id) {
-    sessionId.value = '';
-    active.value = null;
-    objects.value = [];
-    selectedObject.value = null;
+  invalidateConnection(profile.id);
+  for (const item of tabs.value) {
+    if (
+      item.connectionId === profile.id &&
+      item.target === connectionTarget(profile)
+    ) {
+      item.connectionName = profile.name;
+    }
   }
+  if (active.value?.id === profile.id) active.value = null;
   notify('connections.saved');
 }
 async function removeConnection(profile) {
@@ -176,35 +312,54 @@ async function removeConnection(profile) {
   try {
     await api(`/connections/${profile.id}`, { method: 'DELETE' });
     connections.value = connections.value.filter((c) => c.id !== profile.id);
-    if (active.value?.id === profile.id) {
-      active.value = null;
-      sessionId.value = '';
-      objects.value = [];
-      selectedObject.value = null;
-    }
+    invalidateConnection(profile.id);
+    if (active.value?.id === profile.id) active.value = null;
     notify('connections.removed');
   } catch (e) {
     error.value = e.message;
   }
 }
-function requestConnect(profile) {
-  if (connecting.value || busy.value || exploring.value) return;
-  if (active.value?.id === profile.id && sessionId.value) {
+function requestConnect(profile, options = {}) {
+  if (!profile || connecting.value) return;
+  profile =
+    connections.value.find((entry) => entry.id === profile.id) ?? profile;
+  const preferred = options.tabId ?? null;
+  const item = tabs.value.find((entry) => entry.id === preferred);
+  if (
+    item?.connectionId &&
+    (item.connectionId !== profile.id ||
+      item.target !== connectionTarget(profile))
+  ) {
+    return notify('editor.connectionChanged');
+  }
+  const state = databases.value.get(profile.id);
+  if (
+    state?.sessionId &&
+    connectionTarget(state.profile) === connectionTarget(profile)
+  ) {
+    selectConnection(profile, preferred);
     sideMode.value = 'explorer';
     return;
   }
+  pendingTabId.value = preferred;
   if (profile.type === 'sqlite' || profile.hasSavedPassword)
-    return connect(profile);
-  promptPassword(profile);
+    return connect(profile, undefined, undefined, preferred);
+  promptPassword(profile, '', preferred);
 }
-function promptPassword(profile, message = '') {
+function promptPassword(profile, message = '', preferred = null) {
   pendingConnection.value = profile;
+  pendingTabId.value = preferred;
   password.value = '';
   passwordError.value = message;
   rememberPassword.value = !!profile.hasSavedPassword;
   nextTick(() => passwordDialog.value.showModal());
 }
-async function connect(profile, secret = undefined, remember = undefined) {
+async function connect(
+  profile,
+  secret,
+  remember,
+  preferred = pendingTabId.value,
+) {
   connecting.value = profile.id;
   error.value = '';
   try {
@@ -215,123 +370,143 @@ async function connect(profile, secret = undefined, remember = undefined) {
       method: 'POST',
       body,
     });
-    if (sessionId.value)
-      await api(`/sessions/${sessionId.value}`, { method: 'DELETE' }).catch(
-        () => {},
-      );
-    sessionId.value = data.sessionId;
-    active.value = data.profile;
+    databases.value.set(profile.id, {
+      profile: data.profile,
+      sessionId: data.sessionId,
+      objects: [],
+      loaded: false,
+      exploring: false,
+      error: '',
+      closedGroups: new Set(),
+      closedSchemas: new Set(),
+    });
     connections.value = connections.value.map((item) =>
       item.id === profile.id ? data.profile : item,
     );
-    tabs.value.forEach((t) => {
-      t.result = null;
-      t.error = '';
-    });
-    selectedObject.value = null;
-    objects.value = [];
-    closedGroups.value = new Set();
-    closedSchemas.value = new Set();
+    selectConnection(data.profile, preferred);
     sideMode.value = 'explorer';
     if (passwordDialog.value?.open) passwordDialog.value.close();
     pendingConnection.value = null;
+    pendingTabId.value = null;
     password.value = '';
-    await refreshObjects();
+    await refreshObjects(profile.id);
     notify('connections.connectedTo', { name: profile.name });
   } catch (e) {
     if (pendingConnection.value) passwordError.value = e.message;
     else if (profile.type !== 'sqlite' && secret === undefined)
-      promptPassword(profile, e.message);
+      promptPassword(profile, e.message, preferred);
     else error.value = e.message;
   } finally {
     connecting.value = '';
   }
 }
-async function disconnect() {
-  if (sessionId.value)
-    await api(`/sessions/${sessionId.value}`, { method: 'DELETE' }).catch(
-      () => {},
-    );
-  active.value = null;
-  sessionId.value = '';
-  objects.value = [];
-  selectedObject.value = null;
+async function disconnect(id = active.value?.id) {
+  const state = databases.value.get(id);
+  const session = state?.sessionId;
+  invalidateConnection(id);
+  if (active.value?.id === id) active.value = null;
+  if (session)
+    await api(`/sessions/${session}`, { method: 'DELETE' }).catch(() => {});
   notify('connections.closed');
 }
-async function refreshObjects() {
-  if (!sessionId.value || busy.value || exploring.value) return;
-  exploring.value = true;
+async function refreshObjects(id = active.value?.id) {
+  if (typeof id !== 'string') id = active.value?.id;
+  const state = databases.value.get(id),
+    session = state?.sessionId;
+  if (!session || state.exploring || isConnectionBusy(id)) return;
+  state.exploring = true;
   try {
     const previousGroups = new Set(
-      buildObjectTree(objects.value, {
-        databaseType: active.value?.type,
+      buildObjectTree(state.objects, {
+        databaseType: state.profile.type,
       }).flatMap((schema) =>
         schema.groups.map((group) => `${schema.name}:${group.type}`),
       ),
     );
-    objects.value = await api(`/sessions/${sessionId.value}/objects`);
-    if (active.value?.type === 'oracle') {
-      const collapsed = new Set(closedGroups.value);
-      for (const schema of buildObjectTree(objects.value, {
+    const catalog = await api(`/sessions/${session}/objects`);
+    if (databases.value.get(id) !== state || state.sessionId !== session)
+      return;
+    state.objects = catalog;
+    state.loaded = true;
+    state.error = '';
+    if (state.profile.type === 'oracle') {
+      const collapsed = new Set(state.closedGroups);
+      for (const schema of buildObjectTree(catalog, {
         databaseType: 'oracle',
-      })) {
+      }))
         for (const group of schema.groups) {
           const key = `${schema.name}:${group.type}`;
           if (!previousGroups.has(key)) collapsed.add(key);
         }
-      }
-      closedGroups.value = collapsed;
+      state.closedGroups = collapsed;
     }
   } catch (e) {
-    handleError(e);
+    handleError(e, id, session);
   } finally {
-    exploring.value = false;
+    state.exploring = false;
   }
 }
-function handleError(e) {
-  error.value = e.message;
-  if (e.status === 410) {
-    sessionId.value = '';
-    objects.value = [];
-  }
+function handleError(e, id = active.value?.id, session) {
+  const state = databases.value.get(id);
+  if (session && state?.sessionId !== session) return;
+  if (state) state.error = e.message;
+  if (!id || active.value?.id === id) error.value = e.message;
+  if (e.status === 410) invalidateConnection(id, session);
 }
 function activityClosed(id) {
-  if (sessionId.value === id) {
-    sessionId.value = '';
-    objects.value = [];
-  }
+  const state = databaseStates.value.find((entry) => entry.sessionId === id);
+  if (state) invalidateConnection(state.profile.id, id);
 }
-function newTab(sql = '') {
-  if (busy.value) return;
+function newTab(sql = '', profile = active.value ?? queryProfile.value) {
   if (tabs.value.length >= 20) return notify('editor.maxTabs');
-  const id = Math.max(...tabs.value.map((t) => t.id)) + 1;
-  tabs.value.push({
+  const id = nextTabId++;
+  const item = {
     id,
-    name: t('editor.tab', { number: id }),
     sql,
+    connectionId: null,
+    target: '',
+    connectionName: '',
+    databaseType: '',
     result: null,
     error: '',
-  });
-  currentTabId.value = id;
-  selectedObject.value = null;
-  showHistory.value = false;
+    execution: null,
+  };
+  if (profile) bindWorksheet(item, profile);
+  tabs.value.push(item);
+  selectTab(id);
   nextTick(() => editor.value?.focus());
+  return item;
 }
 function closeTab(id) {
-  if (busy.value) return;
-  const index = tabs.value.findIndex((t) => t.id === id);
-  if (tabs.value[index].sql.trim() && !confirm(t('editor.closeConfirm')))
-    return;
+  const index = tabs.value.findIndex((entry) => entry.id === id);
+  const item = tabs.value[index];
+  if (!item || item.execution) return;
+  if (item.sql.trim() && !confirm(t('editor.closeConfirm'))) return;
   if (tabs.value.length === 1) {
-    tabs.value[0].sql = '';
-    tabs.value[0].result = null;
-    tabs.value[0].error = '';
+    item.sql = '';
+    item.result = null;
+    item.error = '';
     return;
   }
   tabs.value.splice(index, 1);
   if (currentTabId.value === id)
-    currentTabId.value = tabs.value[Math.max(0, index - 1)].id;
+    selectTab(tabs.value[Math.max(0, index - 1)].id);
 }
+function assignCurrentTab(id) {
+  if (tab.value.connectionId) return;
+  const profile = connections.value.find((entry) => entry.id === id);
+  if (profile) requestConnect(profile, { tabId: tab.value.id });
+}
+function reconnectWorksheet() {
+  const profile = connections.value.find(
+    (entry) =>
+      entry.id === tab.value.connectionId &&
+      connectionTarget(entry) === tab.value.target,
+  );
+  if (!profile) return notify('editor.connectionChanged');
+  requestConnect(profile, { tabId: tab.value.id });
+}
+
 async function refreshHistory() {
   try {
     history.value = await api('/history');
@@ -347,56 +522,64 @@ async function run(sqlOverride) {
   return executeStatements(sql.trim() ? [{ sql }] : []);
 }
 function runCurrent() {
-  if (busy.value || exploring.value || connecting.value) return;
+  if (queryBlocked.value) return;
   const statement = statementAtCursor(
     tab.value.sql,
     editor.value?.getCursor() || 0,
-    active.value?.type,
+    tab.value.databaseType,
   );
   return executeStatements(statement ? [statement] : []);
 }
 function runScript() {
-  if (busy.value || exploring.value || connecting.value) return;
+  if (queryBlocked.value) return;
   return executeStatements(
     statementsFromCursorLine(
       tab.value.sql,
       editor.value?.getCursor() || 0,
-      active.value?.type,
+      tab.value.databaseType,
     ),
     true,
   );
 }
 async function executeStatements(statements, isScript = false) {
-  if (busy.value || exploring.value || connecting.value) return;
-  if (!sessionId.value) return notify('editor.connectFirst');
+  if (queryBlocked.value) {
+    if (!querySession.value) notify('editor.connectFirst');
+    return;
+  }
   if (!statements.length) return notify('editor.noStatements');
   const target = tab.value,
-    currentExecution = ++executionId,
-    executionSession = sessionId.value,
-    limit = rowLimit.value;
-  busy.value = true;
+    state = queryState.value;
+  const execution = {
+    id: ++executionId,
+    sessionId: state.sessionId,
+    cancelled: false,
+    progress: isScript ? { current: 1, total: statements.length } : null,
+  };
+  target.execution = execution;
+  const current = () =>
+    target.execution?.id === execution.id &&
+    !execution.cancelled &&
+    state.sessionId === execution.sessionId &&
+    databases.value.get(target.connectionId) === state;
+  const limit = rowLimit.value;
   target.error = '';
   target.result = null;
   error.value = '';
   resultView.value = 'results';
-  selectedObject.value = null;
-  scriptProgress.value = isScript
-    ? { current: 1, total: statements.length }
-    : null;
+  clearObject();
   try {
     for (let index = 0; index < statements.length; index++) {
-      if (
-        currentExecution !== executionId ||
-        sessionId.value !== executionSession
-      )
-        return;
+      if (!current()) return;
       if (isScript)
-        scriptProgress.value = { current: index + 1, total: statements.length };
-      const result = await api(`/sessions/${executionSession}/query`, {
+        target.execution.progress = {
+          current: index + 1,
+          total: statements.length,
+        };
+      const result = await api(`/sessions/${execution.sessionId}/query`, {
         method: 'POST',
         body: { sql: statements[index].sql, limit },
       });
-      if (currentExecution !== executionId) return;
+      if (!current()) return;
       target.result = result;
       if (result.log)
         history.value = [
@@ -405,30 +588,28 @@ async function executeStatements(statements, isScript = false) {
         ].slice(0, 500);
     }
     if (isScript)
-      notify('editor.scriptCompleted', { count: statements.length });
+      notify('editor.scriptCompleted', {
+        count: statements.length,
+      });
   } catch (e) {
-    if (currentExecution !== executionId) return;
+    if (!current()) return;
     target.error = e.message;
-    if (e.status === 410 && sessionId.value === executionSession)
-      sessionId.value = '';
-    if (isScript) notify('editor.scriptStopped', scriptProgress.value);
+    if (e.status === 410)
+      invalidateConnection(target.connectionId, execution.sessionId);
+    if (isScript) notify('editor.scriptStopped', execution.progress);
   } finally {
-    if (currentExecution === executionId) {
-      busy.value = false;
-      scriptProgress.value = null;
-    }
+    if (target.execution?.id === execution.id) target.execution = null;
     await refreshHistory();
   }
 }
 async function cancelQuery() {
-  executionId++;
-  await disconnect();
-  busy.value = false;
-  scriptProgress.value = null;
+  const id = tab.value.connectionId;
+  await disconnect(id);
   notify('editor.cancelled');
 }
+
 async function openObject(object) {
-  if (busy.value || exploring.value || connecting.value) return;
+  if (databaseBusy.value || exploring.value || connecting.value) return;
   selectedObject.value = object;
   objectDetails.value = { columns: [], definition: '', comment: null };
   loadedObjectViews.value = new Set();
@@ -444,7 +625,7 @@ async function loadObjectView(view) {
   if (
     !selectedObject.value ||
     !sessionId.value ||
-    busy.value ||
+    databaseBusy.value ||
     exploring.value ||
     connecting.value
   )
@@ -456,7 +637,8 @@ async function loadObjectView(view) {
   const object = selectedObject.value,
     session = sessionId.value,
     request = ++objectRequest;
-  exploring.value = true;
+  const state = activeState.value;
+  state.exploring = true;
   const current = () =>
     selectedObject.value === object &&
     sessionId.value === session &&
@@ -473,29 +655,30 @@ async function loadObjectView(view) {
   } catch (e) {
     if (current()) {
       objectLoadError.value = e.message;
-      if (e.status === 410) handleError(e);
+      if (e.status === 410) handleError(e, state.profile.id, session);
     }
   } finally {
-    if (objectRequest === request) exploring.value = false;
+    state.exploring = false;
   }
 }
 async function previewObject(object = selectedObject.value) {
   if (
     !object ||
     !['TABLE', 'VIEW', 'MATERIALIZED VIEW'].includes(object.type) ||
-    busy.value ||
+    databaseBusy.value ||
     exploring.value
   )
     return;
-  newTab(tableQuery(object));
+  if (!newTab(tableQuery(object), active.value)) return;
   await nextTick();
   await run(tab.value.sql);
 }
 function reuseHistory(item) {
-  showHistory.value = false;
-  selectedObject.value = null;
-  newTab(item.sql);
-  if (active.value?.id !== item.connectionId) notify('history.reuseHint');
+  const profile = connections.value.find(
+    (entry) => entry.id === item.connectionId,
+  );
+  if (!profile) return notify('editor.connectionMissing');
+  newTab(item.sql, profile);
 }
 async function clearHistory() {
   if (!confirm(t('history.clearConfirm'))) return;
@@ -553,7 +736,20 @@ function globalKey(e) {
     if (!e.repeat) action();
   }
 }
+function closeAllConnections(event) {
+  if (event?.persisted) return;
+  for (const state of databases.value.values()) {
+    if (!state.sessionId) continue;
+    fetch(`/api/sessions/${state.sessionId}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      keepalive: true,
+    }).catch(() => {});
+  }
+}
 onMounted(async () => {
+  window.addEventListener('pagehide', closeAllConnections);
   window.addEventListener('beforeinstallprompt', installEvent);
   window.addEventListener('online', connectivity);
   window.addEventListener('offline', connectivity);
@@ -564,9 +760,19 @@ onMounted(async () => {
       api('/connections'),
       api('/history'),
     ]);
-    const demo = connections.value.find((c) => c.id === 'demo-sqlite');
-    if (demo) {
-      await connect(demo);
+    const restored = tab.value;
+    const demo = connections.value.find(
+      (profile) => profile.id === 'demo-sqlite',
+    );
+    selectTab(restored.id);
+    if (
+      demo &&
+      ((restored.connectionId === demo.id &&
+        restored.target === connectionTarget(demo)) ||
+        (!restored.connectionId &&
+          (!restored.sql.trim() || restored.sql === defaultSql)))
+    ) {
+      await connect(demo, undefined, undefined, restored.id);
       if (tab.value.sql === defaultSql) await run();
     }
   } catch (e) {
@@ -576,6 +782,8 @@ onMounted(async () => {
   }
 });
 onBeforeUnmount(() => {
+  window.removeEventListener('pagehide', closeAllConnections);
+  closeAllConnections();
   clearTimeout(toastTimer);
   window.removeEventListener('beforeinstallprompt', installEvent);
   window.removeEventListener('online', connectivity);
@@ -706,7 +914,7 @@ onBeforeUnmount(() => {
           class="icon-button"
           :title="t('connections.new')"
           :aria-label="t('connections.new')"
-          :disabled="busy || !!connecting"
+          :disabled="!!connecting"
           @click="newConnection()"
         >
           <Icon
@@ -726,7 +934,7 @@ onBeforeUnmount(() => {
         >
           <button
             class="connection-select"
-            :disabled="busy || exploring || !!connecting"
+            :disabled="!!connecting"
             @click="requestConnect(connection)"
           >
             <span :class="['connection-icon', connection.type]">{{
@@ -744,7 +952,7 @@ onBeforeUnmount(() => {
               :size="14"
               class="spinning"
             /><span
-              v-else-if="active?.id === connection.id && sessionId"
+              v-else-if="databases.get(connection.id)?.sessionId"
               class="live-dot"
             ></span>
           </button>
@@ -754,7 +962,7 @@ onBeforeUnmount(() => {
           >
             <button
               class="icon-button"
-              :disabled="busy || !!connecting"
+              :disabled="isConnectionBusy(connection.id) || !!connecting"
               :aria-label="
                 t('connections.editNamed', { name: connection.name })
               "
@@ -766,7 +974,7 @@ onBeforeUnmount(() => {
               /></button
             ><button
               class="icon-button danger-hover"
-              :disabled="busy || !!connecting"
+              :disabled="isConnectionBusy(connection.id) || !!connecting"
               :aria-label="
                 t('connections.removeNamed', { name: connection.name })
               "
@@ -782,7 +990,7 @@ onBeforeUnmount(() => {
       </div>
       <button
         class="add-connection"
-        :disabled="busy || !!connecting"
+        :disabled="!!connecting"
         @click="newConnection()"
       >
         <Icon
@@ -798,7 +1006,7 @@ onBeforeUnmount(() => {
             class="icon-button"
             :title="t('explorer.refresh')"
             :aria-label="t('explorer.refresh')"
-            :disabled="!sessionId || exploring || busy"
+            :disabled="!sessionId || exploring || databaseBusy"
             @click="refreshObjects"
           >
             <Icon
@@ -886,7 +1094,7 @@ onBeforeUnmount(() => {
                         },
                       ]"
                       :title="`${object.schema}.${object.name}`"
-                      :disabled="busy || exploring || !!connecting"
+                      :disabled="databaseBusy || exploring || !!connecting"
                       @click="openObject(object)"
                     >
                       <Icon
@@ -1222,7 +1430,11 @@ onBeforeUnmount(() => {
                   ? t('connections.disconnectShort')
                   : t('connections.reconnectShort')
               "
-              @click="sessionId ? disconnect() : requestConnect(active)"
+              @click="
+                sessionId
+                  ? disconnect()
+                  : requestConnect(active, { tabId: tab.id })
+              "
             >
               <Icon
                 :name="sessionId ? 'Unplug' : 'Plug'"
@@ -1256,7 +1468,7 @@ onBeforeUnmount(() => {
           <header class="panel-tabs">
             <button
               :class="{ active: objectView === 'structure' }"
-              :disabled="exploring || busy || !!connecting"
+              :disabled="exploring || databaseBusy || !!connecting"
               @click="loadObjectView('structure')"
             >
               <Icon
@@ -1268,7 +1480,7 @@ onBeforeUnmount(() => {
               }}</span></button
             ><button
               :class="{ active: objectView === 'definition' }"
-              :disabled="exploring || busy || !!connecting"
+              :disabled="exploring || databaseBusy || !!connecting"
               @click="loadObjectView('definition')"
             >
               <Icon
@@ -1280,7 +1492,7 @@ onBeforeUnmount(() => {
                 v-for="view in ['triggers', 'indexes']"
                 :key="view"
                 :class="{ active: objectView === view }"
-                :disabled="exploring || busy || !!connecting"
+                :disabled="exploring || databaseBusy || !!connecting"
                 @click="loadObjectView(view)"
               >
                 <Icon
@@ -1301,7 +1513,7 @@ onBeforeUnmount(() => {
             <button
               v-if="canReadObject"
               class="button primary compact"
-              :disabled="exploring || busy"
+              :disabled="exploring || databaseBusy"
               @click="previewObject()"
             >
               <Icon
@@ -1374,7 +1586,7 @@ onBeforeUnmount(() => {
             <p>{{ t('explorer.definitionHint') }}</p>
             <button
               class="button secondary"
-              :disabled="exploring || busy || !!connecting"
+              :disabled="exploring || databaseBusy || !!connecting"
               @click="loadObjectView('definition')"
             >
               {{ t('explorer.showDefinition') }}
@@ -1413,21 +1625,30 @@ onBeforeUnmount(() => {
                 <button
                   role="tab"
                   :aria-selected="currentTabId === item.id"
-                  :disabled="busy"
-                  @click="currentTabId = item.id"
+                  :title="item.connectionName || t('editor.unassigned')"
+                  @click="selectTab(item.id)"
                 >
                   <Icon
                     name="FileCode2"
                     :size="14"
-                  />{{ t('editor.tab', { number: item.id })
-                  }}<span
+                  />{{ t('editor.tab', { number: item.id }) }}
+                  <small class="query-tab-connection">{{
+                    item.connectionName || t('editor.unassigned')
+                  }}</small>
+                  <Icon
+                    v-if="item.execution"
+                    name="LoaderCircle"
+                    class="spinning"
+                    :size="12"
+                  />
+                  <span
                     v-if="item.sql"
                     class="unsaved-dot"
                     :title="t('editor.savedLocally')"
                   ></span></button
                 ><button
                   class="tab-close"
-                  :disabled="busy"
+                  :disabled="!!item.execution"
                   :aria-label="
                     t('editor.closeNamed', {
                       name: t('editor.tab', { number: item.id }),
@@ -1443,7 +1664,6 @@ onBeforeUnmount(() => {
               </div>
               <button
                 class="icon-button new-tab-button"
-                :disabled="busy"
                 :aria-label="t('editor.newQuery')"
                 :title="t('editor.newTab')"
                 @click="newTab()"
@@ -1455,20 +1675,70 @@ onBeforeUnmount(() => {
               </button>
               <div class="spacer"></div>
               <span class="editor-dialect">{{
-                dbName(active?.type) || 'SQL'
+                dbName(tab.databaseType) || 'SQL'
               }}</span>
+            </div>
+            <div class="worksheet-binding">
+              <template v-if="tab.connectionId">
+                <Icon
+                  name="Plug"
+                  :size="13"
+                />
+                <strong>{{ tab.connectionName }}</strong>
+                <span
+                  v-if="queryProfile"
+                  class="worksheet-target"
+                  >{{
+                    queryProfile.type === 'sqlite'
+                      ? queryProfile.filename
+                      : queryProfile.username +
+                        '@' +
+                        queryProfile.host +
+                        '/' +
+                        queryProfile.database
+                  }}</span
+                >
+                <span class="worksheet-state">{{
+                  t(querySession ? 'common.connected' : 'common.disconnected')
+                }}</span>
+                <button
+                  v-if="!querySession"
+                  class="button subtle compact"
+                  :disabled="!!connecting"
+                  @click="reconnectWorksheet"
+                >
+                  {{ t('connections.reconnectShort') }}
+                </button>
+              </template>
+              <label v-else
+                >{{ t('editor.assignConnection') }}
+                <select
+                  :value="''"
+                  :disabled="!!connecting"
+                  :aria-label="t('editor.assignConnection')"
+                  @change="assignCurrentTab($event.target.value)"
+                >
+                  <option
+                    value=""
+                    disabled
+                  >
+                    {{ t('connections.choose') }}
+                  </option>
+                  <option
+                    v-for="profile in connections"
+                    :key="profile.id"
+                    :value="profile.id"
+                  >
+                    {{ profile.name }}
+                  </option>
+                </select>
+              </label>
             </div>
             <div class="editor-toolbar">
               <div class="run-controls">
                 <button
                   class="button primary run-button"
-                  :disabled="
-                    !sessionId ||
-                    busy ||
-                    exploring ||
-                    !!connecting ||
-                    !tab.sql.trim()
-                  "
+                  :disabled="queryBlocked || !tab.sql.trim()"
                   @click="run()"
                 >
                   <Icon
@@ -1486,9 +1756,7 @@ onBeforeUnmount(() => {
                 ><button
                   v-if="!busy"
                   class="button secondary compact"
-                  :disabled="
-                    !sessionId || exploring || !!connecting || !tab.sql.trim()
-                  "
+                  :disabled="queryBlocked || !tab.sql.trim()"
                   :title="t('editor.runCurrent')"
                   :aria-label="t('editor.runCurrent')"
                   @click="runCurrent"
@@ -1497,9 +1765,7 @@ onBeforeUnmount(() => {
                 ><button
                   v-if="!busy"
                   class="button secondary compact"
-                  :disabled="
-                    !sessionId || exploring || !!connecting || !tab.sql.trim()
-                  "
+                  :disabled="queryBlocked || !tab.sql.trim()"
                   :title="t('editor.runFromLine')"
                   :aria-label="t('editor.runFromLine')"
                   @click="runScript"
@@ -1541,14 +1807,14 @@ onBeforeUnmount(() => {
                   </select></label
                 ><span class="toolbar-divider"></span
                 ><span
-                  v-if="active?.readOnly"
+                  v-if="queryProfile?.readOnly"
                   class="readonly-label"
                   ><Icon
                     name="ShieldCheck"
                     :size="13"
                   />{{ t('editor.readOnly') }}</span
                 ><span
-                  v-else-if="active"
+                  v-else-if="queryProfile"
                   class="write-label"
                   >{{ t('editor.autoCommit') }}</span
                 >
@@ -1701,9 +1967,21 @@ onBeforeUnmount(() => {
           </section>
         </template>
       </template>
+      <div
+        v-for="state in databaseStates"
+        :key="state.profile.id"
+        v-show="activityConnection === state.profile.id"
+        class="database-activity"
+      >
+        <QueryActivity
+          :session-id="state.sessionId"
+          :connection-name="state.profile.name"
+          :paused="activityConnection !== state.profile.id"
+          @closed="activityClosed"
+        />
+      </div>
       <QueryActivity
-        :session-id="sessionId"
-        :connection-name="active?.name"
+        v-if="!databaseStates.length"
         @closed="activityClosed"
       />
       <footer class="statusbar">

@@ -332,5 +332,9 @@
   "activity.loadMoreRuns": "Load older executions",
   "activity.runsLoaded": "Showing {count} of {total} matching runs",
   "activity.groupsLoaded": "Showing {count} of {total} distinct SQL statements",
-  "error.activityGroupMissing": "This SQL statement is no longer available in activity."
+  "error.activityGroupMissing": "This SQL statement is no longer available in activity.",
+  "editor.unassigned": "No assigned connection",
+  "editor.assignConnection": "Assign a connection to this SQL tab",
+  "editor.connectionChanged": "This connection target has changed. Open a new SQL tab for the new database.",
+  "editor.connectionMissing": "The original connection no longer exists. SQL cannot be assigned to another database automatically."
 }

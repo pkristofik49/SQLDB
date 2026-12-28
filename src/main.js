@@ -18,3 +18,4 @@ registerSW({
   },
 });
 createApp(App).mount('#app');
+import './workspace.css';

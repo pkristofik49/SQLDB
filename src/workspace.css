@@ -1,0 +1,84 @@
+.query-tab {
+  min-width: 190px;
+  max-width: 290px;
+}
+.query-tab > button:first-child {
+  min-width: 0;
+}
+.query-tab-connection {
+  font-size: 9px;
+  color: var(--muted);
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.worksheet-binding {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 10px;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.worksheet-binding strong {
+  color: var(--green);
+  white-space: nowrap;
+}
+.worksheet-target {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  font: 9px var(--mono);
+}
+.worksheet-state {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 9px;
+}
+.worksheet-binding label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.worksheet-binding select {
+  padding: 4px 8px;
+  font-size: 10px;
+}
+.database-activity {
+  display: flow-root;
+  flex-shrink: 0;
+  min-width: 0;
+}
+@media (max-width: 680px) {
+  .editor-body {
+    height: 200px;
+  }
+  .worksheet-binding {
+    padding: 6px 9px;
+    gap: 6px;
+  }
+  .worksheet-binding strong {
+    font-size: 9px;
+    max-width: 100px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .worksheet-target {
+    font-size: 8px;
+  }
+  .worksheet-state {
+    font-size: 8px;
+  }
+  .query-tab {
+    min-width: 170px;
+  }
+  .query-tab-connection {
+    font-size: 8px;
+    max-width: 85px;
+  }
+}

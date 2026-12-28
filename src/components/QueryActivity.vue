@@ -14,7 +14,11 @@ import Icon from './AppIcon.vue';
 import ActivityRuns from './ActivityRuns.vue';
 import SqlCode from './SqlCode.vue';
 
-const props = defineProps({ sessionId: String, connectionName: String });
+const props = defineProps({
+  sessionId: String,
+  connectionName: String,
+  paused: Boolean,
+});
 const emit = defineEmits(['closed']);
 const snapshot = shallowRef({ current: null, last: null });
 const unavailable = ref(false),
@@ -63,8 +67,8 @@ function includeChange(state) {
   return matchesActivity(state.entry, search.value, filter.value);
 }
 watch(
-  () => props.sessionId,
-  (id, previous, onCleanup) => {
+  () => [props.sessionId, props.paused],
+  ([id, paused], previous, onCleanup) => {
     stream?.close();
     stream = null;
     snapshot.value = { current: null, last: null };
@@ -84,15 +88,15 @@ watch(
         closed: false,
       };
     }
+    if (paused) return;
     const source = new EventSource(
       `/api/sessions/${encodeURIComponent(id)}/activity`,
     );
     stream = source;
     source.onopen = () => {
       if (stream !== source) return;
-      const reconnect = unavailable.value;
       unavailable.value = false;
-      if (reconnect && opened.value) load(true);
+      if (opened.value) load(true);
     };
     source.onerror = () => {
       if (stream === source) unavailable.value = true;

@@ -1,0 +1,292 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test, expect } from './fixtures';
+
+async function setup(page) {
+  const directory = mkdtempSync(join(tmpdir(), 'sqldb-multi-'));
+  const profiles = [];
+  for (const name of ['ALPHA', 'BETA']) {
+    const filename = join(directory, `${name}.sqlite`);
+    const database = new DatabaseSync(filename);
+    database.exec(
+      `CREATE TABLE marker(name TEXT);` +
+        `INSERT INTO marker VALUES ('${name}');` +
+        `CREATE TABLE only_${name.toLowerCase()}(id INTEGER);`,
+    );
+    database.close();
+    const response = await page.request.post('/api/connections', {
+      data: { name, type: 'sqlite', filename, readOnly: true },
+    });
+    expect(response.ok()).toBeTruthy();
+    profiles.push(await response.json());
+  }
+  await page.goto('/');
+  await expect(page.locator('.data-grid tbody tr').first()).toBeVisible();
+  return {
+    profiles,
+    async cleanup() {
+      for (const profile of profiles)
+        await page.request.delete(`/api/connections/${profile.id}`, {
+          data: {},
+        });
+      rmSync(directory, { recursive: true, force: true });
+    },
+  };
+}
+
+async function connect(page, name, table = name) {
+  const response = page.waitForResponse(
+    (item) =>
+      item.url().endsWith('/connect') && item.request().method() === 'POST',
+  );
+  await page.locator('.connection-select').filter({ hasText: name }).click();
+  const { sessionId } = await (await response).json();
+  await expect(page.locator('.worksheet-binding')).toContainText(name);
+  await expect(
+    page.getByRole('button', {
+      name: `only_${table.toLowerCase()}`,
+      exact: true,
+    }),
+  ).toBeVisible();
+  return sessionId;
+}
+
+async function selectTab(page, name) {
+  await page.locator('.query-tab').filter({ hasText: name }).click();
+  await expect(page.locator('.worksheet-binding')).toContainText(name);
+}
+
+async function run(page, sql = 'SELECT name FROM marker;') {
+  const editor = page.getByRole('textbox', { name: 'SQL editor', exact: true });
+  await editor.fill(sql);
+  await editor.press('Control+Enter');
+}
+
+function value(page, name) {
+  return page.getByRole('cell', { name, exact: true });
+}
+
+test('seven live connections do not exhaust browser HTTP streams', async ({
+  page,
+}) => {
+  const workspace = await setup(page);
+  const extras = ['GAMMA', 'DELTA', 'EPSILON', 'ZETA'];
+  try {
+    for (const name of extras) {
+      const response = await page.request.post('/api/connections', {
+        data: { ...workspace.profiles[0], name },
+      });
+      expect(response.ok()).toBeTruthy();
+      workspace.profiles.push(await response.json());
+    }
+    await page.reload();
+    await expect(page.locator('.data-grid tbody tr').first()).toBeVisible();
+    await connect(page, 'ALPHA');
+    await connect(page, 'BETA');
+    for (const name of extras) {
+      await connect(page, name, 'ALPHA');
+      await run(page);
+      await expect(value(page, 'ALPHA')).toBeVisible();
+    }
+    await expect(page.locator('.connection-select .live-dot')).toHaveCount(7);
+    await selectTab(page, 'BETA');
+    await run(page);
+    await expect(value(page, 'BETA')).toBeVisible();
+    await expect(page.locator('.query-activity:visible')).toContainText(
+      'SELECT name FROM marker',
+    );
+  } finally {
+    await workspace.cleanup();
+  }
+});
+
+test('cancelling one database leaves the other connection usable', async ({
+  page,
+}) => {
+  const workspace = await setup(page);
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const sent = [];
+  try {
+    const alpha = await connect(page, 'ALPHA');
+    await connect(page, 'BETA');
+    await selectTab(page, 'ALPHA');
+    await page.route(`**/sessions/${alpha}/query`, async (route) => {
+      sent.push(route.request().postDataJSON().sql);
+      await gate;
+      await route.fulfill({
+        json: {
+          columns: [{ name: 'name', type: 'TEXT' }],
+          rows: [['ALPHA']],
+          rowCount: 1,
+          duration: 1,
+          truncated: false,
+        },
+      });
+    });
+    const editor = page.getByRole('textbox', { name: 'SQL editor' });
+    await editor.fill('SELECT name FROM marker;\nSELECT 2;');
+    await editor.evaluate((element) => element.setSelectionRange(0, 0));
+    await editor.press('F9');
+    await expect.poll(() => sent.length).toBe(1);
+    await selectTab(page, 'BETA');
+    await run(page);
+    await expect(value(page, 'BETA')).toBeVisible();
+    await selectTab(page, 'ALPHA');
+    await page
+      .getByRole('button', {
+        name: 'Ukončit připojení',
+        exact: true,
+      })
+      .click();
+    const response = page.waitForResponse((item) =>
+      item.url().endsWith(`/sessions/${alpha}/query`),
+    );
+    release();
+    await (await response).finished();
+    await expect(page.locator('.run-button')).toBeDisabled();
+    await expect(value(page, 'ALPHA')).toHaveCount(0);
+    expect(sent).toEqual(['SELECT name FROM marker;']);
+    await selectTab(page, 'BETA');
+    await run(page);
+    await expect(value(page, 'BETA')).toBeVisible();
+    await expect(page.locator('.connection-select .live-dot')).toHaveCount(2);
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+    await workspace.cleanup();
+  }
+});
+
+test('editing a profile target cannot redirect restored SQL', async ({
+  page,
+}) => {
+  const workspace = await setup(page);
+  try {
+    await connect(page, 'ALPHA');
+    await run(page);
+    await expect(value(page, 'ALPHA')).toBeVisible();
+    const [alpha, beta] = workspace.profiles;
+    const changed = await page.request.put(`/api/connections/${alpha.id}`, {
+      data: { ...alpha, filename: beta.filename },
+    });
+    expect(changed.ok()).toBeTruthy();
+    await page.reload();
+    await expect(page.locator('.worksheet-binding')).toContainText('ALPHA');
+    await expect(page.locator('.run-button')).toBeDisabled();
+    await page
+      .locator('.connection-select')
+      .filter({ hasText: 'ALPHA' })
+      .click();
+    await expect(page.getByRole('textbox', { name: 'SQL editor' })).toHaveValue(
+      '',
+    );
+    await expect(
+      page.locator('.query-tab').filter({ hasText: 'ALPHA' }),
+    ).toHaveCount(2);
+    await run(page);
+    await expect(value(page, 'BETA')).toBeVisible();
+    await page
+      .locator('.query-tab')
+      .filter({ hasText: 'ALPHA' })
+      .first()
+      .click();
+    await expect(page.locator('.run-button')).toBeDisabled();
+    await expect(page.getByRole('textbox', { name: 'SQL editor' })).toHaveValue(
+      'SELECT name FROM marker;',
+    );
+  } finally {
+    await workspace.cleanup();
+  }
+});
+
+test('multiple databases retain routing and restored bindings', async ({
+  page,
+}) => {
+  const workspace = await setup(page);
+  try {
+    const alpha = await connect(page, 'ALPHA');
+    await run(page);
+    await expect(value(page, 'ALPHA')).toBeVisible();
+    const beta = await connect(page, 'BETA');
+    await run(page);
+    await expect(value(page, 'BETA')).toBeVisible();
+    await expect(page.locator('.connection-select .live-dot')).toHaveCount(3);
+    await selectTab(page, 'ALPHA');
+    await expect(value(page, 'ALPHA')).toBeVisible();
+    const request = page.waitForRequest((item) =>
+      item.url().endsWith(`/sessions/${alpha}/query`),
+    );
+    await run(page);
+    await request;
+    await expect(value(page, 'ALPHA')).toBeVisible();
+    await selectTab(page, 'BETA');
+    const removed = page.waitForRequest(
+      (item) =>
+        item.method() === 'DELETE' && item.url().endsWith(`/sessions/${beta}`),
+    );
+    await page.locator('.active-connection-badge').getByRole('button').click();
+    await removed;
+    await expect(page.locator('.worksheet-binding')).toContainText('BETA');
+    await expect(page.locator('.run-button')).toBeDisabled();
+    await selectTab(page, 'ALPHA');
+    await run(page);
+    await expect(value(page, 'ALPHA')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('.worksheet-binding')).toContainText('ALPHA');
+    await expect(page.locator('.run-button')).toBeDisabled();
+    await expect(
+      page.getByRole('textbox', { name: 'SQL editor', exact: true }),
+    ).toHaveValue('SELECT name FROM marker;');
+    await connect(page, 'ALPHA');
+    await run(page);
+    await expect(value(page, 'ALPHA')).toBeVisible();
+    await selectTab(page, 'BETA');
+    await expect(page.locator('.run-button')).toBeDisabled();
+  } finally {
+    await workspace.cleanup();
+  }
+});
+
+test('a background query cannot overwrite another database worksheet', async ({
+  page,
+}) => {
+  const workspace = await setup(page);
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  try {
+    const alpha = await connect(page, 'ALPHA');
+    await connect(page, 'BETA');
+    await selectTab(page, 'ALPHA');
+    let entered;
+    const pending = new Promise((resolve) => {
+      entered = resolve;
+    });
+    await page.route(`**/sessions/${alpha}/query`, async (route) => {
+      entered();
+      await gate;
+      await route.continue();
+    });
+    await run(page);
+    await pending;
+    await selectTab(page, 'BETA');
+    await run(page);
+    await expect(value(page, 'BETA')).toBeVisible();
+    release();
+    await expect(page.locator('.query-tab .spinning')).toHaveCount(0);
+    await expect(value(page, 'BETA')).toBeVisible();
+    await selectTab(page, 'ALPHA');
+    await expect(value(page, 'ALPHA')).toBeVisible();
+    await expect(page.locator('.connection-select .live-dot')).toHaveCount(3);
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+    await workspace.cleanup();
+  }
+});

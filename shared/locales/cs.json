@@ -332,5 +332,9 @@
   "activity.loadMoreRuns": "Načíst starší spuštění",
   "activity.runsLoaded": "Zobrazeno {count} z {total} odpovídajících běhů",
   "activity.groupsLoaded": "Zobrazeno {count} z {total} různých SQL",
-  "error.activityGroupMissing": "Tento SQL příkaz již není v aktivitě dostupný."
+  "error.activityGroupMissing": "Tento SQL příkaz již není v aktivitě dostupný.",
+  "editor.unassigned": "Bez přiřazeného připojení",
+  "editor.assignConnection": "Přiřadit připojení SQL záložce",
+  "editor.connectionChanged": "Cíl tohoto připojení byl změněn. Pro novou databázi otevřete novou SQL záložku.",
+  "editor.connectionMissing": "Původní připojení již neexistuje. SQL nelze přiřadit jiné databázi automaticky."
 }
