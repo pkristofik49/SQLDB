@@ -206,21 +206,18 @@ export async function connectAdapter(profile, password, onActivity) {
     ).test(leading)
       ? sql.replace(/\s*\/\s*$/, '')
       : sql.replace(/;\s*$/, '');
-    if (
-      profile.readOnly &&
-      (
-        await activity.run(text, binds, () => db.getStatementInfo(text), {
-          source,
-          phase: 'prepare',
-        })
-      ).statementType !== oracledb.STMT_TYPE_SELECT
-    )
-      throw new Error(translate('cs', 'error.readOnly'));
-    return oracleReadOnly(() =>
-      activity.run(
-        text,
-        binds,
-        async () => {
+    return activity.run(
+      text,
+      binds,
+      async () => {
+        if (
+          profile.readOnly &&
+          (await db.getStatementInfo(text)).statementType !==
+            oracledb.STMT_TYPE_SELECT
+        ) {
+          throw new Error(translate('cs', 'error.readOnly'));
+        }
+        return oracleReadOnly(async () => {
           const result = await db.execute(text, binds, {
             outFormat: oracledb.OUT_FORMAT_ARRAY,
             resultSet: true,
@@ -252,9 +249,9 @@ export async function connectAdapter(profile, password, onActivity) {
           } finally {
             if (result.resultSet) await result.resultSet.close();
           }
-        },
-        { source },
-      ),
+        });
+      },
+      { source },
     );
   }
 

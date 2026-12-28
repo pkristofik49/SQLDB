@@ -168,6 +168,12 @@
 .activity-history-list th:last-child {
   width: 94px;
 }
+.activity-history-list th:nth-child(4) {
+  width: 54px;
+}
+.activity-run-count {
+  font-family: var(--mono);
+}
 .activity-history-list tr.selected {
   background: var(--bg);
 }
@@ -217,6 +223,39 @@
   padding: 20px;
   font-size: 11px;
   color: var(--muted);
+}
+.activity-run {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.activity-run header {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 10px;
+}
+.activity-run h4 {
+  font-size: 10px;
+  font-weight: 500;
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+.activity-run .activity-detail-bindings {
+  margin-top: 6px;
+  max-height: none;
+  padding: 8px;
+}
+.activity-runs-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 10px;
 }
 @media (max-width: 900px) {
   .activity-history-body {

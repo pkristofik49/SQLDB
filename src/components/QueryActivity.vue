@@ -9,41 +9,57 @@ import {
 } from 'vue';
 import { t, locale, messageText } from '../preferences';
 import { api } from '../api';
+import { matchesActivity, activitySource } from '../activity-utils';
 import Icon from './AppIcon.vue';
-const props = defineProps({ sessionId: String, connectionName: String }),
-  emit = defineEmits(['closed']);
-const snapshot = shallowRef({ current: null, last: null }),
-  unavailable = ref(false),
+import ActivityRuns from './ActivityRuns.vue';
+
+const props = defineProps({ sessionId: String, connectionName: String });
+const emit = defineEmits(['closed']);
+const snapshot = shallowRef({ current: null, last: null });
+const unavailable = ref(false),
   now = ref(Date.now()),
   dialog = ref(null);
-const context = ref({ id: '', name: '', count: 0, closed: false }),
-  opened = ref(false),
+const context = ref({ id: '', name: '', count: 0, groupCount: 0 });
+const opened = ref(false),
   records = shallowRef(new Map());
 const search = ref(''),
   filter = ref('all'),
-  selectedId = ref(''),
-  nextBefore = ref(null),
+  selectedId = ref('');
+const nextBefore = ref(null),
   loading = ref(false),
   error = ref('');
+const runsViewer = ref(null);
 let stream = null,
   clock,
   debounce,
   requestVersion = 0;
-const matches = (entry) =>
-  (filter.value === 'all' || entry.source === filter.value) &&
-  `${entry.sql}\n${JSON.stringify(entry.binds ?? [])}`
-    .toLowerCase()
-    .includes(search.value.trim().toLowerCase());
+
+const rows = computed(() =>
+  [...records.value.values()].sort((a, b) => b.sequence - a.sequence),
+);
+const detail = computed(() => records.value.get(selectedId.value));
+const summary = computed(() =>
+  t('activity.summary', {
+    sql: context.value.groupCount,
+    count: context.value.count,
+  }),
+);
 function merge(entries) {
   const updated = new Map(records.value);
-  for (const entry of entries)
+  for (const entry of entries) {
     if (
-      matches(entry) &&
-      (!updated.has(entry.id) ||
-        updated.get(entry.id).revision <= entry.revision)
-    )
+      !updated.has(entry.id) ||
+      updated.get(entry.id).revision <= entry.revision
+    ) {
       updated.set(entry.id, entry);
+    }
+  }
   records.value = updated;
+  if (!selectedId.value) selectedId.value = rows.value[0]?.id ?? '';
+}
+function includeChange(state) {
+  if (records.value.has(state.group.id)) return true;
+  return matchesActivity(state.entry, search.value, filter.value);
 }
 watch(
   () => props.sessionId,
@@ -58,10 +74,12 @@ watch(
       opened.value = false;
       requestVersion++;
       records.value = new Map();
+      selectedId.value = '';
       context.value = {
         id,
         name: props.connectionName,
         count: 0,
+        groupCount: 0,
         closed: false,
       };
     }
@@ -70,7 +88,10 @@ watch(
     );
     stream = source;
     source.onopen = () => {
-      if (stream === source) unavailable.value = false;
+      if (stream !== source) return;
+      const reconnect = unavailable.value;
+      unavailable.value = false;
+      if (reconnect && opened.value) load(true);
     };
     source.onerror = () => {
       if (stream === source) unavailable.value = true;
@@ -85,9 +106,13 @@ watch(
         context.value = {
           ...context.value,
           count: state.count,
+          groupCount: state.groupCount,
           closed: state.closed,
         };
-        if (opened.value && state.entry) merge([state.entry]);
+        if (opened.value && state.group) {
+          if (includeChange(state)) merge([state.group]);
+          runsViewer.value?.update(state.group.id, state.entry);
+        }
         if (state.closed) {
           source.close();
           emit('closed', id);
@@ -103,15 +128,14 @@ watch(
   },
   { immediate: true },
 );
-const query = computed(() => snapshot.value.current || snapshot.value.last),
-  running = computed(() => !!snapshot.value.current && !unavailable.value);
+
+const query = computed(() => snapshot.value.current || snapshot.value.last);
+const running = computed(() => !!snapshot.value.current && !unavailable.value);
 const label = computed(() =>
   unavailable.value
     ? 'activity.unavailable'
     : running.value
-      ? query.value.phase === 'prepare'
-        ? 'activity.preparing'
-        : 'activity.running'
+      ? 'activity.running'
       : query.value?.state === 'error'
         ? 'activity.failed'
         : query.value
@@ -130,12 +154,6 @@ function time(entry) {
     hour12: false,
   });
 }
-const rows = computed(() =>
-    [...records.value.values()]
-      .filter(matches)
-      .sort((a, b) => b.sequence - a.sequence),
-  ),
-  detail = computed(() => records.value.get(selectedId.value));
 async function load(reset = false) {
   const version = ++requestVersion,
     id = context.value.id;
@@ -151,21 +169,20 @@ async function load(reset = false) {
     search: search.value,
     source: filter.value,
   });
-  if (!reset && nextBefore.value)
-    params.set('before', String(nextBefore.value));
+  if (nextBefore.value) params.set('before', String(nextBefore.value));
   try {
     const data = await api(
-      `/sessions/${encodeURIComponent(id)}/activity/history?${params}`,
+      `/sessions/${encodeURIComponent(id)}/activity/groups?${params}`,
     );
     if (version !== requestVersion) return;
     merge(data.entries);
     nextBefore.value = data.nextBefore;
     context.value = {
       ...context.value,
-      count: Math.max(context.value.count, data.count),
+      groupCount: Math.max(context.value.groupCount, data.count),
+      count: Math.max(context.value.count, data.runCount),
       closed: context.value.closed || data.closed,
     };
-    if (!selectedId.value) selectedId.value = rows.value[0]?.id ?? '';
   } catch (cause) {
     if (version === requestVersion) error.value = messageText(cause.message);
   } finally {
@@ -232,23 +249,28 @@ onBeforeUnmount(() => {
     <span
       class="query-activity-label"
       role="status"
-      >{{ t(label) }}</span><span
+      >{{ t(label) }}</span
+    >
+    <span
       v-if="query"
       class="query-activity-source"
-      >{{
-        t(query.source === 'user' ? 'activity.user' : 'activity.internal')
-      }}</span
     >
+      {{ t(activitySource(query)) }}
+    </span>
     <span
       class="query-activity-sql"
       :title="query?.sql"
-      ><code>{{ query?.sql || t('activity.empty') }}</code></span
-    ><span class="query-activity-count">{{ context.count }} SQL</span
-    ><span
+    >
+      <code>{{ query?.sql || t('activity.empty') }}</code>
+    </span>
+    <span class="query-activity-count">{{ summary }}</span>
+    <span
       v-if="query && !unavailable"
       class="query-activity-duration"
-      >{{ duration(query) }}</span
-    ><Icon
+    >
+      {{ duration(query) }}
+    </span>
+    <Icon
       name="ExternalLink"
       :size="13"
     />
@@ -263,7 +285,7 @@ onBeforeUnmount(() => {
       <div>
         <h2 id="activity-title">{{ t('activity.historyTitle') }}</h2>
         <p class="muted">
-          {{ context.name }} · {{ context.count }} SQL
+          {{ context.name }} · {{ summary }}
           <span v-if="context.closed">· {{ t('activity.sessionEnded') }}</span>
         </p>
       </div>
@@ -277,20 +299,22 @@ onBeforeUnmount(() => {
     </header>
     <div class="activity-history-toolbar">
       <label
-        ><span>{{ t('activity.search') }}</span
-        ><input
+        ><span>{{ t('activity.search') }}</span>
+        <input
           v-model="search"
           type="search"
           maxlength="2000"
-          :placeholder="t('activity.searchHint')" /></label
-      ><label
-        ><span>{{ t('activity.source') }}</span
-        ><select v-model="filter">
+          :placeholder="t('activity.searchHint')"
+        />
+      </label>
+      <label
+        ><span>{{ t('activity.source') }}</span>
+        <select v-model="filter">
           <option value="all">{{ t('activity.all') }}</option>
           <option value="user">{{ t('activity.user') }}</option>
           <option value="internal">{{ t('activity.internal') }}</option>
-        </select></label
-      >
+        </select>
+      </label>
     </div>
     <p
       v-if="error"
@@ -318,6 +342,7 @@ onBeforeUnmount(() => {
                 <th>#</th>
                 <th>{{ t('activity.started') }}</th>
                 <th>SQL</th>
+                <th>{{ t('activity.runCount') }}</th>
                 <th>{{ t('activity.state') }}</th>
               </tr>
             </thead>
@@ -336,21 +361,14 @@ onBeforeUnmount(() => {
                     :aria-pressed="entry.id === selectedId"
                     @click="selectedId = entry.id"
                   >
-                    <code>{{ entry.sql }}</code><small
-                      >{{
-                        t(
-                          entry.source === 'user'
-                            ? 'activity.user'
-                            : 'activity.internal',
-                        )
-                      }}
-                      · {{ t(`activity.phase.${entry.phase}`) }}</small
-                    >
+                    <code>{{ entry.sql }}</code>
+                    <small>{{ t(activitySource(entry)) }}</small>
                   </button>
                 </td>
+                <td class="activity-run-count">{{ entry.runCount }}</td>
                 <td :class="entry.state">
-                  {{ t(`activity.state.${entry.state}`)
-                  }}<small>{{ duration(entry) }}</small>
+                  {{ t(`activity.state.${entry.state}`) }}
+                  <small>{{ duration(entry) }}</small>
                 </td>
               </tr>
             </tbody>
@@ -364,51 +382,34 @@ onBeforeUnmount(() => {
         </div>
         <footer>
           <span>{{
-            t('activity.loaded', { count: rows.length, total: context.count })
-          }}</span><button
+            t('activity.groupsLoaded', {
+              count: rows.length,
+              total: context.groupCount,
+            })
+          }}</span>
+          <button
             v-if="nextBefore"
             class="button"
             :disabled="loading"
             @click="load()"
           >
-            {{ t(loading ? 'activity.loading' : 'activity.loadMore') }}</button
-          ><span v-else-if="loading">{{ t('activity.loading') }}</span>
+            {{ t(loading ? 'activity.loading' : 'activity.loadMore') }}
+          </button>
         </footer>
       </section>
       <section
         class="activity-history-detail"
         :aria-label="t('activity.details')"
       >
-        <template v-if="detail"
-          ><h3>{{ t('activity.details') }} #{{ detail.sequence }}</h3>
-          <p class="muted">
-            {{ time(detail) }} · {{ t(`activity.state.${detail.state}`) }} ·
-            {{ duration(detail) }}
-          </p>
-          <p class="muted">
-            {{
-              t(
-                detail.source === 'user'
-                  ? 'activity.user'
-                  : 'activity.internal',
-              )
-            }}
-            · {{ t(`activity.phase.${detail.phase}`) }}
-          </p>
-          <pre class="activity-detail-code">{{ detail.sql }}</pre>
-          <template v-if="detail.binds?.length"
-            ><h3>{{ t('activity.binds') }}</h3>
-            <pre class="activity-detail-bindings">{{
-              JSON.stringify(detail.binds, null, 2)
-            }}</pre>
-          </template>
-          <p
-            v-if="detail.error"
-            class="error-message"
-          >
-            {{ messageText(detail.error) }}
-          </p></template
-        >
+        <ActivityRuns
+          v-if="detail"
+          ref="runsViewer"
+          :session-id="context.id"
+          :group="detail"
+          :search="search"
+          :source="filter"
+          :now="now"
+        />
         <p
           v-else
           class="activity-empty"

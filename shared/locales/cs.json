@@ -323,5 +323,14 @@
   "explorer.openRelatedDefinition": "Otevřít definici {name}",
   "explorer.implicitIndex": "Automatický index",
   "common.yes": "Ano",
-  "common.no": "Ne"
+  "common.no": "Ne",
+  "activity.summary": "{sql} SQL / {count} běhů",
+  "activity.mixed": "Uživatelské i interní SQL",
+  "activity.runCount": "Běhy",
+  "activity.runsTitle": "Jednotlivá spuštění ({count})",
+  "activity.noBinds": "Bez bind parametrů.",
+  "activity.loadMoreRuns": "Načíst starší spuštění",
+  "activity.runsLoaded": "Zobrazeno {count} z {total} odpovídajících běhů",
+  "activity.groupsLoaded": "Zobrazeno {count} z {total} různých SQL",
+  "error.activityGroupMissing": "Tento SQL příkaz již není v aktivitě dostupný."
 }

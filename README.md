@@ -177,25 +177,38 @@ prohlížení rozhraní. Sémantiku ukončení transakce popisuje
 
 Po dokončení zůstává poslední věcný dotaz označený **Poslední SQL**; následný
 interní ROLLBACK ho nepřepíše, ale během svého běhu se zobrazí. Spodní pole
-ukazuje také počet všech SQL v aktuálním připojení. Kliknutí kamkoli na tento
-řádek otevře velké okno se seznamem všech provedených SQL, včetně interních
-operací, přípravy, nastavení a transakcí. Každé opakované spuštění má vlastní
-záznam s časem, stavem a délkou běhu; výběr záznamu zobrazí celý SQL text,
-vázané parametry a případnou chybu. Seznam se průběžně aktualizuje, lze v něm
-hledat podle SQL i parametrů a filtrovat uživatelské nebo interní příkazy.
-Starší záznamy se načítají po 100 tlačítkem **Načíst starší**, bez omezení
-celkového počtu. Při ztrátě sledování pole ukáže **Stav nedostupný**.
+ukazuje počet různých SQL a počet jejich běhů v aktuálním připojení. Kliknutí
+kamkoli na tento řádek otevře velké okno. Každý shodný text SQL má vlevo právě
+jeden řádek s počtem spuštění, i když se mění bind parametry. Skupiny jsou
+řazené podle prvního výskytu; další běhy aktualizují původní řádek. Shodné SQL z
+editoru i interních operací patří do stejné skupiny s označením obou zdrojů.
+
+Vpravo je celý text vybraného SQL a seznam jednotlivých běhů. Každý běh má
+vlastní čas, stav, dobu trvání, bind parametry a případnou chybu. Zachovávají se
+i opakování se stejnými hodnotami, běhy bez parametrů a neúspěšné či zrušené
+pokusy. Příprava a provedení Oracle SQL tvoří jeden běh, nikoli dva podobné
+záznamy. Doba běhu zahrnuje i přípravu; selhání přípravy se zobrazí jako chyba
+tohoto běhu.
+
+Oba seznamy se průběžně aktualizují. Vyhledávání podle SQL a bind hodnot i filtr
+zdroje prohledávají všechny běhy, včetně těch dosud nenačtených. Vpravo se při
+filtrování zobrazují odpovídající běhy, počet spuštění u SQL zahrnuje celou
+skupinu. Skupiny a běhy mají samostatné stránkování po 100 záznamech, bez
+omezení celkového počtu. Starší běhy načte tlačítko **Načíst starší spuštění**.
+Při ztrátě sledování pole ukáže **Stav nedostupný**.
 
 Aktualizace se přenášejí přes SSE endpoint `/api/sessions/:id/activity`, který
-posílá pouze změněný záznam a souhrn. Stránkovaný seznam poskytuje
-`/api/sessions/:id/activity/history`. Sledování funguje i během synchronního
-výpočtu SQLite v podprocesu. Přenáší se SQL a jeho parametry; přihlašovací heslo
-se do událostí neposílá. Celá aktivita zůstává v paměti po dobu připojení a
-ještě 30 minut po jeho ukončení. Po odpojení lze seznam nadále otevřít, dokud se
-v dané záložce nepřipojíte znovu. Nové připojení má vlastní seznam; restart
-serveru paměťovou historii vymaže. Interní SQL se tímto sledováním nepřidává do
-trvalé historie uživatelských příkazů. Nejde o trasování skrytých operací uvnitř
-databázového serveru nebo Oracle Clientu.
+posílá změněný běh, jeho skupinu a souhrn. Skupiny poskytuje
+`/api/sessions/:id/activity/groups` a jednotlivé běhy
+`/api/sessions/:id/activity/groups/:groupId/runs`. Původní neagregované API
+`/api/sessions/:id/activity/history` zůstává dostupné. Sledování funguje i během
+synchronního výpočtu SQLite v podprocesu. Přenáší se SQL a jeho parametry;
+přihlašovací heslo se do událostí neposílá. Celá aktivita zůstává v paměti po
+dobu připojení a ještě 30 minut po jeho ukončení. Po odpojení lze seznam nadále
+otevřít, dokud se v dané záložce nepřipojíte znovu. Nové připojení má vlastní
+seznam; restart serveru paměťovou historii vymaže. Interní SQL se tímto
+sledováním nepřidává do trvalé historie uživatelských příkazů. Nejde o trasování
+skrytých operací uvnitř databázového serveru nebo Oracle Clientu.
 
 ## Export výsledků
 

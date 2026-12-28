@@ -28,10 +28,12 @@ test(
           })
         ).ok(),
       ).toBe(true);
-    await expect(rows).toHaveCount(2);
+    await expect(rows).toHaveCount(1);
+    await expect(rows.locator('.activity-run-count')).toHaveText('2');
     await rows.last().getByRole('button').click();
     const selected = await dialog
       .locator('.activity-history-detail h3')
+      .first()
       .innerText();
     for (let i = 0; i < 103; i++)
       expect(
@@ -41,20 +43,26 @@ test(
           })
         ).ok(),
       ).toBe(true);
-    await expect(rows).toHaveCount(105);
-    await expect(dialog.locator('.activity-history-detail h3')).toHaveText(
-      selected,
-    );
+    await expect(rows).toHaveCount(1);
+    await expect(rows.locator('.activity-run-count')).toHaveText('105');
+    await expect(
+      dialog.locator('.activity-history-detail h3').first(),
+    ).toHaveText(selected);
+    await expect(dialog.locator('.activity-run')).toHaveCount(105);
     await expect(dialog.locator('.activity-detail-code')).toHaveText(sql);
     await dialog.getByRole('button', { name: 'Zavřít', exact: true }).click();
     await field.click();
-    await expect(rows).toHaveCount(100);
+    await expect(rows).toHaveCount(1);
+    await expect(dialog.locator('.activity-run')).toHaveCount(100);
     await dialog
-      .getByRole('button', { name: 'Načíst starší', exact: true })
+      .getByRole('button', { name: 'Načíst starší spuštění', exact: true })
       .click();
-    await expect(rows).toHaveCount(105);
+    await expect(dialog.locator('.activity-run')).toHaveCount(105);
     await expect(
-      dialog.getByRole('button', { name: 'Načíst starší', exact: true }),
+      dialog.getByRole('button', {
+        name: 'Načíst starší spuštění',
+        exact: true,
+      }),
     ).toHaveCount(0);
     await page.screenshot({
       path: 'test-results/activity-history-desktop.png',

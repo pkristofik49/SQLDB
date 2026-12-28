@@ -323,5 +323,14 @@
   "explorer.openRelatedDefinition": "Open definition of {name}",
   "explorer.implicitIndex": "Automatic index",
   "common.yes": "Yes",
-  "common.no": "No"
+  "common.no": "No",
+  "activity.summary": "{sql} SQL / {count} runs",
+  "activity.mixed": "User and internal SQL",
+  "activity.runCount": "Runs",
+  "activity.runsTitle": "Individual executions ({count})",
+  "activity.noBinds": "No bind parameters.",
+  "activity.loadMoreRuns": "Load older executions",
+  "activity.runsLoaded": "Showing {count} of {total} matching runs",
+  "activity.groupsLoaded": "Showing {count} of {total} distinct SQL statements",
+  "error.activityGroupMissing": "This SQL statement is no longer available in activity."
 }

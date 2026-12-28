@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { createActivityGroups } from './activity-groups.js';
 
 export function createQueryObserver(publish = () => {}) {
   const send = (activity) => {
@@ -60,6 +61,7 @@ export function createActivityState() {
   const running = new Map(),
     entries = new Map(),
     listeners = new Set();
+  const groups = createActivityGroups(entries);
   let last = null,
     closed = false,
     revision = 0;
@@ -68,10 +70,12 @@ export function createActivityState() {
     last,
     closed,
     count: entries.size,
+    groupCount: groups.count,
     revision,
   });
   function notify(entry) {
-    const state = { ...snapshot(), ...(entry ? { entry } : {}) };
+    const changed = entry ? { entry, group: groups.forEntry(entry.id) } : {};
+    const state = { ...snapshot(), ...changed };
     for (const listener of listeners) {
       try {
         listener(state);
@@ -89,10 +93,23 @@ export function createActivityState() {
       revision: ++revision,
     };
     entries.set(entry.id, entry);
+    groups.update(entry);
     return entry;
   }
   return {
     snapshot,
+    groups(options) {
+      return {
+        ...groups.list(options),
+        runCount: entries.size,
+        closed,
+        revision,
+      };
+    },
+    runs(id, options) {
+      const result = groups.runs(id, options);
+      return result ? { ...result, closed, revision } : null;
+    },
     update(query) {
       if (closed) return;
       const entry = remember(query);
@@ -140,16 +157,22 @@ export function createActivityState() {
     },
     close() {
       if (closed) return;
-      for (const query of running.values())
-        last = remember({
+      for (const query of running.values()) {
+        const entry = remember({
           ...query,
           state: 'cancelled',
           endedAt: Date.now(),
           duration: Date.now() - query.startedAt,
         });
+        if (entry.phase === 'execute' || !last || last.phase !== 'execute') {
+          last = entry;
+        }
+        running.delete(entry.id);
+        notify(entry);
+      }
       running.clear();
       closed = true;
-      notify(last);
+      notify();
       listeners.clear();
     },
   };

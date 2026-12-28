@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import oracledb from 'oracledb';
 import { connectAdapter } from '../server/adapters.js';
+import { createActivityState } from '../server/query-activity.js';
 
 async function oracle(context, { readOnly = true, count = 4001 } = {}) {
   const calls = [],
@@ -185,6 +186,21 @@ test(
       2,
     );
     assert.equal(calls.filter((call) => call.kind === 'close').length, 3);
+    assert.ok(!events.some((event) => event.phase === 'prepare'));
+    const activity = createActivityState();
+    for (const event of events) activity.update(event);
+    const group = activity
+      .groups()
+      .entries.find((entry) => entry.sql.includes('catalog_row'));
+    assert.equal(group.runCount, 3);
+    assert.deepEqual(
+      activity.runs(group.id).entries.map((entry) => entry.binds),
+      [
+        [4000, 6000],
+        [2000, 4000],
+        [0, 2000],
+      ],
+    );
     await adapter.execute('SELECT 1 FROM dual;');
     assert.deepEqual(transactions(calls), [...pair, ...pair]);
     assert.equal(
@@ -318,13 +334,20 @@ test(
     'and each successful query has its own ' +
     'transaction',
   async (context) => {
-    const { adapter, calls, control } = await oracle(context);
+    const { adapter, calls, control, events } = await oracle(context);
     control.statementType = -1;
     await assert.rejects(
       adapter.execute('DELETE FROM sample'),
       /pouze pro čtení/,
     );
     assert.deepEqual(sqlCalls(calls), []);
+    const attempts = events.filter(
+      (entry) => entry.sql === 'DELETE FROM sample',
+    );
+    assert.equal(attempts.length, 2);
+    assert.equal(attempts[0].id, attempts[1].id);
+    assert.equal(attempts[1].state, 'error');
+    assert.ok(attempts.every((entry) => entry.phase === 'execute'));
     control.statementType = oracledb.STMT_TYPE_SELECT;
     await adapter.execute('SELECT 1 FROM dual');
     await adapter.execute('SELECT 2 FROM dual');

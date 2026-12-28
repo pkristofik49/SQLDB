@@ -1,0 +1,49 @@
+import { test, expect } from './fixtures';
+
+test('one SQL group shows each execution with its own bind parameters', async ({
+  page,
+}) => {
+  const connected = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/connections/demo-sqlite/connect') &&
+      response.request().method() === 'POST',
+  );
+  await page.goto('/');
+  const { sessionId } = await (await connected).json();
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  for (const name of ['customers', 'products']) {
+    const result = await page.request.post(
+      `/api/sessions/${sessionId}/details`,
+      { data: { schema: 'main', name, type: 'TABLE', view: 'structure' } },
+    );
+    expect(result.ok()).toBe(true);
+  }
+  await page.locator('.query-activity').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('searchbox').fill('pragma_table_xinfo');
+  const rows = dialog.locator('tbody tr');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.locator('.activity-run-count')).toHaveText('2');
+  await expect(dialog.locator('.activity-run')).toHaveCount(2);
+  await expect(
+    dialog.locator('.activity-detail-bindings').first(),
+  ).toContainText('products');
+  await expect(
+    dialog.locator('.activity-detail-bindings').last(),
+  ).toContainText('customers');
+  await dialog.getByRole('searchbox').fill('customers');
+  await dialog
+    .locator('.activity-entry-sql')
+    .filter({
+      hasText: 'pragma_table_xinfo',
+    })
+    .click();
+  await expect(dialog.locator('.activity-run')).toHaveCount(1);
+  await expect(dialog.locator('.activity-detail-bindings')).toContainText(
+    'customers',
+  );
+  await expect(dialog.locator('.activity-detail-code')).toHaveText(
+    'SELECT * FROM pragma_table_xinfo(?)',
+  );
+  await page.screenshot({ path: 'test-results/activity-group-binds.png' });
+});

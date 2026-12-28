@@ -41,6 +41,11 @@ test(
       const id = connected.sessionId;
       await request(`/sessions/${id}/details`, 'POST', {
         schema: 'main',
+        name: 'products',
+        type: 'TABLE',
+      });
+      await request(`/sessions/${id}/details`, 'POST', {
+        schema: 'main',
         name: 'customers',
         type: 'TABLE',
       });
@@ -119,6 +124,32 @@ test(
       );
       assert.ok(history.entries.some((entry) => entry.phase === 'setup'));
       assert.ok(!JSON.stringify(history).includes('never-publish-this'));
+      const groups = await (
+        await request(`/sessions/${id}/activity/groups`)
+      ).json();
+      assert.equal(groups.closed, true);
+      const group = groups.entries.find((entry) =>
+        entry.sql.includes('pragma_table_xinfo'),
+      );
+      assert.equal(group.runCount, 2);
+      const runsPath = `/sessions/${id}/activity/groups/${group.id}/runs`;
+      const runs = await (await request(runsPath)).json();
+      assert.deepEqual(
+        runs.entries.map((entry) => entry.binds),
+        [['customers'], ['products']],
+      );
+      assert.equal(runs.entries[0].sql, undefined);
+      const filtered = await (
+        await request(`${runsPath}?search=products`)
+      ).json();
+      assert.equal(filtered.entries.length, 1);
+      assert.equal(filtered.entries[0].binds[0], 'products');
+      assert.equal((await request(`${runsPath}?limit=0`)).status, 400);
+      assert.equal(
+        (await request(`/sessions/${id}/activity/groups/missing/runs`)).status,
+        404,
+      );
+      assert.ok(!JSON.stringify(groups).includes('never-publish-this'));
       assert.equal(
         (await request(`/sessions/${id}/activity/history?limit=0`)).status,
         400,
