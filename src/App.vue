@@ -1,6 +1,13 @@
 <script setup>
 import { t, locale, theme, messageText } from './preferences';
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import {
+  ref,
+  computed,
+  watch,
+  onMounted,
+  onBeforeUnmount,
+  nextTick,
+} from 'vue';
 import Icon from './components/AppIcon.vue';
 import ConnectionModal from './components/ConnectionModal.vue';
 import SqlEditor from './components/SqlEditor.vue';
@@ -14,254 +21,1881 @@ import { highlightSql } from './sql-highlight';
 import { buildObjectTree, objectKinds } from './explorer';
 import { statementAtCursor, statementsFromCursorLine } from './sql-statements';
 
-const connections=ref([]), active=ref(null), sessionId=ref(''), objects=ref([]), history=ref([]);
-const initializing=ref(true), connecting=ref(''), busy=ref(false), exploring=ref(false), error=ref(''), toast=ref('');
-const modalOpen=ref(false), editProfile=ref(null), passwordDialog=ref(null), password=ref(''), pendingConnection=ref(null), passwordError=ref(''), rememberPassword=ref(false);
-const sidebarOpen=ref(window.innerWidth>680), sideMode=ref('explorer'), objectSearch=ref(''), closedGroups=ref(new Set()), closedSchemas=ref(new Set());
-const resultView=ref('results'), historySearch=ref(''), showHistory=ref(false), selectedObject=ref(null), objectDetails=ref(null), objectView=ref('structure');
-const loadedObjectViews=ref(new Set()),objectLoadError=ref('');
-let objectRequest=0;
-const definitionHtml=computed(()=>highlightSql(objectDetails.value?.definition||t('explorer.definitionUnavailable')));
-const editor=ref(null), rowLimit=ref(1000), installPrompt=ref(null), updateReady=ref(false), online=ref(navigator.onLine), helpDialog=ref(null);
-let toastTimer, executionId=0;
-const scriptProgress=ref(null);
-const defaultSql = `-- ${t('editor.welcomeComment')}\nSELECT\n    id,\n    name,\n    email,\n    city,\n    created_at\nFROM customers\nORDER BY id;`;
+const connections = ref([]),
+  active = ref(null),
+  sessionId = ref(''),
+  objects = ref([]),
+  history = ref([]);
+const initializing = ref(true),
+  connecting = ref(''),
+  busy = ref(false),
+  exploring = ref(false),
+  error = ref(''),
+  toast = ref('');
+const modalOpen = ref(false),
+  editProfile = ref(null),
+  passwordDialog = ref(null),
+  password = ref(''),
+  pendingConnection = ref(null),
+  passwordError = ref(''),
+  rememberPassword = ref(false);
+const sidebarOpen = ref(window.innerWidth > 680),
+  sideMode = ref('explorer'),
+  objectSearch = ref(''),
+  closedGroups = ref(new Set()),
+  closedSchemas = ref(new Set());
+const resultView = ref('results'),
+  historySearch = ref(''),
+  showHistory = ref(false),
+  selectedObject = ref(null),
+  objectDetails = ref(null),
+  objectView = ref('structure');
+const loadedObjectViews = ref(new Set()),
+  objectLoadError = ref('');
+let objectRequest = 0;
+const definitionHtml = computed(() =>
+  highlightSql(
+    objectDetails.value?.definition || t('explorer.definitionUnavailable'),
+  ),
+);
+const editor = ref(null),
+  rowLimit = ref(1000),
+  installPrompt = ref(null),
+  updateReady = ref(false),
+  online = ref(navigator.onLine),
+  helpDialog = ref(null);
+let toastTimer,
+  executionId = 0;
+const scriptProgress = ref(null);
+const defaultSql = `-- ${t('editor.welcomeComment')}
+SELECT
+    id,
+    name,
+    email,
+    city,
+    created_at
+FROM customers
+ORDER BY id;`;
 let initialTabs;
-try { initialTabs=JSON.parse(localStorage.getItem('sqldb-tabs')); } catch {}
-const tabs=ref(Array.isArray(initialTabs) && initialTabs.length && initialTabs.length<=20 ? initialTabs.filter(tab => typeof tab.sql==='string').map((savedTab,i) => ({ id:i+1,sql:savedTab.sql.slice(0,200000),result:null,error:'' })) : [{id:1,sql:defaultSql,result:null,error:''}]);
-if (!tabs.value.length) tabs.value=[{id:1,sql:defaultSql,result:null,error:''}];
-const currentTabId=ref(tabs.value[0].id);
-const tab=computed(() => tabs.value.find(t => t.id===currentTabId.value) || tabs.value[0]);
-watch(() => tabs.value.map(t => ({sql:t.sql})), value => { try { localStorage.setItem('sqldb-tabs',JSON.stringify(value)); } catch {} },{deep:true});
-const dbName = type => ({sqlite:'SQLite',postgres:'PostgreSQL',oracle:'Oracle'}[type] || type);
-const dbLetter = type => ({sqlite:'S',postgres:'P',oracle:'O'}[type] || 'D');
-const groupNames = computed(() => Object.fromEntries(Object.entries(objectKinds).map(([type,kind]) => [type,t(kind.labelKey)])));
-const objectIcon = type => objectKinds[type]?.icon || 'FileCode2';
-const tree=computed(() => buildObjectTree(objects.value,{databaseType:active.value?.type,search:objectSearch.value,locale:locale.value}));
-const filteredHistory=computed(() => history.value.filter(item => `${item.sql} ${item.connectionName} ${item.error||''}`.toLocaleLowerCase(locale.value).includes(historySearch.value.toLocaleLowerCase(locale.value))));
-const canReadObject=computed(() => ['TABLE','VIEW','MATERIALIZED VIEW'].includes(selectedObject.value?.type));
-function notify(key,params={}) { toast.value={key,params}; clearTimeout(toastTimer); toastTimer=setTimeout(() => toast.value='',3500); }
-function toggleGroup(key) { const next=new Set(closedGroups.value); next.has(key) ? next.delete(key) : next.add(key); closedGroups.value=next; }
-function toggleSchema(key) { const next=new Set(closedSchemas.value); next.has(key) ? next.delete(key) : next.add(key); closedSchemas.value=next; }
-function newConnection(profile=null) { editProfile.value=profile; modalOpen.value=true; }
+try {
+  initialTabs = JSON.parse(localStorage.getItem('sqldb-tabs'));
+} catch {}
+const tabs = ref(
+  Array.isArray(initialTabs) && initialTabs.length && initialTabs.length <= 20
+    ? initialTabs
+        .filter((tab) => typeof tab.sql === 'string')
+        .map((savedTab, i) => ({
+          id: i + 1,
+          sql: savedTab.sql.slice(0, 200000),
+          result: null,
+          error: '',
+        }))
+    : [{ id: 1, sql: defaultSql, result: null, error: '' }],
+);
+if (!tabs.value.length)
+  tabs.value = [{ id: 1, sql: defaultSql, result: null, error: '' }];
+const currentTabId = ref(tabs.value[0].id);
+const tab = computed(
+  () => tabs.value.find((t) => t.id === currentTabId.value) || tabs.value[0],
+);
+watch(
+  () => tabs.value.map((t) => ({ sql: t.sql })),
+  (value) => {
+    try {
+      localStorage.setItem('sqldb-tabs', JSON.stringify(value));
+    } catch {}
+  },
+  { deep: true },
+);
+const dbName = (type) =>
+  ({ sqlite: 'SQLite', postgres: 'PostgreSQL', oracle: 'Oracle' })[type] ||
+  type;
+const dbLetter = (type) =>
+  ({ sqlite: 'S', postgres: 'P', oracle: 'O' })[type] || 'D';
+const groupNames = computed(() =>
+  Object.fromEntries(
+    Object.entries(objectKinds).map(([type, kind]) => [type, t(kind.labelKey)]),
+  ),
+);
+const objectSubtitle = computed(() => {
+  const object = selectedObject.value;
+  if (!object) return t('editor.subtitle');
+  const kind = groupNames.value[object.type] || object.type;
+  return `${object.schema} / ${kind}`;
+});
+const objectIcon = (type) => objectKinds[type]?.icon || 'FileCode2';
+const tree = computed(() =>
+  buildObjectTree(objects.value, {
+    databaseType: active.value?.type,
+    search: objectSearch.value,
+    locale: locale.value,
+  }),
+);
+const filteredHistory = computed(() =>
+  history.value.filter((item) =>
+    `${item.sql} ${item.connectionName} ${item.error || ''}`
+      .toLocaleLowerCase(locale.value)
+      .includes(historySearch.value.toLocaleLowerCase(locale.value)),
+  ),
+);
+const canReadObject = computed(() =>
+  ['TABLE', 'VIEW', 'MATERIALIZED VIEW'].includes(selectedObject.value?.type),
+);
+function notify(key, params = {}) {
+  toast.value = { key, params };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (toast.value = ''), 3500);
+}
+function toggleGroup(key) {
+  const next = new Set(closedGroups.value);
+  next.has(key) ? next.delete(key) : next.add(key);
+  closedGroups.value = next;
+}
+function toggleSchema(key) {
+  const next = new Set(closedSchemas.value);
+  next.has(key) ? next.delete(key) : next.add(key);
+  closedSchemas.value = next;
+}
+function newConnection(profile = null) {
+  editProfile.value = profile;
+  modalOpen.value = true;
+}
 async function saved(profile) {
-  modalOpen.value=false;
-  connections.value=await api('/connections');
-  if (active.value?.id===profile.id) { sessionId.value=''; active.value=null; objects.value=[]; selectedObject.value=null; }
+  modalOpen.value = false;
+  connections.value = await api('/connections');
+  if (active.value?.id === profile.id) {
+    sessionId.value = '';
+    active.value = null;
+    objects.value = [];
+    selectedObject.value = null;
+  }
   notify('connections.saved');
 }
 async function removeConnection(profile) {
   if (!confirm(t('connections.removeConfirm', { name: profile.name }))) return;
-  try { await api(`/connections/${profile.id}`,{method:'DELETE'}); connections.value=connections.value.filter(c => c.id!==profile.id); if (active.value?.id===profile.id) { active.value=null; sessionId.value=''; objects.value=[]; selectedObject.value=null; } notify('connections.removed'); }
-  catch(e) { error.value=e.message; }
+  try {
+    await api(`/connections/${profile.id}`, { method: 'DELETE' });
+    connections.value = connections.value.filter((c) => c.id !== profile.id);
+    if (active.value?.id === profile.id) {
+      active.value = null;
+      sessionId.value = '';
+      objects.value = [];
+      selectedObject.value = null;
+    }
+    notify('connections.removed');
+  } catch (e) {
+    error.value = e.message;
+  }
 }
 function requestConnect(profile) {
   if (connecting.value || busy.value || exploring.value) return;
-  if (active.value?.id===profile.id && sessionId.value) { sideMode.value='explorer'; return; }
-  if (profile.type==='sqlite'||profile.hasSavedPassword) return connect(profile);
+  if (active.value?.id === profile.id && sessionId.value) {
+    sideMode.value = 'explorer';
+    return;
+  }
+  if (profile.type === 'sqlite' || profile.hasSavedPassword)
+    return connect(profile);
   promptPassword(profile);
 }
-function promptPassword(profile,message='') {
-  pendingConnection.value=profile; password.value=''; passwordError.value=message;rememberPassword.value=!!profile.hasSavedPassword;
+function promptPassword(profile, message = '') {
+  pendingConnection.value = profile;
+  password.value = '';
+  passwordError.value = message;
+  rememberPassword.value = !!profile.hasSavedPassword;
   nextTick(() => passwordDialog.value.showModal());
 }
-async function connect(profile, secret=undefined, remember=undefined) {
-  connecting.value=profile.id; error.value='';
+async function connect(profile, secret = undefined, remember = undefined) {
+  connecting.value = profile.id;
+  error.value = '';
   try {
-    const body={};if(secret!==undefined)body.password=secret;if(remember!==undefined)body.savePassword=remember;
-    const data=await api(`/connections/${profile.id}/connect`,{method:'POST',body});
-    if (sessionId.value) await api(`/sessions/${sessionId.value}`,{method:'DELETE'}).catch(() => {});
-    sessionId.value=data.sessionId; active.value=data.profile;
-    connections.value=connections.value.map(item=>item.id===profile.id?data.profile:item);
-    tabs.value.forEach(t => { t.result=null; t.error=''; });
-    selectedObject.value=null; objects.value=[]; closedGroups.value=new Set(); closedSchemas.value=new Set(); sideMode.value='explorer';
+    const body = {};
+    if (secret !== undefined) body.password = secret;
+    if (remember !== undefined) body.savePassword = remember;
+    const data = await api(`/connections/${profile.id}/connect`, {
+      method: 'POST',
+      body,
+    });
+    if (sessionId.value)
+      await api(`/sessions/${sessionId.value}`, { method: 'DELETE' }).catch(
+        () => {},
+      );
+    sessionId.value = data.sessionId;
+    active.value = data.profile;
+    connections.value = connections.value.map((item) =>
+      item.id === profile.id ? data.profile : item,
+    );
+    tabs.value.forEach((t) => {
+      t.result = null;
+      t.error = '';
+    });
+    selectedObject.value = null;
+    objects.value = [];
+    closedGroups.value = new Set();
+    closedSchemas.value = new Set();
+    sideMode.value = 'explorer';
     if (passwordDialog.value?.open) passwordDialog.value.close();
-    pendingConnection.value=null; password.value='';
+    pendingConnection.value = null;
+    password.value = '';
     await refreshObjects();
     notify('connections.connectedTo', { name: profile.name });
-  } catch(e) { if (pendingConnection.value) passwordError.value=e.message; else if(profile.type!=='sqlite'&&secret===undefined)promptPassword(profile,e.message);else error.value=e.message; }
-  finally { connecting.value=''; }
+  } catch (e) {
+    if (pendingConnection.value) passwordError.value = e.message;
+    else if (profile.type !== 'sqlite' && secret === undefined)
+      promptPassword(profile, e.message);
+    else error.value = e.message;
+  } finally {
+    connecting.value = '';
+  }
 }
 async function disconnect() {
-  if (sessionId.value) await api(`/sessions/${sessionId.value}`,{method:'DELETE'}).catch(() => {});
-  active.value=null; sessionId.value=''; objects.value=[]; selectedObject.value=null; notify('connections.closed');
+  if (sessionId.value)
+    await api(`/sessions/${sessionId.value}`, { method: 'DELETE' }).catch(
+      () => {},
+    );
+  active.value = null;
+  sessionId.value = '';
+  objects.value = [];
+  selectedObject.value = null;
+  notify('connections.closed');
 }
 async function refreshObjects() {
   if (!sessionId.value || busy.value || exploring.value) return;
-  exploring.value=true;
+  exploring.value = true;
   try {
-    const previousGroups=new Set(buildObjectTree(objects.value,{databaseType:active.value?.type})
-      .flatMap(schema => schema.groups.map(group => `${schema.name}:${group.type}`)));
-    objects.value=await api(`/sessions/${sessionId.value}/objects`);
-    if (active.value?.type==='oracle') {
-      const collapsed=new Set(closedGroups.value);
-      for (const schema of buildObjectTree(objects.value,{databaseType:'oracle'})) {
+    const previousGroups = new Set(
+      buildObjectTree(objects.value, {
+        databaseType: active.value?.type,
+      }).flatMap((schema) =>
+        schema.groups.map((group) => `${schema.name}:${group.type}`),
+      ),
+    );
+    objects.value = await api(`/sessions/${sessionId.value}/objects`);
+    if (active.value?.type === 'oracle') {
+      const collapsed = new Set(closedGroups.value);
+      for (const schema of buildObjectTree(objects.value, {
+        databaseType: 'oracle',
+      })) {
         for (const group of schema.groups) {
-          const key=`${schema.name}:${group.type}`;
+          const key = `${schema.name}:${group.type}`;
           if (!previousGroups.has(key)) collapsed.add(key);
         }
       }
-      closedGroups.value=collapsed;
+      closedGroups.value = collapsed;
     }
+  } catch (e) {
+    handleError(e);
+  } finally {
+    exploring.value = false;
   }
-  catch(e) { handleError(e); }
-  finally { exploring.value=false; }
 }
-function handleError(e) { error.value=e.message; if (e.status===410) { sessionId.value=''; objects.value=[]; } }
-function activityClosed(id){if(sessionId.value===id){sessionId.value='';objects.value=[];}}
-function newTab(sql='') {
+function handleError(e) {
+  error.value = e.message;
+  if (e.status === 410) {
+    sessionId.value = '';
+    objects.value = [];
+  }
+}
+function activityClosed(id) {
+  if (sessionId.value === id) {
+    sessionId.value = '';
+    objects.value = [];
+  }
+}
+function newTab(sql = '') {
   if (busy.value) return;
-  if (tabs.value.length>=20) return notify('editor.maxTabs');
-  const id=Math.max(...tabs.value.map(t => t.id))+1;
-  tabs.value.push({id,name:t('editor.tab', { number: id }),sql,result:null,error:''}); currentTabId.value=id; selectedObject.value=null; showHistory.value=false;
+  if (tabs.value.length >= 20) return notify('editor.maxTabs');
+  const id = Math.max(...tabs.value.map((t) => t.id)) + 1;
+  tabs.value.push({
+    id,
+    name: t('editor.tab', { number: id }),
+    sql,
+    result: null,
+    error: '',
+  });
+  currentTabId.value = id;
+  selectedObject.value = null;
+  showHistory.value = false;
   nextTick(() => editor.value?.focus());
 }
 function closeTab(id) {
   if (busy.value) return;
-  const index=tabs.value.findIndex(t => t.id===id);
-  if (tabs.value[index].sql.trim() && !confirm(t('editor.closeConfirm'))) return;
-  if (tabs.value.length===1) { tabs.value[0].sql=''; tabs.value[0].result=null; tabs.value[0].error=''; return; }
-  tabs.value.splice(index,1); if (currentTabId.value===id) currentTabId.value=tabs.value[Math.max(0,index-1)].id;
+  const index = tabs.value.findIndex((t) => t.id === id);
+  if (tabs.value[index].sql.trim() && !confirm(t('editor.closeConfirm')))
+    return;
+  if (tabs.value.length === 1) {
+    tabs.value[0].sql = '';
+    tabs.value[0].result = null;
+    tabs.value[0].error = '';
+    return;
+  }
+  tabs.value.splice(index, 1);
+  if (currentTabId.value === id)
+    currentTabId.value = tabs.value[Math.max(0, index - 1)].id;
 }
-async function refreshHistory() { try { history.value=await api('/history'); } catch(e) { handleError(e); } }
+async function refreshHistory() {
+  try {
+    history.value = await api('/history');
+  } catch (e) {
+    handleError(e);
+  }
+}
 async function run(sqlOverride) {
-  const sql=typeof sqlOverride==='string' ? sqlOverride : (editor.value?.getSelection() || tab.value.sql);
-  return executeStatements(sql.trim() ? [{sql}] : []);
+  const sql =
+    typeof sqlOverride === 'string'
+      ? sqlOverride
+      : editor.value?.getSelection() || tab.value.sql;
+  return executeStatements(sql.trim() ? [{ sql }] : []);
 }
 function runCurrent() {
-  if(busy.value||exploring.value||connecting.value)return;
-  const statement=statementAtCursor(tab.value.sql,editor.value?.getCursor()||0,active.value?.type);
+  if (busy.value || exploring.value || connecting.value) return;
+  const statement = statementAtCursor(
+    tab.value.sql,
+    editor.value?.getCursor() || 0,
+    active.value?.type,
+  );
   return executeStatements(statement ? [statement] : []);
 }
 function runScript() {
-  if(busy.value||exploring.value||connecting.value)return;
-  return executeStatements(statementsFromCursorLine(tab.value.sql,editor.value?.getCursor()||0,active.value?.type),true);
+  if (busy.value || exploring.value || connecting.value) return;
+  return executeStatements(
+    statementsFromCursorLine(
+      tab.value.sql,
+      editor.value?.getCursor() || 0,
+      active.value?.type,
+    ),
+    true,
+  );
 }
-async function executeStatements(statements,isScript=false) {
+async function executeStatements(statements, isScript = false) {
   if (busy.value || exploring.value || connecting.value) return;
   if (!sessionId.value) return notify('editor.connectFirst');
   if (!statements.length) return notify('editor.noStatements');
-  const target=tab.value, currentExecution=++executionId, executionSession=sessionId.value, limit=rowLimit.value;
-  busy.value=true; target.error=''; target.result=null; error.value=''; resultView.value='results'; selectedObject.value=null;
-  scriptProgress.value=isScript ? {current:1,total:statements.length} : null;
+  const target = tab.value,
+    currentExecution = ++executionId,
+    executionSession = sessionId.value,
+    limit = rowLimit.value;
+  busy.value = true;
+  target.error = '';
+  target.result = null;
+  error.value = '';
+  resultView.value = 'results';
+  selectedObject.value = null;
+  scriptProgress.value = isScript
+    ? { current: 1, total: statements.length }
+    : null;
   try {
-    for(let index=0;index<statements.length;index++) {
-      if(currentExecution!==executionId||sessionId.value!==executionSession)return;
-      if(isScript)scriptProgress.value={current:index+1,total:statements.length};
-      const result=await api(`/sessions/${executionSession}/query`,{method:'POST',body:{sql:statements[index].sql,limit}});
-      if(currentExecution!==executionId)return;
-      target.result=result;
-      if(result.log)history.value=[result.log,...history.value.filter(item=>item.id!==result.log.id)].slice(0,500);
+    for (let index = 0; index < statements.length; index++) {
+      if (
+        currentExecution !== executionId ||
+        sessionId.value !== executionSession
+      )
+        return;
+      if (isScript)
+        scriptProgress.value = { current: index + 1, total: statements.length };
+      const result = await api(`/sessions/${executionSession}/query`, {
+        method: 'POST',
+        body: { sql: statements[index].sql, limit },
+      });
+      if (currentExecution !== executionId) return;
+      target.result = result;
+      if (result.log)
+        history.value = [
+          result.log,
+          ...history.value.filter((item) => item.id !== result.log.id),
+        ].slice(0, 500);
     }
-    if(isScript)notify('editor.scriptCompleted',{count:statements.length});
-  }
-  catch(e) {
-    if(currentExecution!==executionId)return;
-    target.error=e.message;
-    if(e.status===410&&sessionId.value===executionSession)sessionId.value='';
-    if(isScript)notify('editor.scriptStopped',scriptProgress.value);
-  }
-  finally {
-    if(currentExecution===executionId){busy.value=false;scriptProgress.value=null;}
+    if (isScript)
+      notify('editor.scriptCompleted', { count: statements.length });
+  } catch (e) {
+    if (currentExecution !== executionId) return;
+    target.error = e.message;
+    if (e.status === 410 && sessionId.value === executionSession)
+      sessionId.value = '';
+    if (isScript) notify('editor.scriptStopped', scriptProgress.value);
+  } finally {
+    if (currentExecution === executionId) {
+      busy.value = false;
+      scriptProgress.value = null;
+    }
     await refreshHistory();
   }
 }
-async function cancelQuery() { executionId++;await disconnect();busy.value=false;scriptProgress.value=null;notify('editor.cancelled'); }
+async function cancelQuery() {
+  executionId++;
+  await disconnect();
+  busy.value = false;
+  scriptProgress.value = null;
+  notify('editor.cancelled');
+}
 async function openObject(object) {
   if (busy.value || exploring.value || connecting.value) return;
-  selectedObject.value=object;objectDetails.value={columns:[],definition:'',comment:null};loadedObjectViews.value=new Set();objectLoadError.value='';showHistory.value=false;
-  await loadObjectView(['TABLE','VIEW','MATERIALIZED VIEW'].includes(object.type)?'structure':'definition');
+  selectedObject.value = object;
+  objectDetails.value = { columns: [], definition: '', comment: null };
+  loadedObjectViews.value = new Set();
+  objectLoadError.value = '';
+  showHistory.value = false;
+  await loadObjectView(
+    ['TABLE', 'VIEW', 'MATERIALIZED VIEW'].includes(object.type)
+      ? 'structure'
+      : 'definition',
+  );
 }
 async function loadObjectView(view) {
-  if(!selectedObject.value||!sessionId.value||busy.value||exploring.value||connecting.value)return;
-  objectView.value=view;objectLoadError.value='';error.value='';
-  if(loadedObjectViews.value.has(view))return;
-  const object=selectedObject.value,session=sessionId.value,request=++objectRequest;
-  exploring.value=true;
-  const current=()=>selectedObject.value===object&&sessionId.value===session&&objectRequest===request;
+  if (
+    !selectedObject.value ||
+    !sessionId.value ||
+    busy.value ||
+    exploring.value ||
+    connecting.value
+  )
+    return;
+  objectView.value = view;
+  objectLoadError.value = '';
+  error.value = '';
+  if (loadedObjectViews.value.has(view)) return;
+  const object = selectedObject.value,
+    session = sessionId.value,
+    request = ++objectRequest;
+  exploring.value = true;
+  const current = () =>
+    selectedObject.value === object &&
+    sessionId.value === session &&
+    objectRequest === request;
   try {
-    const data=await api(`/sessions/${session}/details`,{method:'POST',body:{...object,view}});
-    if(current()){objectDetails.value={...objectDetails.value,...data};loadedObjectViews.value=new Set([...loadedObjectViews.value,view]);}
+    const data = await api(`/sessions/${session}/details`, {
+      method: 'POST',
+      body: { ...object, view },
+    });
+    if (current()) {
+      objectDetails.value = { ...objectDetails.value, ...data };
+      loadedObjectViews.value = new Set([...loadedObjectViews.value, view]);
+    }
+  } catch (e) {
+    if (current()) {
+      objectLoadError.value = e.message;
+      if (e.status === 410) handleError(e);
+    }
+  } finally {
+    if (objectRequest === request) exploring.value = false;
   }
-  catch(e) {if(current()){objectLoadError.value=e.message;if(e.status===410)handleError(e);}}
-  finally {if(objectRequest===request)exploring.value=false;}
 }
-async function previewObject(object=selectedObject.value) {
-  if (!object || !['TABLE','VIEW','MATERIALIZED VIEW'].includes(object.type) || busy.value || exploring.value) return;
-  newTab(tableQuery(object)); await nextTick(); await run(tab.value.sql);
+async function previewObject(object = selectedObject.value) {
+  if (
+    !object ||
+    !['TABLE', 'VIEW', 'MATERIALIZED VIEW'].includes(object.type) ||
+    busy.value ||
+    exploring.value
+  )
+    return;
+  newTab(tableQuery(object));
+  await nextTick();
+  await run(tab.value.sql);
 }
-function reuseHistory(item) { showHistory.value=false; selectedObject.value=null; newTab(item.sql); if (active.value?.id!==item.connectionId) notify('history.reuseHint'); }
-async function clearHistory() { if (!confirm(t('history.clearConfirm'))) return; try { await api('/history',{method:'DELETE'}); history.value=[]; notify('history.cleared'); } catch(e) { handleError(e); } }
-async function copyDefinition() { try { await navigator.clipboard.writeText(objectDetails.value.definition); notify('explorer.copied'); } catch { notify('explorer.copyUnavailable'); } }
-function installEvent(e) { e.preventDefault(); installPrompt.value=e; }
-async function install() { if (installPrompt.value) { await installPrompt.value.prompt(); installPrompt.value=null; } else helpDialog.value.showModal(); }
-function connectivity() { online.value=navigator.onLine; }
-function updateEvent() { updateReady.value=true; }
+function reuseHistory(item) {
+  showHistory.value = false;
+  selectedObject.value = null;
+  newTab(item.sql);
+  if (active.value?.id !== item.connectionId) notify('history.reuseHint');
+}
+async function clearHistory() {
+  if (!confirm(t('history.clearConfirm'))) return;
+  try {
+    await api('/history', { method: 'DELETE' });
+    history.value = [];
+    notify('history.cleared');
+  } catch (e) {
+    handleError(e);
+  }
+}
+async function copyDefinition() {
+  try {
+    await navigator.clipboard.writeText(objectDetails.value.definition);
+    notify('explorer.copied');
+  } catch {
+    notify('explorer.copyUnavailable');
+  }
+}
+function installEvent(e) {
+  e.preventDefault();
+  installPrompt.value = e;
+}
+async function install() {
+  if (installPrompt.value) {
+    await installPrompt.value.prompt();
+    installPrompt.value = null;
+  } else helpDialog.value.showModal();
+}
+function connectivity() {
+  online.value = navigator.onLine;
+}
+function updateEvent() {
+  updateReady.value = true;
+}
 function globalKey(e) {
-  if(e.defaultPrevented||e.isComposing||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||document.activeElement?.isContentEditable||document.querySelector('dialog[open]'))return;
-  const action=(e.ctrlKey||e.metaKey)&&e.key==='Enter' ? run
-    : !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&e.key==='F8' ? runCurrent
-    : !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&e.key==='F9' ? runScript : null;
-  if(action&&!selectedObject.value&&!showHistory.value){e.preventDefault();if(!e.repeat)action();}
+  if (
+    e.defaultPrevented ||
+    e.isComposing ||
+    ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) ||
+    document.activeElement?.isContentEditable ||
+    document.querySelector('dialog[open]')
+  )
+    return;
+  const action =
+    (e.ctrlKey || e.metaKey) && e.key === 'Enter'
+      ? run
+      : !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key === 'F8'
+        ? runCurrent
+        : !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key === 'F9'
+          ? runScript
+          : null;
+  if (action && !selectedObject.value && !showHistory.value) {
+    e.preventDefault();
+    if (!e.repeat) action();
+  }
 }
 onMounted(async () => {
-  window.addEventListener('beforeinstallprompt',installEvent); window.addEventListener('online',connectivity); window.addEventListener('offline',connectivity); window.addEventListener('sqldb-update',updateEvent); window.addEventListener('keydown',globalKey);
+  window.addEventListener('beforeinstallprompt', installEvent);
+  window.addEventListener('online', connectivity);
+  window.addEventListener('offline', connectivity);
+  window.addEventListener('sqldb-update', updateEvent);
+  window.addEventListener('keydown', globalKey);
   try {
-    [connections.value,history.value]=await Promise.all([api('/connections'),api('/history')]);
-    const demo=connections.value.find(c => c.id==='demo-sqlite');
-    if (demo) { await connect(demo); if (tab.value.sql===defaultSql) await run(); }
-  } catch(e) { handleError(e); }
-  finally { initializing.value=false; }
+    [connections.value, history.value] = await Promise.all([
+      api('/connections'),
+      api('/history'),
+    ]);
+    const demo = connections.value.find((c) => c.id === 'demo-sqlite');
+    if (demo) {
+      await connect(demo);
+      if (tab.value.sql === defaultSql) await run();
+    }
+  } catch (e) {
+    handleError(e);
+  } finally {
+    initializing.value = false;
+  }
 });
-onBeforeUnmount(() => { clearTimeout(toastTimer); window.removeEventListener('beforeinstallprompt',installEvent); window.removeEventListener('online',connectivity); window.removeEventListener('offline',connectivity); window.removeEventListener('sqldb-update',updateEvent); window.removeEventListener('keydown',globalKey); });
+onBeforeUnmount(() => {
+  clearTimeout(toastTimer);
+  window.removeEventListener('beforeinstallprompt', installEvent);
+  window.removeEventListener('online', connectivity);
+  window.removeEventListener('offline', connectivity);
+  window.removeEventListener('sqldb-update', updateEvent);
+  window.removeEventListener('keydown', globalKey);
+});
 </script>
 
 <template>
   <div class="app-shell">
-    <nav class="activity-bar" :aria-label="t('nav.main')"><a class="brand-symbol" href="/" :aria-label="t('nav.home')"><Icon name="Database" :size="24" /></a><div class="activity-main"><button :class="['activity-button',{active:sideMode==='explorer' && !showHistory}]" :title="t('nav.explorer')" :aria-label="t('nav.explorer')" @click="sideMode='explorer';sidebarOpen=true;showHistory=false"><Icon name="Layers" :size="21" /></button><button :class="['activity-button',{active:sideMode==='connections' && !showHistory}]" :title="t('nav.connections')" :aria-label="t('nav.manageConnections')" @click="sideMode='connections';sidebarOpen=true;showHistory=false"><Icon name="Plug" :size="21" /></button><button :class="['activity-button',{active:showHistory}]" :title="t('nav.history')" :aria-label="t('nav.history')" @click="showHistory=!showHistory"><Icon name="History" :size="21" /></button></div><div class="activity-bottom"><button class="activity-button" :title="t('nav.install')" :aria-label="t('nav.install')" @click="install"><Icon name="ArrowDownToLine" :size="20" /><span v-if="installPrompt" class="notification-dot"></span></button><button class="activity-button" :title="t('nav.help')" :aria-label="t('nav.help')" @click="helpDialog.showModal()"><Icon name="BookOpen" :size="20" /></button><div class="user-avatar" :title="t('nav.localWorkspace')">L<span></span></div></div></nav>
+    <nav
+      class="activity-bar"
+      :aria-label="t('nav.main')"
+    >
+      <a
+        class="brand-symbol"
+        href="/"
+        :aria-label="t('nav.home')"
+        ><Icon
+          name="Database"
+          :size="24"
+      /></a>
+      <div class="activity-main">
+        <button
+          :class="[
+            'activity-button',
+            { active: sideMode === 'explorer' && !showHistory },
+          ]"
+          :title="t('nav.explorer')"
+          :aria-label="t('nav.explorer')"
+          @click="
+            sideMode = 'explorer';
+            sidebarOpen = true;
+            showHistory = false;
+          "
+        >
+          <Icon
+            name="Layers"
+            :size="21"
+          /></button
+        ><button
+          :class="[
+            'activity-button',
+            { active: sideMode === 'connections' && !showHistory },
+          ]"
+          :title="t('nav.connections')"
+          :aria-label="t('nav.manageConnections')"
+          @click="
+            sideMode = 'connections';
+            sidebarOpen = true;
+            showHistory = false;
+          "
+        >
+          <Icon
+            name="Plug"
+            :size="21"
+          /></button
+        ><button
+          :class="['activity-button', { active: showHistory }]"
+          :title="t('nav.history')"
+          :aria-label="t('nav.history')"
+          @click="showHistory = !showHistory"
+        >
+          <Icon
+            name="History"
+            :size="21"
+          />
+        </button>
+      </div>
+      <div class="activity-bottom">
+        <button
+          class="activity-button"
+          :title="t('nav.install')"
+          :aria-label="t('nav.install')"
+          @click="install"
+        >
+          <Icon
+            name="ArrowDownToLine"
+            :size="20"
+          /><span
+            v-if="installPrompt"
+            class="notification-dot"
+          ></span></button
+        ><button
+          class="activity-button"
+          :title="t('nav.help')"
+          :aria-label="t('nav.help')"
+          @click="helpDialog.showModal()"
+        >
+          <Icon
+            name="BookOpen"
+            :size="20"
+          />
+        </button>
+        <div
+          class="user-avatar"
+          :title="t('nav.localWorkspace')"
+        >
+          L<span></span>
+        </div>
+      </div>
+    </nav>
 
-    <aside v-show="sidebarOpen" class="sidebar">
-      <header class="sidebar-brand"><span>SQL<span>DB</span><sup>WORKSPACE</sup></span><button class="icon-button" :title="t('nav.hideSidebar')" :aria-label="t('nav.hideSidebar')" @click="sidebarOpen=false"><Icon name="PanelLeftClose" :size="17" /></button></header>
-      <div class="sidebar-section-heading"><span>{{ t('connections.heading') }}</span><span class="small-count">{{ connections.length }}</span><button class="icon-button" :title="t('connections.new')" :aria-label="t('connections.new')" :disabled="busy || !!connecting" @click="newConnection()"><Icon name="Plus" :size="16" /></button></div>
-      <div class="connection-list"><div v-for="connection in connections" :key="connection.id" :class="['connection-item',{selected:active?.id===connection.id && sessionId}]">
-        <button class="connection-select" :disabled="busy || exploring || !!connecting" @click="requestConnect(connection)"><span :class="['connection-icon',connection.type]">{{ dbLetter(connection.type) }}</span><span class="connection-label"><strong>{{ connection.name }}</strong><small>{{ dbName(connection.type) }}<span v-if="connection.host"> · {{ connection.host }}</span><span v-else> · {{ t('common.localDatabase') }}</span></small></span><Icon v-if="connecting===connection.id" name="LoaderCircle" :size="14" class="spinning" /><span v-else-if="active?.id===connection.id && sessionId" class="live-dot"></span></button>
-        <div v-if="sideMode==='connections'" class="connection-item-actions"><button class="icon-button" :disabled="busy || !!connecting" :aria-label="t('connections.editNamed', { name: connection.name })" @click="newConnection(connection)"><Icon name="Pencil" :size="13" /></button><button class="icon-button danger-hover" :disabled="busy || !!connecting" :aria-label="t('connections.removeNamed', { name: connection.name })" @click="removeConnection(connection)"><Icon name="Trash2" :size="13" /></button></div>
-      </div></div>
-      <button class="add-connection" :disabled="busy || !!connecting" @click="newConnection()"><Icon name="Plus" :size="15" />{{ t('connections.add') }}<span>↗</span></button>
+    <aside
+      v-show="sidebarOpen"
+      class="sidebar"
+    >
+      <header class="sidebar-brand">
+        <span>SQL<span>DB</span><sup>WORKSPACE</sup></span
+        ><button
+          class="icon-button"
+          :title="t('nav.hideSidebar')"
+          :aria-label="t('nav.hideSidebar')"
+          @click="sidebarOpen = false"
+        >
+          <Icon
+            name="PanelLeftClose"
+            :size="17"
+          />
+        </button>
+      </header>
+      <div class="sidebar-section-heading">
+        <span>{{ t('connections.heading') }}</span><span class="small-count">{{
+          connections.length
+        }}</span
+        ><button
+          class="icon-button"
+          :title="t('connections.new')"
+          :aria-label="t('connections.new')"
+          :disabled="busy || !!connecting"
+          @click="newConnection()"
+        >
+          <Icon
+            name="Plus"
+            :size="16"
+          />
+        </button>
+      </div>
+      <div class="connection-list">
+        <div
+          v-for="connection in connections"
+          :key="connection.id"
+          :class="[
+            'connection-item',
+            { selected: active?.id === connection.id && sessionId },
+          ]"
+        >
+          <button
+            class="connection-select"
+            :disabled="busy || exploring || !!connecting"
+            @click="requestConnect(connection)"
+          >
+            <span :class="['connection-icon', connection.type]">{{
+              dbLetter(connection.type)
+            }}</span><span class="connection-label"
+              ><strong>{{ connection.name }}</strong
+              ><small
+                >{{ dbName(connection.type)
+                }}<span v-if="connection.host"> · {{ connection.host }}</span
+                ><span v-else> · {{ t('common.localDatabase') }}</span></small
+              ></span
+            ><Icon
+              v-if="connecting === connection.id"
+              name="LoaderCircle"
+              :size="14"
+              class="spinning"
+            /><span
+              v-else-if="active?.id === connection.id && sessionId"
+              class="live-dot"
+            ></span>
+          </button>
+          <div
+            v-if="sideMode === 'connections'"
+            class="connection-item-actions"
+          >
+            <button
+              class="icon-button"
+              :disabled="busy || !!connecting"
+              :aria-label="
+                t('connections.editNamed', { name: connection.name })
+              "
+              @click="newConnection(connection)"
+            >
+              <Icon
+                name="Pencil"
+                :size="13"
+              /></button
+            ><button
+              class="icon-button danger-hover"
+              :disabled="busy || !!connecting"
+              :aria-label="
+                t('connections.removeNamed', { name: connection.name })
+              "
+              @click="removeConnection(connection)"
+            >
+              <Icon
+                name="Trash2"
+                :size="13"
+              />
+            </button>
+          </div>
+        </div>
+      </div>
+      <button
+        class="add-connection"
+        :disabled="busy || !!connecting"
+        @click="newConnection()"
+      >
+        <Icon
+          name="Plus"
+          :size="15"
+        />{{ t('connections.add') }}<span>↗</span>
+      </button>
 
-      <template v-if="sideMode==='explorer'"><div class="sidebar-separator"></div><div class="sidebar-section-heading explorer-heading"><span>{{ t('explorer.heading') }}</span><button class="icon-button" :title="t('explorer.refresh')" :aria-label="t('explorer.refresh')" :disabled="!sessionId || exploring || busy" @click="refreshObjects"><Icon name="RefreshCw" :size="14" :class="{spinning:exploring}" /></button></div><label class="explorer-search"><Icon name="Search" :size="14" /><input v-model="objectSearch" :placeholder="t('explorer.searchPlaceholder')" :aria-label="t('explorer.search')" /><kbd>⌕</kbd></label>
-      <div class="database-tree"><template v-if="sessionId"><div v-for="schema in tree" :key="schema.name" class="schema-group"><button class="schema-heading" :aria-expanded="!closedSchemas.has(schema.name)" @click="toggleSchema(schema.name)"><Icon :name="closedSchemas.has(schema.name) ? 'ChevronRight' : 'ChevronDown'" :size="13" /><Icon name="Database" :size="14" /><strong>{{ schema.name }}</strong><span>{{ t('explorer.schema') }}</span></button><div v-if="!closedSchemas.has(schema.name)"><div v-for="group in schema.groups" :key="group.type" class="object-group"><button class="object-group-heading" :aria-expanded="!closedGroups.has(`${schema.name}:${group.type}`)" @click="toggleGroup(`${schema.name}:${group.type}`)"><Icon :name="closedGroups.has(`${schema.name}:${group.type}`) ? 'ChevronRight' : 'ChevronDown'" :size="12" /><Icon :name="objectIcon(group.type)" :size="14" /><span>{{ groupNames[group.type] || group.type }}</span><small>{{ group.items.length }}</small></button><div v-if="!closedGroups.has(`${schema.name}:${group.type}`)" class="object-items"><button v-for="object in group.items" :key="object.name" :class="['object-item',{selected:selectedObject?.schema===object.schema && selectedObject?.name===object.name && selectedObject?.type===object.type}]" :title="`${object.schema}.${object.name}`" :disabled="busy || exploring || !!connecting" @click="openObject(object)"><Icon :name="objectIcon(object.type)" :size="13" /><span>{{ object.name }}</span><Icon name="ChevronRight" :size="11" class="object-arrow" /></button></div></div></div></div><div v-if="!tree.length && !exploring" class="sidebar-empty">{{ objectSearch ? t('explorer.noMatches') : t('explorer.noObjects') }}</div></template><div v-else class="sidebar-empty"><Icon name="Unplug" :size="24" /><p>{{ t('explorer.connectHint') }}</p></div></div></template>
-      <div v-else class="connection-guide"><Icon name="Plug" :size="25" /><h3>{{ t('connections.all') }}<br />{{ t('connections.oneWorkspace') }}</h3><p>{{ t('connections.guide') }}</p><span><Icon name="KeyRound" :size="13" /> {{ t('connections.memoryOnly') }}</span></div>
-      <div class="sidebar-bottom"><span class="local-dot"></span><span>{{ t('nav.localWorkspace') }}</span><span class="version">v1.0</span></div>
+      <template v-if="sideMode === 'explorer'"
+        ><div class="sidebar-separator"></div>
+        <div class="sidebar-section-heading explorer-heading">
+          <span>{{ t('explorer.heading') }}</span><button
+            class="icon-button"
+            :title="t('explorer.refresh')"
+            :aria-label="t('explorer.refresh')"
+            :disabled="!sessionId || exploring || busy"
+            @click="refreshObjects"
+          >
+            <Icon
+              name="RefreshCw"
+              :size="14"
+              :class="{ spinning: exploring }"
+            />
+          </button>
+        </div>
+        <label class="explorer-search"
+          ><Icon
+            name="Search"
+            :size="14"
+          /><input
+            v-model="objectSearch"
+            :placeholder="t('explorer.searchPlaceholder')"
+            :aria-label="t('explorer.search')"
+          /><kbd>⌕</kbd></label
+        >
+        <div class="database-tree">
+          <template v-if="sessionId"
+            ><div
+              v-for="schema in tree"
+              :key="schema.name"
+              class="schema-group"
+            >
+              <button
+                class="schema-heading"
+                :aria-expanded="!closedSchemas.has(schema.name)"
+                @click="toggleSchema(schema.name)"
+              >
+                <Icon
+                  :name="
+                    closedSchemas.has(schema.name)
+                      ? 'ChevronRight'
+                      : 'ChevronDown'
+                  "
+                  :size="13"
+                /><Icon
+                  name="Database"
+                  :size="14"
+                /><strong>{{ schema.name }}</strong
+                ><span>{{ t('explorer.schema') }}</span>
+              </button>
+              <div v-if="!closedSchemas.has(schema.name)">
+                <div
+                  v-for="group in schema.groups"
+                  :key="group.type"
+                  class="object-group"
+                >
+                  <button
+                    class="object-group-heading"
+                    :aria-expanded="
+                      !closedGroups.has(`${schema.name}:${group.type}`)
+                    "
+                    @click="toggleGroup(`${schema.name}:${group.type}`)"
+                  >
+                    <Icon
+                      :name="
+                        closedGroups.has(`${schema.name}:${group.type}`)
+                          ? 'ChevronRight'
+                          : 'ChevronDown'
+                      "
+                      :size="12"
+                    /><Icon
+                      :name="objectIcon(group.type)"
+                      :size="14"
+                    /><span>{{ groupNames[group.type] || group.type }}</span
+                    ><small>{{ group.items.length }}</small>
+                  </button>
+                  <div
+                    v-if="!closedGroups.has(`${schema.name}:${group.type}`)"
+                    class="object-items"
+                  >
+                    <button
+                      v-for="object in group.items"
+                      :key="object.name"
+                      :class="[
+                        'object-item',
+                        {
+                          selected:
+                            selectedObject?.schema === object.schema &&
+                            selectedObject?.name === object.name &&
+                            selectedObject?.type === object.type,
+                        },
+                      ]"
+                      :title="`${object.schema}.${object.name}`"
+                      :disabled="busy || exploring || !!connecting"
+                      @click="openObject(object)"
+                    >
+                      <Icon
+                        :name="objectIcon(object.type)"
+                        :size="13"
+                      /><span>{{ object.name }}</span
+                      ><Icon
+                        name="ChevronRight"
+                        :size="11"
+                        class="object-arrow"
+                      />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div
+              v-if="!tree.length && !exploring"
+              class="sidebar-empty"
+            >
+              {{
+                objectSearch ? t('explorer.noMatches') : t('explorer.noObjects')
+              }}
+            </div></template
+          >
+          <div
+            v-else
+            class="sidebar-empty"
+          >
+            <Icon
+              name="Unplug"
+              :size="24"
+            />
+            <p>{{ t('explorer.connectHint') }}</p>
+          </div>
+        </div></template
+      >
+      <div
+        v-else
+        class="connection-guide"
+      >
+        <Icon
+          name="Plug"
+          :size="25"
+        />
+        <h3>
+          {{ t('connections.all') }}<br />{{ t('connections.oneWorkspace') }}
+        </h3>
+        <p>{{ t('connections.guide') }}</p>
+        <span
+          ><Icon
+            name="KeyRound"
+            :size="13"
+          />
+          {{ t('connections.memoryOnly') }}</span
+        >
+      </div>
+      <div class="sidebar-bottom">
+        <span class="local-dot"></span><span>{{ t('nav.localWorkspace') }}</span
+        ><span class="version">v1.0</span>
+      </div>
     </aside>
 
     <main class="main-workspace">
-      <header class="topbar"><div class="breadcrumbs"><button v-if="!sidebarOpen" class="icon-button" :aria-label="t('nav.showSidebar')" @click="sidebarOpen=true"><Icon name="PanelLeftOpen" :size="17" /></button><Icon name="FolderOpen" :size="15" /><span>{{ t('nav.workspace') }}</span><span class="breadcrumb-slash">/</span><strong>{{ showHistory ? t('nav.history') : selectedObject ? selectedObject.name : t('editor.title') }}</strong></div><div class="topbar-right"><div class="preference-controls"><label class="language-control"><Icon name="Languages" :size="14" /><select v-model="locale" :aria-label="t('settings.language')"><option value="cs">{{ t('settings.czechName') }}</option><option value="en">{{ t('settings.englishName') }}</option></select></label><button class="icon-button theme-toggle" :aria-label="t(theme==='dark' ? 'settings.light' : 'settings.dark')" :title="t(theme==='dark' ? 'settings.light' : 'settings.dark')" :aria-pressed="theme==='light'" @click="theme=theme==='dark' ? 'light' : 'dark'"><Icon :name="theme==='dark' ? 'Sun' : 'Moon'" :size="17" /></button></div><span v-if="!online" class="offline-tag"><Icon name="WifiOff" :size="13" />{{ t('common.offline') }}</span><button class="button subtle compact install-button" @click="install"><Icon name="ArrowDownToLine" :size="14" />{{ t('nav.install') }}</button><span class="topbar-divider"></span><span class="workspace-label"><span class="live-dot"></span>{{ t('nav.personal') }}</span></div></header>
-      <div v-if="updateReady" class="update-banner"><span>{{ t('status.update') }}</span><button class="icon-button" :aria-label="t('status.closeNotice')" @click="updateReady=false"><Icon name="X" :size="14" /></button></div>
-      <div v-if="!online" class="offline-banner"><Icon name="WifiOff" :size="16" />{{ t('status.offline') }}</div>
-      <div v-if="error" class="global-error" role="alert"><Icon name="CircleAlert" :size="17" /><span>{{ messageText(error) }}</span><button class="button subtle compact" @click="error=''; !active ? connections.length && requestConnect(connections[0]) : refreshObjects()">{{ t('common.retry') }}</button><button class="icon-button" :aria-label="t('status.closeError')" @click="error=''"><Icon name="X" :size="14" /></button></div>
+      <header class="topbar">
+        <div class="breadcrumbs">
+          <button
+            v-if="!sidebarOpen"
+            class="icon-button"
+            :aria-label="t('nav.showSidebar')"
+            @click="sidebarOpen = true"
+          >
+            <Icon
+              name="PanelLeftOpen"
+              :size="17"
+            /></button
+          ><Icon
+            name="FolderOpen"
+            :size="15"
+          /><span>{{ t('nav.workspace') }}</span
+          ><span class="breadcrumb-slash">/</span
+          ><strong>{{
+            showHistory
+              ? t('nav.history')
+              : selectedObject
+                ? selectedObject.name
+                : t('editor.title')
+          }}</strong>
+        </div>
+        <div class="topbar-right">
+          <div class="preference-controls">
+            <label class="language-control"
+              ><Icon
+                name="Languages"
+                :size="14"
+              /><select
+                v-model="locale"
+                :aria-label="t('settings.language')"
+              >
+                <option value="cs">{{ t('settings.czechName') }}</option>
+                <option value="en">{{ t('settings.englishName') }}</option>
+              </select></label
+            ><button
+              class="icon-button theme-toggle"
+              :aria-label="
+                t(theme === 'dark' ? 'settings.light' : 'settings.dark')
+              "
+              :title="t(theme === 'dark' ? 'settings.light' : 'settings.dark')"
+              :aria-pressed="theme === 'light'"
+              @click="theme = theme === 'dark' ? 'light' : 'dark'"
+            >
+              <Icon
+                :name="theme === 'dark' ? 'Sun' : 'Moon'"
+                :size="17"
+              />
+            </button>
+          </div>
+          <span
+            v-if="!online"
+            class="offline-tag"
+            ><Icon
+              name="WifiOff"
+              :size="13"
+            />{{ t('common.offline') }}</span
+          ><button
+            class="button subtle compact install-button"
+            @click="install"
+          >
+            <Icon
+              name="ArrowDownToLine"
+              :size="14"
+            />{{ t('nav.install') }}</button
+          ><span class="topbar-divider"></span
+          ><span class="workspace-label"
+            ><span class="live-dot"></span>{{ t('nav.personal') }}</span
+          >
+        </div>
+      </header>
+      <div
+        v-if="updateReady"
+        class="update-banner"
+      >
+        <span>{{ t('status.update') }}</span><button
+          class="icon-button"
+          :aria-label="t('status.closeNotice')"
+          @click="updateReady = false"
+        >
+          <Icon
+            name="X"
+            :size="14"
+          />
+        </button>
+      </div>
+      <div
+        v-if="!online"
+        class="offline-banner"
+      >
+        <Icon
+          name="WifiOff"
+          :size="16"
+        />{{ t('status.offline') }}
+      </div>
+      <div
+        v-if="error"
+        class="global-error"
+        role="alert"
+      >
+        <Icon
+          name="CircleAlert"
+          :size="17"
+        /><span>{{ messageText(error) }}</span
+        ><button
+          class="button subtle compact"
+          @click="
+            error = '';
+            !active
+              ? connections.length && requestConnect(connections[0])
+              : refreshObjects();
+          "
+        >
+          {{ t('common.retry') }}</button
+        ><button
+          class="icon-button"
+          :aria-label="t('status.closeError')"
+          @click="error = ''"
+        >
+          <Icon
+            name="X"
+            :size="14"
+          />
+        </button>
+      </div>
 
-      <section v-if="showHistory" class="history-page"><div class="page-heading"><div><div class="eyebrow">{{ t('history.eyebrow') }}</div><h1>{{ t('nav.history') }}<span class="heading-dot">.</span></h1><p>{{ t('history.subtitle') }}</p></div><button class="button secondary" :disabled="!history.length || busy" @click="clearHistory"><Icon name="Trash2" :size="15" />{{ t('history.clear') }}</button></div><div class="history-toolbar"><label class="explorer-search"><Icon name="Search" :size="15" /><input v-model="historySearch" :placeholder="t('history.searchPlaceholder')" :aria-label="t('history.search')" /></label><span>{{ t('history.count', { count:filteredHistory.length.toLocaleString(locale) }) }}</span></div><div class="history-list"><article v-for="item in filteredHistory" :key="item.id" class="history-entry"><Icon :name="item.status==='success' ? 'CircleCheck' : 'CircleAlert'" :class="item.status" :size="17" /><div><div class="history-entry-meta"><strong>{{ item.connectionName }}</strong><span>{{ new Date(item.createdAt).toLocaleString(locale) }}</span><span>{{ item.duration }} ms</span><span v-if="item.status==='success'">{{ item.rowCount }} {{ t('common.rows') }}</span></div><pre>{{ item.sql }}</pre><p v-if="item.error" class="error-text">{{ messageText(item.error) }}</p></div><button class="button subtle compact" :disabled="busy" @click="reuseHistory(item)">{{ t('history.openEditor') }}<Icon name="ArrowUpRight" :size="14" /></button></article><div v-if="!filteredHistory.length" class="result-empty"><Icon name="History" :size="32" /><h3>{{ historySearch ? t('history.noMatches') : t('history.firstQuery') }}</h3><p>{{ historySearch ? t('history.trySearch') : t('history.emptyHint') }}</p></div></div></section>
+      <section
+        v-if="showHistory"
+        class="history-page"
+      >
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">{{ t('history.eyebrow') }}</div>
+            <h1>{{ t('nav.history') }}<span class="heading-dot">.</span></h1>
+            <p>{{ t('history.subtitle') }}</p>
+          </div>
+          <button
+            class="button secondary"
+            :disabled="!history.length || busy"
+            @click="clearHistory"
+          >
+            <Icon
+              name="Trash2"
+              :size="15"
+            />{{ t('history.clear') }}
+          </button>
+        </div>
+        <div class="history-toolbar">
+          <label class="explorer-search"
+            ><Icon
+              name="Search"
+              :size="15" /><input
+              v-model="historySearch"
+              :placeholder="t('history.searchPlaceholder')"
+              :aria-label="t('history.search')" /></label
+          ><span>{{
+            t('history.count', {
+              count: filteredHistory.length.toLocaleString(locale),
+            })
+          }}</span>
+        </div>
+        <div class="history-list">
+          <article
+            v-for="item in filteredHistory"
+            :key="item.id"
+            class="history-entry"
+          >
+            <Icon
+              :name="item.status === 'success' ? 'CircleCheck' : 'CircleAlert'"
+              :class="item.status"
+              :size="17"
+            />
+            <div>
+              <div class="history-entry-meta">
+                <strong>{{ item.connectionName }}</strong><span>{{
+                  new Date(item.createdAt).toLocaleString(locale)
+                }}</span
+                ><span>{{ item.duration }} ms</span
+                ><span v-if="item.status === 'success'"
+                  >{{ item.rowCount }} {{ t('common.rows') }}</span
+                >
+              </div>
+              <pre>{{ item.sql }}</pre>
+              <p
+                v-if="item.error"
+                class="error-text"
+              >
+                {{ messageText(item.error) }}
+              </p>
+            </div>
+            <button
+              class="button subtle compact"
+              :disabled="busy"
+              @click="reuseHistory(item)"
+            >
+              {{ t('history.openEditor')
+              }}<Icon
+                name="ArrowUpRight"
+                :size="14"
+              />
+            </button>
+          </article>
+          <div
+            v-if="!filteredHistory.length"
+            class="result-empty"
+          >
+            <Icon
+              name="History"
+              :size="32"
+            />
+            <h3>
+              {{
+                historySearch ? t('history.noMatches') : t('history.firstQuery')
+              }}
+            </h3>
+            <p>
+              {{
+                historySearch ? t('history.trySearch') : t('history.emptyHint')
+              }}
+            </p>
+          </div>
+        </div>
+      </section>
 
       <template v-else>
-        <div class="page-heading workspace-heading"><div><div class="eyebrow"><span></span>{{ t('editor.eyebrow') }}</div><h1>{{ selectedObject ? selectedObject.name : t('editor.title') }}<span class="heading-dot">.</span></h1><p>{{ selectedObject ? `${selectedObject.schema} / ${groupNames[selectedObject.type] || selectedObject.type}` : t('editor.subtitle') }}</p></div><div v-if="active" class="active-connection-badge"><span :class="['connection-icon',active.type]">{{ dbLetter(active.type) }}</span><div><strong>{{ active.name }}</strong><small><span :class="sessionId ? 'live-dot' : 'disconnected-dot'"></span>{{ connecting ? t('common.connecting') : sessionId ? t('common.connected') : t('common.disconnected') }}<span>·</span>{{ dbName(active.type) }}</small></div><button class="icon-button" :disabled="busy || exploring || !!connecting" :aria-label="sessionId ? t('connections.disconnect') : t('connections.reconnect')" :title="sessionId ? t('connections.disconnectShort') : t('connections.reconnectShort')" @click="sessionId ? disconnect() : requestConnect(active)"><Icon :name="sessionId ? 'Unplug' : 'Plug'" :size="16" /></button></div><button v-else class="button secondary" :disabled="!!connecting" @click="sideMode='connections';sidebarOpen=true"><Icon :name="connecting ? 'LoaderCircle' : 'Plug'" :class="{spinning:!!connecting}" :size="16" />{{ connecting ? t('common.connecting') : t('connections.choose') }}</button></div>
+        <div class="page-heading workspace-heading">
+          <div>
+            <div class="eyebrow"><span></span>{{ t('editor.eyebrow') }}</div>
+            <h1>
+              {{ selectedObject ? selectedObject.name : t('editor.title')
+              }}<span class="heading-dot">.</span>
+            </h1>
+            <p>{{ objectSubtitle }}</p>
+          </div>
+          <div
+            v-if="active"
+            class="active-connection-badge"
+          >
+            <span :class="['connection-icon', active.type]">{{
+              dbLetter(active.type)
+            }}</span>
+            <div>
+              <strong>{{ active.name }}</strong><small
+                ><span
+                  :class="sessionId ? 'live-dot' : 'disconnected-dot'"
+                ></span
+                >{{
+                  connecting
+                    ? t('common.connecting')
+                    : sessionId
+                      ? t('common.connected')
+                      : t('common.disconnected')
+                }}<span>·</span>{{ dbName(active.type) }}</small
+              >
+            </div>
+            <button
+              class="icon-button"
+              :disabled="busy || exploring || !!connecting"
+              :aria-label="
+                sessionId
+                  ? t('connections.disconnect')
+                  : t('connections.reconnect')
+              "
+              :title="
+                sessionId
+                  ? t('connections.disconnectShort')
+                  : t('connections.reconnectShort')
+              "
+              @click="sessionId ? disconnect() : requestConnect(active)"
+            >
+              <Icon
+                :name="sessionId ? 'Unplug' : 'Plug'"
+                :size="16"
+              />
+            </button>
+          </div>
+          <button
+            v-else
+            class="button secondary"
+            :disabled="!!connecting"
+            @click="
+              sideMode = 'connections';
+              sidebarOpen = true;
+            "
+          >
+            <Icon
+              :name="connecting ? 'LoaderCircle' : 'Plug'"
+              :class="{ spinning: !!connecting }"
+              :size="16"
+            />{{
+              connecting ? t('common.connecting') : t('connections.choose')
+            }}
+          </button>
+        </div>
 
-        <section v-if="selectedObject" class="object-panel panel"><header class="panel-tabs"><button :class="{active:objectView==='structure'}" :disabled="exploring || busy || !!connecting" @click="loadObjectView('structure')"><Icon name="Columns3" :size="15" />{{ t('explorer.structure') }}<span v-if="loadedObjectViews.has('structure')">{{ objectDetails.columns.length }}</span></button><button :class="{active:objectView==='definition'}" :disabled="exploring || busy || !!connecting" @click="loadObjectView('definition')"><Icon name="Code2" :size="15" />{{ t('explorer.definition') }}</button><template v-if="selectedObject.type==='TABLE'"><button v-for="view in ['triggers','indexes']" :key="view" :class="{active:objectView===view}" :disabled="exploring || busy || !!connecting" @click="loadObjectView(view)"><Icon :name="view==='triggers'?'Zap':'KeyRound'" :size="15" />{{ t(view==='triggers'?'explorer.triggers':'explorer.indexes') }}<span v-if="loadedObjectViews.has(view)">{{ objectDetails[view].length }}</span></button></template><div class="spacer"></div><button v-if="canReadObject" class="button primary compact" :disabled="exploring || busy" @click="previewObject()"><Icon name="Table2" :size="14" />{{ t('explorer.showData') }}</button><button class="icon-button" :aria-label="t('explorer.closeObject')" @click="selectedObject=null"><Icon name="X" :size="15" /></button></header><div v-if="exploring" class="result-empty"><Icon name="LoaderCircle" class="spinning" :size="28" /><p>{{ t('explorer.loading') }}</p></div><div v-else-if="objectLoadError" class="result-empty"><p class="error-text" role="alert">{{ messageText(objectLoadError) }}</p><button class="button secondary" @click="loadObjectView(objectView)">{{ t('common.retry') }}</button></div><TableObjects v-else-if="objectView==='triggers' || objectView==='indexes'" :kind="objectView" :items="objectDetails[objectView] || []" @open="openObject" /><ObjectStructure v-else-if="objectView==='structure' && objectDetails && (objectDetails.columns.length || canReadObject)" :columns="objectDetails.columns" :comment="objectDetails.comment" :comments-supported="objectDetails.commentsSupported!==false" /><div v-else-if="objectView==='structure'" class="result-empty"><Icon :name="objectIcon(selectedObject.type)" :size="30" /><h3>{{ t('explorer.noColumns') }}</h3><p>{{ t('explorer.definitionHint') }}</p><button class="button secondary" :disabled="exploring || busy || !!connecting" @click="loadObjectView('definition')">{{ t('explorer.showDefinition') }}</button></div><div v-else class="definition-view"><button class="button subtle compact" :disabled="!objectDetails?.definition" @click="copyDefinition"><Icon name="Copy" :size="14" />{{ t('common.copy') }}</button><pre><code v-html="definitionHtml"></code></pre></div></section>
+        <section
+          v-if="selectedObject"
+          class="object-panel panel"
+        >
+          <header class="panel-tabs">
+            <button
+              :class="{ active: objectView === 'structure' }"
+              :disabled="exploring || busy || !!connecting"
+              @click="loadObjectView('structure')"
+            >
+              <Icon
+                name="Columns3"
+                :size="15"
+              />{{ t('explorer.structure')
+              }}<span v-if="loadedObjectViews.has('structure')">{{
+                objectDetails.columns.length
+              }}</span></button
+            ><button
+              :class="{ active: objectView === 'definition' }"
+              :disabled="exploring || busy || !!connecting"
+              @click="loadObjectView('definition')"
+            >
+              <Icon
+                name="Code2"
+                :size="15"
+              />{{ t('explorer.definition') }}</button
+            ><template v-if="selectedObject.type === 'TABLE'"
+              ><button
+                v-for="view in ['triggers', 'indexes']"
+                :key="view"
+                :class="{ active: objectView === view }"
+                :disabled="exploring || busy || !!connecting"
+                @click="loadObjectView(view)"
+              >
+                <Icon
+                  :name="view === 'triggers' ? 'Zap' : 'KeyRound'"
+                  :size="15"
+                />{{
+                  t(
+                    view === 'triggers'
+                      ? 'explorer.triggers'
+                      : 'explorer.indexes',
+                  )
+                }}<span v-if="loadedObjectViews.has(view)">{{
+                  objectDetails[view].length
+                }}</span>
+              </button></template
+            >
+            <div class="spacer"></div>
+            <button
+              v-if="canReadObject"
+              class="button primary compact"
+              :disabled="exploring || busy"
+              @click="previewObject()"
+            >
+              <Icon
+                name="Table2"
+                :size="14"
+              />{{ t('explorer.showData') }}</button
+            ><button
+              class="icon-button"
+              :aria-label="t('explorer.closeObject')"
+              @click="selectedObject = null"
+            >
+              <Icon
+                name="X"
+                :size="15"
+              />
+            </button>
+          </header>
+          <div
+            v-if="exploring"
+            class="result-empty"
+          >
+            <Icon
+              name="LoaderCircle"
+              class="spinning"
+              :size="28"
+            />
+            <p>{{ t('explorer.loading') }}</p>
+          </div>
+          <div
+            v-else-if="objectLoadError"
+            class="result-empty"
+          >
+            <p
+              class="error-text"
+              role="alert"
+            >
+              {{ messageText(objectLoadError) }}
+            </p>
+            <button
+              class="button secondary"
+              @click="loadObjectView(objectView)"
+            >
+              {{ t('common.retry') }}
+            </button>
+          </div>
+          <TableObjects
+            v-else-if="objectView === 'triggers' || objectView === 'indexes'"
+            :kind="objectView"
+            :items="objectDetails[objectView] || []"
+            @open="openObject"
+          /><ObjectStructure
+            v-else-if="
+              objectView === 'structure' &&
+              objectDetails &&
+              (objectDetails.columns.length || canReadObject)
+            "
+            :columns="objectDetails.columns"
+            :comment="objectDetails.comment"
+            :comments-supported="objectDetails.commentsSupported !== false"
+          />
+          <div
+            v-else-if="objectView === 'structure'"
+            class="result-empty"
+          >
+            <Icon
+              :name="objectIcon(selectedObject.type)"
+              :size="30"
+            />
+            <h3>{{ t('explorer.noColumns') }}</h3>
+            <p>{{ t('explorer.definitionHint') }}</p>
+            <button
+              class="button secondary"
+              :disabled="exploring || busy || !!connecting"
+              @click="loadObjectView('definition')"
+            >
+              {{ t('explorer.showDefinition') }}
+            </button>
+          </div>
+          <div
+            v-else
+            class="definition-view"
+          >
+            <button
+              class="button subtle compact"
+              :disabled="!objectDetails?.definition"
+              @click="copyDefinition"
+            >
+              <Icon
+                name="Copy"
+                :size="14"
+              />{{ t('common.copy') }}
+            </button>
+            <pre><code v-html="definitionHtml"></code></pre>
+          </div>
+        </section>
 
         <template v-else>
-          <section class="editor-panel panel"><div class="query-tabs" role="tablist" :aria-label="t('editor.tabs')"><div v-for="item in tabs" :key="item.id" :class="['query-tab',{active:currentTabId===item.id}]"><button role="tab" :aria-selected="currentTabId===item.id" :disabled="busy" @click="currentTabId=item.id"><Icon name="FileCode2" :size="14" />{{ t('editor.tab', { number:item.id }) }}<span v-if="item.sql" class="unsaved-dot" :title="t('editor.savedLocally')"></span></button><button class="tab-close" :disabled="busy" :aria-label="t('editor.closeNamed', { name: t('editor.tab', { number:item.id }) })" @click="closeTab(item.id)"><Icon name="X" :size="12" /></button></div><button class="icon-button new-tab-button" :disabled="busy" :aria-label="t('editor.newQuery')" :title="t('editor.newTab')" @click="newTab()"><Icon name="Plus" :size="16" /></button><div class="spacer"></div><span class="editor-dialect">{{ dbName(active?.type) || 'SQL' }}</span></div>
-          <div class="editor-toolbar"><div class="run-controls"><button class="button primary run-button" :disabled="!sessionId || busy || exploring || !!connecting || !tab.sql.trim()" @click="run()"><Icon :name="busy ? 'LoaderCircle' : 'Play'" :class="{spinning:busy}" :size="14" :fill="busy ? 'none' : 'currentColor'" />{{ busy ? scriptProgress ? t('editor.scriptProgress',scriptProgress) : t('editor.running') : t('editor.run') }}<kbd v-if="!busy">Ctrl ↵</kbd></button><button v-if="!busy" class="button secondary compact" :disabled="!sessionId || exploring || !!connecting || !tab.sql.trim()" :title="t('editor.runCurrent')" :aria-label="t('editor.runCurrent')" @click="runCurrent">F8</button><button v-if="!busy" class="button secondary compact" :disabled="!sessionId || exploring || !!connecting || !tab.sql.trim()" :title="t('editor.runFromLine')" :aria-label="t('editor.runFromLine')" @click="runScript">F9</button><button v-if="busy" class="button secondary compact" @click="cancelQuery"><Icon name="Square" :size="12" />{{ t('editor.cancel') }}</button><span v-else class="selection-hint">{{ t('editor.selectionHint') }}</span></div><div class="editor-toolbar-right"><label class="row-limit">{{ t('editor.limit') }}<select v-model.number="rowLimit" :aria-label="t('editor.resultLimit')"><option v-for="limit in [100,1000,10000]" :key="limit" :value="limit">{{ t('results.rowCount', { count:limit.toLocaleString(locale) }) }}</option></select></label><span class="toolbar-divider"></span><span v-if="active?.readOnly" class="readonly-label"><Icon name="ShieldCheck" :size="13" />{{ t('editor.readOnly') }}</span><span v-else-if="active" class="write-label">{{ t('editor.autoCommit') }}</span></div></div>
-          <SqlEditor :key="tab.id" ref="editor" v-model="tab.sql" :disabled="busy" @run="run()" @run-current="runCurrent" @run-script="runScript" />
+          <section class="editor-panel panel">
+            <div
+              class="query-tabs"
+              role="tablist"
+              :aria-label="t('editor.tabs')"
+            >
+              <div
+                v-for="item in tabs"
+                :key="item.id"
+                :class="['query-tab', { active: currentTabId === item.id }]"
+              >
+                <button
+                  role="tab"
+                  :aria-selected="currentTabId === item.id"
+                  :disabled="busy"
+                  @click="currentTabId = item.id"
+                >
+                  <Icon
+                    name="FileCode2"
+                    :size="14"
+                  />{{ t('editor.tab', { number: item.id })
+                  }}<span
+                    v-if="item.sql"
+                    class="unsaved-dot"
+                    :title="t('editor.savedLocally')"
+                  ></span></button
+                ><button
+                  class="tab-close"
+                  :disabled="busy"
+                  :aria-label="
+                    t('editor.closeNamed', {
+                      name: t('editor.tab', { number: item.id }),
+                    })
+                  "
+                  @click="closeTab(item.id)"
+                >
+                  <Icon
+                    name="X"
+                    :size="12"
+                  />
+                </button>
+              </div>
+              <button
+                class="icon-button new-tab-button"
+                :disabled="busy"
+                :aria-label="t('editor.newQuery')"
+                :title="t('editor.newTab')"
+                @click="newTab()"
+              >
+                <Icon
+                  name="Plus"
+                  :size="16"
+                />
+              </button>
+              <div class="spacer"></div>
+              <span class="editor-dialect">{{
+                dbName(active?.type) || 'SQL'
+              }}</span>
+            </div>
+            <div class="editor-toolbar">
+              <div class="run-controls">
+                <button
+                  class="button primary run-button"
+                  :disabled="
+                    !sessionId ||
+                    busy ||
+                    exploring ||
+                    !!connecting ||
+                    !tab.sql.trim()
+                  "
+                  @click="run()"
+                >
+                  <Icon
+                    :name="busy ? 'LoaderCircle' : 'Play'"
+                    :class="{ spinning: busy }"
+                    :size="14"
+                    :fill="busy ? 'none' : 'currentColor'"
+                  />{{
+                    busy
+                      ? scriptProgress
+                        ? t('editor.scriptProgress', scriptProgress)
+                        : t('editor.running')
+                      : t('editor.run')
+                  }}<kbd v-if="!busy">Ctrl ↵</kbd></button
+                ><button
+                  v-if="!busy"
+                  class="button secondary compact"
+                  :disabled="
+                    !sessionId || exploring || !!connecting || !tab.sql.trim()
+                  "
+                  :title="t('editor.runCurrent')"
+                  :aria-label="t('editor.runCurrent')"
+                  @click="runCurrent"
+                >
+                  F8</button
+                ><button
+                  v-if="!busy"
+                  class="button secondary compact"
+                  :disabled="
+                    !sessionId || exploring || !!connecting || !tab.sql.trim()
+                  "
+                  :title="t('editor.runFromLine')"
+                  :aria-label="t('editor.runFromLine')"
+                  @click="runScript"
+                >
+                  F9</button
+                ><button
+                  v-if="busy"
+                  class="button secondary compact"
+                  @click="cancelQuery"
+                >
+                  <Icon
+                    name="Square"
+                    :size="12"
+                  />{{ t('editor.cancel') }}</button
+                ><span
+                  v-else
+                  class="selection-hint"
+                  >{{ t('editor.selectionHint') }}</span
+                >
+              </div>
+              <div class="editor-toolbar-right">
+                <label class="row-limit"
+                  >{{ t('editor.limit')
+                  }}<select
+                    v-model.number="rowLimit"
+                    :aria-label="t('editor.resultLimit')"
+                  >
+                    <option
+                      v-for="limit in [100, 1000, 10000]"
+                      :key="limit"
+                      :value="limit"
+                    >
+                      {{
+                        t('results.rowCount', {
+                          count: limit.toLocaleString(locale),
+                        })
+                      }}
+                    </option>
+                  </select></label
+                ><span class="toolbar-divider"></span
+                ><span
+                  v-if="active?.readOnly"
+                  class="readonly-label"
+                  ><Icon
+                    name="ShieldCheck"
+                    :size="13"
+                  />{{ t('editor.readOnly') }}</span
+                ><span
+                  v-else-if="active"
+                  class="write-label"
+                  >{{ t('editor.autoCommit') }}</span
+                >
+              </div>
+            </div>
+            <SqlEditor
+              :key="tab.id"
+              ref="editor"
+              v-model="tab.sql"
+              :disabled="busy"
+              @run="run()"
+              @run-current="runCurrent"
+              @run-script="runScript"
+            />
           </section>
-          <section class="results-panel panel"><header class="panel-tabs"><button :class="{active:resultView==='results'}" @click="resultView='results'"><Icon name="Table2" :size="15" />{{ t('results.title') }}<span v-if="tab.result?.columns.length">{{ tab.result.rows.length }}</span></button><button :class="{active:resultView==='log'}" @click="resultView='log'"><Icon name="Terminal" :size="15" />{{ t('results.log') }}<span>{{ history.length }}</span><span v-if="tab.error" class="error-indicator"></span></button><div class="spacer"></div><span v-if="tab.result && !busy && !tab.error" class="query-success"><Icon name="CircleCheck" :size="13" />{{ t('results.completed') }}</span><span v-if="busy" class="query-running"><Icon name="LoaderCircle" :size="13" class="spinning" />{{ scriptProgress ? t('editor.scriptProgress',scriptProgress) : t('results.running') }}</span><button class="icon-button" :title="t('results.allHistory')" :aria-label="t('results.allHistory')" @click="showHistory=true"><Icon name="History" :size="15" /></button></header><div v-if="tab.error && resultView==='results'" class="query-error" :class="{'with-result':!!tab.result}" role="alert"><Icon name="CircleAlert" :size="24" /><h3>{{ t('results.failed') }}</h3><pre>{{ messageText(tab.error) }}</pre><span>{{ tab.result ? t('editor.lastSuccessful') : t('results.errorHint') }}</span></div><DataGrid v-if="resultView==='results' && (!tab.error || tab.result)" :result="tab.result" :loading="busy || initializing" /><div v-else-if="resultView==='log'" class="execution-log"><div v-for="item in history.slice(0,100)" :key="item.id" class="log-line"><span class="log-time">{{ new Date(item.createdAt).toLocaleTimeString(locale) }}</span><Icon :name="item.status==='success' ? 'CircleCheck' : 'CircleAlert'" :class="item.status" :size="14" /><div><pre>{{ item.sql }}</pre><span>{{ item.connectionName }}<span class="dot-separator">·</span>{{ item.duration }} ms<span class="dot-separator">·</span>{{ item.error ? messageText(item.error) : t('results.rowCount', { count:item.rowCount }) }}</span></div><button class="icon-button" :disabled="busy" :aria-label="t('history.openLog')" :title="t('history.openEditor')" @click="reuseHistory(item)"><Icon name="ArrowUpRight" :size="14" /></button></div><div v-if="!history.length" class="result-empty"><Icon name="Terminal" :size="26" /><p>{{ t('history.empty') }}</p></div></div></section>
+          <section class="results-panel panel">
+            <header class="panel-tabs">
+              <button
+                :class="{ active: resultView === 'results' }"
+                @click="resultView = 'results'"
+              >
+                <Icon
+                  name="Table2"
+                  :size="15"
+                />{{ t('results.title')
+                }}<span v-if="tab.result?.columns.length">{{
+                  tab.result.rows.length
+                }}</span></button
+              ><button
+                :class="{ active: resultView === 'log' }"
+                @click="resultView = 'log'"
+              >
+                <Icon
+                  name="Terminal"
+                  :size="15"
+                />{{ t('results.log') }}<span>{{ history.length }}</span
+                ><span
+                  v-if="tab.error"
+                  class="error-indicator"
+                ></span>
+              </button>
+              <div class="spacer"></div>
+              <span
+                v-if="tab.result && !busy && !tab.error"
+                class="query-success"
+                ><Icon
+                  name="CircleCheck"
+                  :size="13"
+                />{{ t('results.completed') }}</span
+              ><span
+                v-if="busy"
+                class="query-running"
+                ><Icon
+                  name="LoaderCircle"
+                  :size="13"
+                  class="spinning"
+                />{{
+                  scriptProgress
+                    ? t('editor.scriptProgress', scriptProgress)
+                    : t('results.running')
+                }}</span
+              ><button
+                class="icon-button"
+                :title="t('results.allHistory')"
+                :aria-label="t('results.allHistory')"
+                @click="showHistory = true"
+              >
+                <Icon
+                  name="History"
+                  :size="15"
+                />
+              </button>
+            </header>
+            <div
+              v-if="tab.error && resultView === 'results'"
+              class="query-error"
+              :class="{ 'with-result': !!tab.result }"
+              role="alert"
+            >
+              <Icon
+                name="CircleAlert"
+                :size="24"
+              />
+              <h3>{{ t('results.failed') }}</h3>
+              <pre>{{ messageText(tab.error) }}</pre>
+              <span>{{
+                tab.result ? t('editor.lastSuccessful') : t('results.errorHint')
+              }}</span>
+            </div>
+            <DataGrid
+              v-if="resultView === 'results' && (!tab.error || tab.result)"
+              :result="tab.result"
+              :loading="busy || initializing"
+            />
+            <div
+              v-else-if="resultView === 'log'"
+              class="execution-log"
+            >
+              <div
+                v-for="item in history.slice(0, 100)"
+                :key="item.id"
+                class="log-line"
+              >
+                <span class="log-time">{{
+                  new Date(item.createdAt).toLocaleTimeString(locale)
+                }}</span><Icon
+                  :name="
+                    item.status === 'success' ? 'CircleCheck' : 'CircleAlert'
+                  "
+                  :class="item.status"
+                  :size="14"
+                />
+                <div>
+                  <pre>{{ item.sql }}</pre>
+                  <span
+                    >{{ item.connectionName
+                    }}<span class="dot-separator">·</span
+                    >{{ item.duration }} ms<span class="dot-separator">·</span
+                    >{{
+                      item.error
+                        ? messageText(item.error)
+                        : t('results.rowCount', { count: item.rowCount })
+                    }}</span
+                  >
+                </div>
+                <button
+                  class="icon-button"
+                  :disabled="busy"
+                  :aria-label="t('history.openLog')"
+                  :title="t('history.openEditor')"
+                  @click="reuseHistory(item)"
+                >
+                  <Icon
+                    name="ArrowUpRight"
+                    :size="14"
+                  />
+                </button>
+              </div>
+              <div
+                v-if="!history.length"
+                class="result-empty"
+              >
+                <Icon
+                  name="Terminal"
+                  :size="26"
+                />
+                <p>{{ t('history.empty') }}</p>
+              </div>
+            </div>
+          </section>
         </template>
       </template>
-      <QueryActivity :session-id="sessionId" :connection-name="active?.name" @closed="activityClosed" />
-      <footer class="statusbar"><div><span :class="sessionId ? 'live-dot' : 'disconnected-dot'"></span><span>{{ sessionId ? t('status.ready') : connecting ? t('common.connecting') : t('status.noConnection') }}</span><span class="statusbar-separator">/</span><span>{{ active && sessionId ? t('status.objectCount', { database: dbName(active.type), count: objects.length }) : t('status.chooseConnection') }}</span></div><div><Icon name="ShieldCheck" :size="12" /><span>{{ t('status.private') }}</span><span class="statusbar-separator">/</span><span class="status-brand">SQLDB</span></div></footer>
+      <QueryActivity
+        :session-id="sessionId"
+        :connection-name="active?.name"
+        @closed="activityClosed"
+      />
+      <footer class="statusbar">
+        <div>
+          <span :class="sessionId ? 'live-dot' : 'disconnected-dot'"></span
+          ><span>{{
+            sessionId
+              ? t('status.ready')
+              : connecting
+                ? t('common.connecting')
+                : t('status.noConnection')
+          }}</span
+          ><span class="statusbar-separator">/</span
+          ><span>{{
+            active && sessionId
+              ? t('status.objectCount', {
+                  database: dbName(active.type),
+                  count: objects.length,
+                })
+              : t('status.chooseConnection')
+          }}</span>
+        </div>
+        <div>
+          <Icon
+            name="ShieldCheck"
+            :size="12"
+          /><span>{{ t('status.private') }}</span
+          ><span class="statusbar-separator">/</span
+          ><span class="status-brand">SQLDB</span>
+        </div>
+      </footer>
     </main>
-    <ConnectionModal v-if="modalOpen" :profile="editProfile" @close="modalOpen=false" @saved="saved" />
-    <dialog ref="passwordDialog" class="modal password-modal" aria-labelledby="password-title" @close="password='';pendingConnection=null" @cancel.prevent="!connecting && passwordDialog.close()"><header class="modal-heading"><span class="modal-symbol"><Icon name="KeyRound" :size="23" /></span><button class="icon-button" :disabled="!!connecting" :aria-label="t('common.close')" @click="passwordDialog.close();password=''" ><Icon name="X" /></button></header><h2 id="password-title">{{ t('connection.connectTitle') }}</h2><p class="muted">{{ pendingConnection?.name }} · {{ pendingConnection?.username }}@{{ pendingConnection?.host }}</p><form @submit.prevent="connect(pendingConnection,password,rememberPassword)"><label class="field">{{ t('connection.password') }}<input v-model="password" type="password" autocomplete="current-password" maxlength="10000" autofocus :disabled="!!connecting" /></label><label class="check-field"><input v-model="rememberPassword" type="checkbox" :disabled="!!connecting" /> {{ t('connection.savePassword') }}</label><p class="field-help">{{ t(rememberPassword?'connection.passwordStorageHelp':'connection.passwordSession') }}</p><p v-if="passwordError" class="error-message" role="alert">{{ messageText(passwordError) }}</p><footer class="modal-footer"><button type="button" class="button secondary" :disabled="!!connecting" @click="passwordDialog.close();password=''">{{ t('common.cancel') }}</button><button class="button primary" :disabled="!!connecting"><Icon :name="connecting ? 'LoaderCircle' : 'Plug'" :class="{spinning:!!connecting}" :size="15" />{{ connecting ? t('common.connecting') : t('common.connect') }}</button></footer></form></dialog>
-    <dialog ref="helpDialog" class="modal help-modal" aria-labelledby="help-title"><header class="modal-heading"><span class="modal-symbol"><Icon name="Database" :size="23" /></span><button class="icon-button" :aria-label="t('common.close')" @click="helpDialog.close()"><Icon name="X" /></button></header><h2 id="help-title">{{ t('help.welcome') }}<span class="heading-dot">.</span></h2><p>{{ t('help.subtitle') }}</p><div class="help-section"><h3>{{ t('help.startTitle') }}</h3><p>{{ t('help.start') }}</p><h3>{{ t('help.sqlTitle') }}</h3><p><kbd>Ctrl + Enter</kbd> {{ t('help.sql') }}</p><p><kbd>F8</kbd> {{ t('help.f8') }} <kbd>F9</kbd> {{ t('help.f9') }}</p><h3>{{ t('help.installTitle') }}</h3><p>{{ t('help.install') }} <code>npm run build</code> {{ t('help.and') }} <code>npm start</code>.</p><h3>{{ t('help.localTitle') }}</h3><p>{{ t('help.local') }} <code>data/</code>{{ t('help.logPrivacy') }}</p></div><footer class="modal-footer"><button class="button primary" @click="helpDialog.close()">{{ t('help.begin') }}<Icon name="ArrowUpRight" :size="15" /></button></footer></dialog>
-    <Transition name="toast"><div v-if="toast" class="toast-message" role="status"><Icon name="CircleCheck" :size="17" />{{ t(toast.key,toast.params) }}</div></Transition>
+    <ConnectionModal
+      v-if="modalOpen"
+      :profile="editProfile"
+      @close="modalOpen = false"
+      @saved="saved"
+    />
+    <dialog
+      ref="passwordDialog"
+      class="modal password-modal"
+      aria-labelledby="password-title"
+      @close="
+        password = '';
+        pendingConnection = null;
+      "
+      @cancel.prevent="!connecting && passwordDialog.close()"
+    >
+      <header class="modal-heading">
+        <span class="modal-symbol"
+          ><Icon
+            name="KeyRound"
+            :size="23" /></span
+        ><button
+          class="icon-button"
+          :disabled="!!connecting"
+          :aria-label="t('common.close')"
+          @click="
+            passwordDialog.close();
+            password = '';
+          "
+        >
+          <Icon name="X" />
+        </button>
+      </header>
+      <h2 id="password-title">{{ t('connection.connectTitle') }}</h2>
+      <p class="muted">
+        {{ pendingConnection?.name }} · {{ pendingConnection?.username }}@{{
+          pendingConnection?.host
+        }}
+      </p>
+      <form
+        @submit.prevent="connect(pendingConnection, password, rememberPassword)"
+      >
+        <label class="field"
+          >{{ t('connection.password')
+          }}<input
+            v-model="password"
+            type="password"
+            autocomplete="current-password"
+            maxlength="10000"
+            autofocus
+            :disabled="!!connecting" /></label
+        ><label class="check-field"
+          ><input
+            v-model="rememberPassword"
+            type="checkbox"
+            :disabled="!!connecting"
+          />
+          {{ t('connection.savePassword') }}</label
+        >
+        <p class="field-help">
+          {{
+            t(
+              rememberPassword
+                ? 'connection.passwordStorageHelp'
+                : 'connection.passwordSession',
+            )
+          }}
+        </p>
+        <p
+          v-if="passwordError"
+          class="error-message"
+          role="alert"
+        >
+          {{ messageText(passwordError) }}
+        </p>
+        <footer class="modal-footer">
+          <button
+            type="button"
+            class="button secondary"
+            :disabled="!!connecting"
+            @click="
+              passwordDialog.close();
+              password = '';
+            "
+          >
+            {{ t('common.cancel') }}</button><button
+            class="button primary"
+            :disabled="!!connecting"
+          >
+            <Icon
+              :name="connecting ? 'LoaderCircle' : 'Plug'"
+              :class="{ spinning: !!connecting }"
+              :size="15"
+            />{{ connecting ? t('common.connecting') : t('common.connect') }}
+          </button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog
+      ref="helpDialog"
+      class="modal help-modal"
+      aria-labelledby="help-title"
+    >
+      <header class="modal-heading">
+        <span class="modal-symbol"
+          ><Icon
+            name="Database"
+            :size="23" /></span
+        ><button
+          class="icon-button"
+          :aria-label="t('common.close')"
+          @click="helpDialog.close()"
+        >
+          <Icon name="X" />
+        </button>
+      </header>
+      <h2 id="help-title">
+        {{ t('help.welcome') }}<span class="heading-dot">.</span>
+      </h2>
+      <p>{{ t('help.subtitle') }}</p>
+      <div class="help-section">
+        <h3>{{ t('help.startTitle') }}</h3>
+        <p>{{ t('help.start') }}</p>
+        <h3>{{ t('help.sqlTitle') }}</h3>
+        <p><kbd>Ctrl + Enter</kbd> {{ t('help.sql') }}</p>
+        <p><kbd>F8</kbd> {{ t('help.f8') }} <kbd>F9</kbd> {{ t('help.f9') }}</p>
+        <h3>{{ t('help.installTitle') }}</h3>
+        <p>
+          {{ t('help.install') }} <code>npm run build</code> {{ t('help.and') }}
+          <code>npm start</code>.
+        </p>
+        <h3>{{ t('help.localTitle') }}</h3>
+        <p>
+          {{ t('help.local') }} <code>data/</code>{{ t('help.logPrivacy') }}
+        </p>
+      </div>
+      <footer class="modal-footer">
+        <button
+          class="button primary"
+          @click="helpDialog.close()"
+        >
+          {{ t('help.begin')
+          }}<Icon
+            name="ArrowUpRight"
+            :size="15"
+          />
+        </button>
+      </footer>
+    </dialog>
+    <Transition name="toast"
+      ><div
+        v-if="toast"
+        class="toast-message"
+        role="status"
+      >
+        <Icon
+          name="CircleCheck"
+          :size="17"
+        />{{ t(toast.key, toast.params) }}
+      </div></Transition
+    >
   </div>
 </template>

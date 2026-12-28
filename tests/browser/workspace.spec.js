@@ -1,79 +1,198 @@
 import { test, expect } from './fixtures';
 
-test('actual SQLite query, filtering, CSV, explorer, SQL errors and history', async ({page}) => {
-  const errors=[]; page.on('pageerror',error=>errors.push(error.message));
-  await page.goto('/');
-  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-  await expect(page.getByRole('cell',{name:'Anna Nováková',exact:true})).toBeVisible();
-  await page.getByRole('textbox',{name:'Filtrovat výsledky',exact:true}).fill('Brno');
-  await expect(page.getByRole('cell',{name:'Brno',exact:true})).toHaveCount(2);
-  const download=page.waitForEvent('download'); await page.getByRole('button',{name:'Exportovat',exact:true}).click();
-  expect((await download).suggestedFilename()).toMatch(/\.csv$/);
-  await page.getByRole('button',{name:'customers',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'customers.'})).toBeVisible();
-  await expect(page.getByRole('cell',{name:'NOT NULL',exact:true})).toHaveCount(4);
-  await page.getByRole('button',{name:'Definice',exact:true}).click();
-  await expect(page.locator('.definition-view pre')).toContainText('CREATE TABLE customers');
-  await page.getByRole('button',{name:'Zobrazit data',exact:true}).click();
-  await expect(page.getByRole('cell',{name:'Anna Nováková',exact:true})).toBeVisible();
-  await page.getByRole('textbox',{name:'SQL editor',exact:true}).fill('SELECT missing_column FROM customers;');
-  await page.getByRole('textbox',{name:'SQL editor',exact:true}).press('Control+Enter');
-  await expect(page.getByRole('heading',{name:'Dotaz se nepodařilo provést'})).toBeVisible();
-  await page.getByRole('button',{name:'Historie SQL',exact:true}).click();
-  await expect(page.locator('.history-entry').first()).toContainText('missing_column');
-  await page.screenshot({path:'test-results/history.png',fullPage:true});
-  expect(errors).toEqual([]);
-});
+test(
+  'actual SQLite query, filtering, CSV, explorer, ' +
+    'SQL errors and ' +
+    'history',
+  async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await expect(
+      page.getByRole('cell', { name: 'Anna Nováková', exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole('textbox', { name: 'Filtrovat výsledky', exact: true })
+      .fill('Brno');
+    await expect(
+      page.getByRole('cell', { name: 'Brno', exact: true }),
+    ).toHaveCount(2);
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Exportovat', exact: true }).click();
+    expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+    await page.getByRole('button', { name: 'customers', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'customers.' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('cell', { name: 'NOT NULL', exact: true }),
+    ).toHaveCount(4);
+    await page.getByRole('button', { name: 'Definice', exact: true }).click();
+    await expect(page.locator('.definition-view pre')).toContainText(
+      'CREATE TABLE customers',
+    );
+    await page
+      .getByRole('button', { name: 'Zobrazit data', exact: true })
+      .click();
+    await expect(
+      page.getByRole('cell', { name: 'Anna Nováková', exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole('textbox', { name: 'SQL editor', exact: true })
+      .fill('SELECT missing_column FROM customers;');
+    await page
+      .getByRole('textbox', { name: 'SQL editor', exact: true })
+      .press('Control+Enter');
+    await expect(
+      page.getByRole('heading', { name: 'Dotaz se nepodařilo provést' }),
+    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Historie SQL', exact: true })
+      .click();
+    await expect(page.locator('.history-entry').first()).toContainText(
+      'missing_column',
+    );
+    await page.screenshot({ path: 'test-results/history.png', fullPage: true });
+    expect(errors).toEqual([]);
+  },
+);
 
-test('connection form validates and saves real profiles without passwords', async ({page}) => {
-  await page.goto('/'); await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-  await page.getByRole('button',{name:'Nové připojení',exact:true}).click();
-  await page.getByRole('textbox',{name:'Název připojení',exact:true}).fill('Test PostgreSQL');
-  await page.getByRole('textbox',{name:'Databáze',exact:true}).fill('example');
-  await page.getByRole('textbox',{name:'Uživatelské jméno',exact:true}).fill('reader');
-  await page.getByRole('button',{name:'Uložit připojení',exact:true}).click();
-  await expect(page.getByRole('dialog')).not.toBeVisible();
-  await page.getByRole('button',{name:/Test PostgreSQL PostgreSQL/}).click();
-  await expect(page.getByRole('heading',{name:'Připojit k databázi'})).toBeVisible();
-  await page.getByRole('button',{name:'Zrušit',exact:true}).click();
-  const profiles=await (await page.request.get('/api/connections')).json();
-  const profile=profiles.find(p=>p.name==='Test PostgreSQL'); expect(profile.password).toBeUndefined();
-  await page.request.delete(`/api/connections/${profile.id}`,{data:{}});
-});
-
-test('Oracle Thick profile can be saved and reopened with its client directory', async ({page}) => {
-  await page.goto('/'); await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-  await page.getByRole('button',{name:'Nové připojení',exact:true}).click();
-  await page.getByRole('textbox',{name:'Název připojení',exact:true}).fill('Test Oracle Thick');
-  await page.locator('.database-option.oracle').click();
-  await page.getByRole('textbox',{name:'Service name',exact:true}).fill('testservice');
-  await page.getByRole('textbox',{name:'Uživatelské jméno',exact:true}).fill('reader');
-  await page.getByLabel('Režim Oracle',{exact:true}).selectOption('thick');
-  await page.getByRole('textbox',{name:'Složka knihoven Oracle Clientu',exact:true}).fill('C:\\Oracle\\client');
-  await page.getByRole('button',{name:'Uložit připojení',exact:true}).click();
-  await expect(page.getByRole('dialog')).not.toBeVisible();
-  const profiles=await (await page.request.get('/api/connections')).json();
-  const profile=profiles.find(p=>p.name==='Test Oracle Thick');
-  try {
-    expect(profile.oracleMode).toBe('thick'); expect(profile.oracleClientLibDir).toBe('C:\\Oracle\\client');
+test(
+  'connection form validates and saves real ' +
+    'profiles without ' +
+    'passwords',
+  async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Nové připojení', exact: true })
+      .click();
+    await page
+      .getByRole('textbox', { name: 'Název připojení', exact: true })
+      .fill('Test PostgreSQL');
+    await page
+      .getByRole('textbox', { name: 'Databáze', exact: true })
+      .fill('example');
+    await page
+      .getByRole('textbox', { name: 'Uživatelské jméno', exact: true })
+      .fill('reader');
+    await page
+      .getByRole('button', { name: 'Uložit připojení', exact: true })
+      .click();
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+    await page
+      .getByRole('button', { name: /Test PostgreSQL PostgreSQL/ })
+      .click();
+    await expect(
+      page.getByRole('heading', { name: 'Připojit k databázi' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Zrušit', exact: true }).click();
+    const profiles = await (await page.request.get('/api/connections')).json();
+    const profile = profiles.find((p) => p.name === 'Test PostgreSQL');
     expect(profile.password).toBeUndefined();
-    await page.getByRole('button',{name:'Správa připojení',exact:true}).click();
-    await page.getByRole('button',{name:'Upravit Test Oracle Thick',exact:true}).click();
-    await expect(page.getByLabel('Režim Oracle',{exact:true})).toHaveValue('thick');
-    await expect(page.getByRole('textbox',{name:'Složka knihoven Oracle Clientu',exact:true})).toHaveValue('C:\\Oracle\\client');
-  } finally { if(profile) await page.request.delete(`/api/connections/${profile.id}`,{data:{}}); }
-});
+    await page.request.delete(`/api/connections/${profile.id}`, { data: {} });
+  },
+);
 
-test('Oracle explorer shows collapsed categories, empty types and object definitions', async ({page}) => {
-  const profile={id:'oracle-catalog-ui',name:'Oracle catalog UI',type:'oracle',host:'db.example.test',port:1521,database:'service',username:'APP',readOnly:true,ssl:false};
-  const catalog=[{schema:'APP',name:'T_CUSTOMERS',type:'TABLE'},{schema:'APP',name:'V_CUSTOMERS',type:'VIEW'},{schema:'APP',name:'TRG_CUSTOMERS',type:'TRIGGER'},{schema:'APP',name:'CUSTOMER_TYPE',type:'TYPE BODY'}];
-  await page.route('**/api/connections',async route=>{
-    const response=await route.fetch(); const profiles=await response.json();
-    await route.fulfill({json:[...profiles,profile]});
-  });
-  await page.route('**/api/connections/oracle-catalog-ui/connect',route=>route.fulfill({json:{sessionId:'oracle-catalog-session',profile}}));
-  await page.route('**/api/sessions/oracle-catalog-session/objects',route=>route.fulfill({json:catalog}));
-  const trigger=`CREATE TRIGGER TRG_CUSTOMERS BEFORE INSERT ON T_CUSTOMERS
+test(
+  'Oracle Thick profile can be saved and reopened ' +
+    'with its client ' +
+    'directory',
+  async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Nové připojení', exact: true })
+      .click();
+    await page
+      .getByRole('textbox', { name: 'Název připojení', exact: true })
+      .fill('Test Oracle Thick');
+    await page.locator('.database-option.oracle').click();
+    await page
+      .getByRole('textbox', { name: 'Service name', exact: true })
+      .fill('testservice');
+    await page
+      .getByRole('textbox', { name: 'Uživatelské jméno', exact: true })
+      .fill('reader');
+    await page
+      .getByLabel('Režim Oracle', { exact: true })
+      .selectOption('thick');
+    await page
+      .getByRole('textbox', {
+        name: 'Složka knihoven Oracle Clientu',
+        exact: true,
+      })
+      .fill('C:\\Oracle\\client');
+    await page
+      .getByRole('button', { name: 'Uložit připojení', exact: true })
+      .click();
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+    const profiles = await (await page.request.get('/api/connections')).json();
+    const profile = profiles.find((p) => p.name === 'Test Oracle Thick');
+    try {
+      expect(profile.oracleMode).toBe('thick');
+      expect(profile.oracleClientLibDir).toBe('C:\\Oracle\\client');
+      expect(profile.password).toBeUndefined();
+      await page
+        .getByRole('button', { name: 'Správa připojení', exact: true })
+        .click();
+      await page
+        .getByRole('button', { name: 'Upravit Test Oracle Thick', exact: true })
+        .click();
+      await expect(
+        page.getByLabel('Režim Oracle', { exact: true }),
+      ).toHaveValue('thick');
+      await expect(
+        page.getByRole('textbox', {
+          name: 'Složka knihoven Oracle Clientu',
+          exact: true,
+        }),
+      ).toHaveValue('C:\\Oracle\\client');
+    } finally {
+      if (profile)
+        await page.request.delete(`/api/connections/${profile.id}`, {
+          data: {},
+        });
+    }
+  },
+);
+
+test(
+  'Oracle explorer shows collapsed categories, ' +
+    'empty types and object ' +
+    'definitions',
+  async ({ page }) => {
+    const profile = {
+      id: 'oracle-catalog-ui',
+      name: 'Oracle catalog UI',
+      type: 'oracle',
+      host: 'db.example.test',
+      port: 1521,
+      database: 'service',
+      username: 'APP',
+      readOnly: true,
+      ssl: false,
+    };
+    const catalog = [
+      { schema: 'APP', name: 'T_CUSTOMERS', type: 'TABLE' },
+      { schema: 'APP', name: 'V_CUSTOMERS', type: 'VIEW' },
+      { schema: 'APP', name: 'TRG_CUSTOMERS', type: 'TRIGGER' },
+      { schema: 'APP', name: 'CUSTOMER_TYPE', type: 'TYPE BODY' },
+    ];
+    await page.route('**/api/connections', async (route) => {
+      const response = await route.fetch();
+      const profiles = await response.json();
+      await route.fulfill({ json: [...profiles, profile] });
+    });
+    await page.route('**/api/connections/oracle-catalog-ui/connect', (route) =>
+      route.fulfill({ json: { sessionId: 'oracle-catalog-session', profile } }),
+    );
+    await page.route(
+      '**/api/sessions/oracle-catalog-session/objects',
+      (route) => route.fulfill({ json: catalog }),
+    );
+    const trigger = `CREATE TRIGGER TRG_CUSTOMERS BEFORE INSERT ON T_CUSTOMERS
 FOR EACH ROW
 DECLARE
   v_count NUMBER := 42;
@@ -84,59 +203,150 @@ BEGIN
   END IF;
 EXCEPTION WHEN OTHERS THEN RAISE;
 END;`;
-  await page.route('**/api/sessions/oracle-catalog-session/details',route=>route.fulfill({json:{columns:[],definition:route.request().postDataJSON().type==='TRIGGER'?trigger:`CREATE ${route.request().postDataJSON().type} ${route.request().postDataJSON().name}`}}));
-  await page.goto('/'); await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-  await page.getByRole('button',{name:/Oracle catalog UI Oracle/}).click();
-  await page.getByRole('button',{name:'Připojit',exact:true}).click();
-  for(const name of ['Pohledy 1','Triggery 1','Typy 0','Těla typů 1','Balíčky 0','Synonyma 0']) {
-    await expect(page.getByRole('button',{name,exact:true})).toHaveAttribute('aria-expanded','false');
-  }
-  await page.getByRole('button',{name:'Pohledy 1',exact:true}).click();
-  await expect(page.getByRole('button',{name:'V_CUSTOMERS',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Triggery 1',exact:true}).click();
-  await page.getByRole('button',{name:'TRG_CUSTOMERS',exact:true}).click();
-  await expect(page.locator('.definition-view pre')).toContainText('CREATE TRIGGER TRG_CUSTOMERS');
-  const definition=page.locator('.definition-view pre');
-  await expect(definition).toHaveText(trigger);
-  await expect(definition.locator('.syntax-keyword').filter({hasText:/^EXCEPTION$/})).toBeVisible();
-  await expect(definition.locator('.syntax-number')).toHaveText('42');
-  await expect(definition.locator('.syntax-comment')).toContainText('Keep the original text');
-  await expect(definition.locator('.syntax-string')).toHaveText("q'[don't SELECT <img src=x onerror=alert(1)>]'");
-  await expect(definition.locator('img')).toHaveCount(0);
-  const color=await definition.locator('.syntax-keyword').first().evaluate(element=>getComputedStyle(element).color);
-  await page.getByRole('button',{name:'Světlý režim',exact:true}).click();
-  expect(await definition.locator('.syntax-keyword').first().evaluate(element=>getComputedStyle(element).color)).not.toBe(color);
-  await expect(definition).toHaveText(trigger);
-  await page.getByRole('button',{name:'Těla typů 1',exact:true}).click();
-  await page.getByRole('button',{name:'CUSTOMER_TYPE',exact:true}).click();
-  await expect(page.locator('.definition-view pre')).toContainText('CREATE TYPE BODY CUSTOMER_TYPE');
-});
+    await page.route(
+      '**/api/sessions/oracle-catalog-session/details',
+      (route) =>
+        route.fulfill({
+          json: {
+            columns: [],
+            definition:
+              route.request().postDataJSON().type === 'TRIGGER'
+                ? trigger
+                : 'CREATE ' +
+                  route.request().postDataJSON().type +
+                  ' ' +
+                  route.request().postDataJSON().name,
+          },
+        }),
+    );
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await page
+      .getByRole('button', { name: /Oracle catalog UI Oracle/ })
+      .click();
+    await page.getByRole('button', { name: 'Připojit', exact: true }).click();
+    for (const name of [
+      'Pohledy 1',
+      'Triggery 1',
+      'Typy 0',
+      'Těla typů 1',
+      'Balíčky 0',
+      'Synonyma 0',
+    ]) {
+      await expect(
+        page.getByRole('button', { name, exact: true }),
+      ).toHaveAttribute('aria-expanded', 'false');
+    }
+    await page.getByRole('button', { name: 'Pohledy 1', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'V_CUSTOMERS', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Triggery 1', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'TRG_CUSTOMERS', exact: true })
+      .click();
+    await expect(page.locator('.definition-view pre')).toContainText(
+      'CREATE TRIGGER TRG_CUSTOMERS',
+    );
+    const definition = page.locator('.definition-view pre');
+    await expect(definition).toHaveText(trigger);
+    await expect(
+      definition.locator('.syntax-keyword').filter({ hasText: /^EXCEPTION$/ }),
+    ).toBeVisible();
+    await expect(definition.locator('.syntax-number')).toHaveText('42');
+    await expect(definition.locator('.syntax-comment')).toContainText(
+      'Keep the original text',
+    );
+    await expect(definition.locator('.syntax-string')).toHaveText(
+      "q'[don't SELECT <img src=x onerror=alert(1)>]'",
+    );
+    await expect(definition.locator('img')).toHaveCount(0);
+    const color = await definition
+      .locator('.syntax-keyword')
+      .first()
+      .evaluate((element) => getComputedStyle(element).color);
+    await page
+      .getByRole('button', { name: 'Světlý režim', exact: true })
+      .click();
+    expect(
+      await definition
+        .locator('.syntax-keyword')
+        .first()
+        .evaluate((element) => getComputedStyle(element).color),
+    ).not.toBe(color);
+    await expect(definition).toHaveText(trigger);
+    await page
+      .getByRole('button', { name: 'Těla typů 1', exact: true })
+      .click();
+    await page
+      .getByRole('button', { name: 'CUSTOMER_TYPE', exact: true })
+      .click();
+    await expect(page.locator('.definition-view pre')).toContainText(
+      'CREATE TYPE BODY CUSTOMER_TYPE',
+    );
+  },
+);
 
-test('PWA registration, manifest and offline editor are available', async ({page,context}) => {
-  await page.goto('/'); await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
-  const manifest=await (await page.request.get('/manifest.webmanifest')).json();
-  expect(manifest.display).toBe('standalone'); expect(manifest.icons.some(i=>i.sizes==='512x512')).toBe(true);
-  await page.getByRole('textbox',{name:'SQL editor',exact:true}).fill('-- offline draft\nSELECT 42;');
-  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('sqldb-tabs'))).toContain('offline draft');
+test('PWA registration, manifest and offline editor are available', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  const manifest = await (
+    await page.request.get('/manifest.webmanifest')
+  ).json();
+  expect(manifest.display).toBe('standalone');
+  expect(manifest.icons.some((i) => i.sizes === '512x512')).toBe(true);
+  await page
+    .getByRole('textbox', { name: 'SQL editor', exact: true })
+    .fill('-- offline draft\nSELECT 42;');
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('sqldb-tabs')))
+    .toContain('offline draft');
   await page.reload();
-  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
-  await context.setOffline(true); await page.reload();
-  await expect(page.getByRole('textbox',{name:'SQL editor',exact:true})).toHaveValue('-- offline draft\nSELECT 42;');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
+  await page.reload();
+  await expect(
+    page.getByRole('textbox', { name: 'SQL editor', exact: true }),
+  ).toHaveValue('-- offline draft\nSELECT 42;');
   await expect(page.locator('.offline-banner')).toBeVisible();
-  await page.getByRole('textbox',{name:'SQL editor',exact:true}).fill('SELECT 43;');
-  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('sqldb-tabs'))).toContain('SELECT 43;');
+  await page
+    .getByRole('textbox', { name: 'SQL editor', exact: true })
+    .fill('SELECT 43;');
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('sqldb-tabs')))
+    .toContain('SELECT 43;');
   await context.setOffline(false);
 });
 
-test('desktop and mobile layouts fit their viewport', async ({page}) => {
-  await page.setViewportSize({width:1440,height:1000}); await page.goto('/');
+test('desktop and mobile layouts fit their viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-  await page.screenshot({path:'test-results/desktop.png',fullPage:true});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.setViewportSize({width:390,height:844});
-  await page.getByRole('button',{name:'Skrýt postranní panel',exact:true}).click();
-  await expect(page.getByRole('textbox',{name:'SQL editor',exact:true})).toBeVisible();
-  await page.screenshot({path:'test-results/mobile.png',fullPage:true});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/desktop.png', fullPage: true });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByRole('button', { name: 'Skrýt postranní panel', exact: true })
+    .click();
+  await expect(
+    page.getByRole('textbox', { name: 'SQL editor', exact: true }),
+  ).toBeVisible();
+  await page.screenshot({ path: 'test-results/mobile.png', fullPage: true });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 });

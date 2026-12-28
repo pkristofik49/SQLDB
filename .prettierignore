@@ -1,0 +1,12 @@
+node_modules/
+dist/
+data/
+.tools/
+test-results/
+playwright-report/
+package-lock.json
+public/
+*.log
+*.zip
+node-shasums.txt
+start.ps1

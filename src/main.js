@@ -12,5 +12,9 @@ import './activity.css';
 import './structure.css';
 import { registerSW } from 'virtual:pwa-register';
 
-registerSW({ onNeedRefresh() { window.dispatchEvent(new Event('sqldb-update')); } });
+registerSW({
+  onNeedRefresh() {
+    window.dispatchEvent(new Event('sqldb-update'));
+  },
+});
 createApp(App).mount('#app');

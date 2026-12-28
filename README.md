@@ -1,16 +1,22 @@
 # SQLDB
 
-Databázový workspace ve Vue 3 v češtině a angličtině, se světlým a tmavým vzhledem. Procházení Oracle, PostgreSQL a SQLite, SQL editor a instalace na plochu jako PWA. Součástí je skutečná ukázková SQLite databáze e-shopu s tabulkami, pohledy, indexy a triggerem.
+Databázový workspace ve Vue 3 v češtině a angličtině, se světlým a tmavým
+vzhledem. Procházení Oracle, PostgreSQL a SQLite, SQL editor a instalace na
+plochu jako PWA. Součástí je skutečná ukázková SQLite databáze e-shopu s
+tabulkami, pohledy, indexy a triggerem.
 
 ## Spuštění
 
-Vyžaduje **Node.js 24 LTS** a npm. Na Windows můžete v adresáři projektu spustit:
+Vyžaduje **Node.js 24 LTS** a npm. Na Windows můžete v adresáři projektu
+spustit:
 
 ```powershell
 .\start.ps1
 ```
 
-Skript použije systémový Node.js nebo přenosný runtime v `.tools/`, doinstaluje chybějící závislosti a sestaví i spustí aplikaci. Runtime v `.tools/` je lokální pomůcka tohoto pracovního prostoru a nepatří do verzovaných souborů.
+Skript použije systémový Node.js nebo přenosný runtime v `.tools/`, doinstaluje
+chybějící závislosti a sestaví i spustí aplikaci. Runtime v `.tools/` je lokální
+pomůcka tohoto pracovního prostoru a nepatří do verzovaných souborů.
 
 Ruční spuštění na libovolném podporovaném systému:
 
@@ -20,7 +26,9 @@ npm run build
 npm start
 ```
 
-Otevřete **http://127.0.0.1:3001**. Při prvním spuštění server vytvoří složku `data/` a ukázkovou databázi. Rozhraní se připojí k ukázkovému e-shopu v režimu čtení. Pokud je v editoru výchozí ukázkový dotaz, také ho spustí.
+Otevřete **http://127.0.0.1:3001**. Při prvním spuštění server vytvoří složku
+`data/` a ukázkovou databázi. Rozhraní se připojí k ukázkovému e-shopu v režimu
+čtení. Pokud je v editoru výchozí ukázkový dotaz, také ho spustí.
 
 Vývoj s automatickým obnovením:
 
@@ -28,97 +36,280 @@ Vývoj s automatickým obnovením:
 npm run dev
 ```
 
-Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu serveru na portu 3001. Na Windows lze použít také `./start.ps1 -Dev`.
+Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu serveru na
+portu 3001. Na Windows lze použít také `./start.ps1 -Dev`.
 
 ## Funkce
 
-- Vytváření, úpravy a odstranění uložených připojení. Volitelné šifrované uložení hesla a automatické použití při dalším připojení.
-- PostgreSQL, Oracle v režimech Thin / Thick a SQLite přes vestavěný `node:sqlite`.
-- SQL editor se zvýrazněním syntaxe, záložkami a automatickým uložením rozepsaných dotazů v aktuálním prohlížeči.
-- `Ctrl+Enter` / `Cmd+Enter` spustí označený text, případně celý obsah editoru. Jedno spuštění přijímá jeden SQL příkaz nebo celý PL/SQL blok.
-- `F8` spustí pouze příkaz pod kurzorem, i když zabírá více řádků. `F9` postupně spustí všechny příkazy od **začátku aktuálního řádku** do konce editoru. Obě akce mají také tlačítko v liště editoru.
-- Výsledky SELECT i DML s RETURNING zachovávají pořadí a duplicitní názvy sloupců. Prázdný SELECT stále zobrazí hlavičky.
-- Filtrování a řazení načtených řádků, stránkování a export filtrovaného výsledku do CSV, JSON, XML nebo Excelu (.xlsx).
-- Nastavitelný limit 100 / 1 000 / 10 000 načtených řádků s indikací zkrácení. Filtr, řazení a exporty pracují s načtenou částí výsledku.
-- Průzkumník schémat a objektů se sloupci, úplnými datovými typy včetně rozměru, primárními klíči, NULL a výchozími hodnotami. Oracle a PostgreSQL zobrazují také komentář tabulky/pohledu nad strukturou a komentáře jednotlivých sloupců. Tlačítko Zobrazit data připraví a spustí SELECT.
-- Definice tabulek, pohledů, triggerů, funkcí, procedur, indexů a Oracle packages podle možností a oprávnění databáze. Definice otevřené z průzkumníku mají zvýraznění SQL a PL/SQL syntaxe, včetně komentářů, řetězců, klíčových slov a datových typů, ve světlém i tmavém režimu. Kopírování zachovává původní text definice.
-- Trvalý log posledních 500 SQL příkazů včetně chyb, délky běhu a počtu řádků. Dotaz lze z historie znovu otevřít.
-- Spodní stavové pole s aktuálním SQL a dobou běhu, včetně interních metadatových dotazů aplikace. Kliknutím se otevře celý příkaz a vázané parametry.
-- Výchozí režim pouze pro čtení, volitelné zápisy s automatickým potvrzením, ukončení připojení při dlouhém dotazu.
+- Vytváření, úpravy a odstranění uložených připojení. Volitelné šifrované
+  uložení hesla a automatické použití při dalším připojení.
+- PostgreSQL, Oracle v režimech Thin / Thick a SQLite přes vestavěný
+  `node:sqlite`.
+- SQL editor se zvýrazněním syntaxe, záložkami a automatickým uložením
+  rozepsaných dotazů v aktuálním prohlížeči.
+- `Ctrl+Enter` / `Cmd+Enter` spustí označený text, případně celý obsah editoru.
+  Jedno spuštění přijímá jeden SQL příkaz nebo celý PL/SQL blok.
+- `F8` spustí pouze příkaz pod kurzorem, i když zabírá více řádků. `F9` postupně
+  spustí všechny příkazy od **začátku aktuálního řádku** do konce editoru. Obě
+  akce mají také tlačítko v liště editoru.
+- Výsledky SELECT i DML s RETURNING zachovávají pořadí a duplicitní názvy
+  sloupců. Prázdný SELECT stále zobrazí hlavičky.
+- Filtrování a řazení načtených řádků, stránkování a export filtrovaného
+  výsledku do CSV, JSON, XML nebo Excelu (.xlsx).
+- Nastavitelný limit 100 / 1 000 / 10 000 načtených řádků s indikací zkrácení.
+  Filtr, řazení a exporty pracují s načtenou částí výsledku.
+- Průzkumník schémat a objektů se sloupci, úplnými datovými typy včetně rozměru,
+  primárními klíči, NULL a výchozími hodnotami. Oracle a PostgreSQL zobrazují
+  také komentář tabulky/pohledu nad strukturou a komentáře jednotlivých sloupců.
+  Tlačítko Zobrazit data připraví a spustí SELECT.
+- Definice tabulek, pohledů, triggerů, funkcí, procedur, indexů a Oracle
+  packages podle možností a oprávnění databáze. Definice otevřené z průzkumníku
+  mají zvýraznění SQL a PL/SQL syntaxe, včetně komentářů, řetězců, klíčových
+  slov a datových typů, ve světlém i tmavém režimu. Kopírování zachovává původní
+  text definice.
+- Trvalý log posledních 500 SQL příkazů včetně chyb, délky běhu a počtu řádků.
+  Dotaz lze z historie znovu otevřít.
+- Spodní stavové pole s aktuálním SQL a dobou běhu, včetně interních
+  metadatových dotazů aplikace. Kliknutím se otevře celý příkaz a vázané
+  parametry.
+- Výchozí režim pouze pro čtení, volitelné zápisy s automatickým potvrzením,
+  ukončení připojení při dlouhém dotazu.
 - Responzivní rozhraní a instalovatelná PWA s lokálními fonty a ikonami.
 
 ## Datové typy a komentáře ve struktuře
 
-Záložky **Struktura** a **Definice** se načítají samostatně až při otevření. U tabulek za nimi následují **Triggery** a **Indexy**, které zobrazují pouze objekty náležející vybrané tabulce. Seznam triggerů obsahuje název, schéma, stav a dostupná metadata spuštění; seznam indexů typ, jedinečnost, vazbu na primární klíč a uspořádané sloupce či výrazy. Kliknutí na název nebo šipku otevře definici vybraného triggeru/indexu. Seznamy se načítají až při prvním otevření příslušné záložky a jejich SQL se objevuje ve spodní aktivitě.
+Záložky **Struktura** a **Definice** se načítají samostatně až při otevření. U
+tabulek za nimi následují **Triggery** a **Indexy**, které zobrazují pouze
+objekty náležející vybrané tabulce. Seznam triggerů obsahuje název, schéma, stav
+a dostupná metadata spuštění; seznam indexů typ, jedinečnost, vazbu na primární
+klíč a uspořádané sloupce či výrazy. Kliknutí na název nebo šipku otevře
+definici vybraného triggeru/indexu. Seznamy se načítají až při prvním otevření
+příslušné záložky a jejich SQL se objevuje ve spodní aktivitě.
 
-Tabulky a pohledy se otevírají na struktuře, PL/SQL objekty a ostatní objekty bez tabulkových dat přímo na definici. Otevření struktury nenačítá DDL; definice u Oracle nenačítá sloupce ani komentáře. Úspěšně načtená záložka zůstává v paměti po dobu otevření objektu a přepnutí zpět neprovádí nové dotazy. Opětovné otevření objektu načte čerstvá metadata. Pokud načtení selže, lze ho zopakovat bez ztráty ostatních načtených záložek.
+Tabulky a pohledy se otevírají na struktuře, PL/SQL objekty a ostatní objekty
+bez tabulkových dat přímo na definici. Otevření struktury nenačítá DDL; definice
+u Oracle nenačítá sloupce ani komentáře. Úspěšně načtená záložka zůstává v
+paměti po dobu otevření objektu a přepnutí zpět neprovádí nové dotazy. Opětovné
+otevření objektu načte čerstvá metadata. Pokud načtení selže, lze ho zopakovat
+bez ztráty ostatních načtených záložek.
 
-API `/api/sessions/:id/details` přijímá v těle požadavku `view: "structure"`, `"definition"`, `"triggers"` nebo `"indexes"` a vrací pouze odpovídající část detailu. Poslední dvě možnosti jsou dostupné jen pro `type: "TABLE"`. Bez `view` zvolí stejnou výchozí záložku jako rozhraní. PostgreSQL sestavuje definici tabulky z metadat sloupců, proto je pro toto zobrazení načte, ale vynechá komentáře.
+API `/api/sessions/:id/details` přijímá v těle požadavku `view: "structure"`,
+`"definition"`, `"triggers"` nebo `"indexes"` a vrací pouze odpovídající část
+detailu. Poslední dvě možnosti jsou dostupné jen pro `type: "TABLE"`. Bez `view`
+zvolí stejnou výchozí záložku jako rozhraní. PostgreSQL sestavuje definici
+tabulky z metadat sloupců, proto je pro toto zobrazení načte, ale vynechá
+komentáře.
 
-Oracle načítá seznamy z `ALL_TRIGGERS`, `ALL_INDEXES`, `ALL_IND_COLUMNS` a `ALL_IND_EXPRESSIONS`, PostgreSQL z katalogů `pg_trigger` a `pg_index`. SQLite používá `sqlite_schema` a tabulkové funkce `pragma_index_list` / `pragma_index_xinfo`; zobrazuje i automatické indexy unikátních a primárních klíčů. Ty nemají samostatnou uloženou definici a jsou označeny **Automatický index**. Výrazový klíč SQLite bez pojmenovaného sloupce je v seznamu označen `(expression)`; úplný výraz explicitního indexu je dostupný v jeho definici. SQLite nemá samostatná katalogová pole pro událost a časování triggeru, proto v seznamu zůstávají prázdná.
+Oracle načítá seznamy z `ALL_TRIGGERS`, `ALL_INDEXES`, `ALL_IND_COLUMNS` a
+`ALL_IND_EXPRESSIONS`, PostgreSQL z katalogů `pg_trigger` a `pg_index`. SQLite
+používá `sqlite_schema` a tabulkové funkce `pragma_index_list` /
+`pragma_index_xinfo`; zobrazuje i automatické indexy unikátních a primárních
+klíčů. Ty nemají samostatnou uloženou definici a jsou označeny **Automatický
+index**. Výrazový klíč SQLite bez pojmenovaného sloupce je v seznamu označen
+`(expression)`; úplný výraz explicitního indexu je dostupný v jeho definici.
+SQLite nemá samostatná katalogová pole pro událost a časování triggeru, proto v
+seznamu zůstávají prázdná.
 
-U Oracle se zobrazuje například `VARCHAR2(100 CHAR)`, `VARCHAR2(100 BYTE)`, `NVARCHAR2(100)` nebo `NUMBER(12,2)`. Délka se řídí deklarovanou znakovou či bajtovou sémantikou, nikoli odhadem podle velikosti uložených dat; názvy typů zůstávají podle databáze. Rozměry vycházejí z [ALL_TAB_COLUMNS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_TAB_COLUMNS.html), komentáře z [ALL_TAB_COMMENTS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_TAB_COMMENTS.html) a [ALL_COL_COMMENTS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_COL_COMMENTS.html). Stejné zobrazení platí pro materializované pohledy.
+U Oracle se zobrazuje například `VARCHAR2(100 CHAR)`, `VARCHAR2(100 BYTE)`,
+`NVARCHAR2(100)` nebo `NUMBER(12,2)`. Délka se řídí deklarovanou znakovou či
+bajtovou sémantikou, nikoli odhadem podle velikosti uložených dat; názvy typů
+zůstávají podle databáze. Rozměry vycházejí z
+[ALL_TAB_COLUMNS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_TAB_COLUMNS.html),
+komentáře z
+[ALL_TAB_COMMENTS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_TAB_COMMENTS.html)
+a
+[ALL_COL_COMMENTS](https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/ALL_COL_COMMENTS.html).
+Stejné zobrazení platí pro materializované pohledy.
 
-PostgreSQL používá `format_type` pro úplný typ a katalogové funkce `obj_description` / `col_description` pro komentáře. Chybějící komentář objektu se označí **Bez komentáře.**, u sloupce se zobrazí pomlčka. Víceřádkové komentáře zachovávají zalomení. SQLite zachovává typ deklarovaný v databázi, ale protože nemá samostatná katalogová metadata komentářů, panel a sloupec komentářů se u něj nezobrazují.
+PostgreSQL používá `format_type` pro úplný typ a katalogové funkce
+`obj_description` / `col_description` pro komentáře. Chybějící komentář objektu
+se označí **Bez komentáře.**, u sloupce se zobrazí pomlčka. Víceřádkové
+komentáře zachovávají zalomení. SQLite zachovává typ deklarovaný v databázi, ale
+protože nemá samostatná katalogová metadata komentářů, panel a sloupec komentářů
+se u něj nezobrazují.
 
 ## Uložení hesla
 
-Pro Oracle a PostgreSQL lze zaškrtnout **Uložit heslo** při vytváření nebo úpravě připojení, případně při zadávání hesla v přihlašovacím dialogu. Bez zaškrtnutí se nové heslo neukládá. V přihlašovacím dialogu se heslo uloží až po úspěšném připojení. Příští připojení s uloženým heslem proběhne bez opětovného zadávání; při chybě se otevře dialog pro opravu hesla.
+Pro Oracle a PostgreSQL lze zaškrtnout **Uložit heslo** při vytváření nebo
+úpravě připojení, případně při zadávání hesla v přihlašovacím dialogu. Bez
+zaškrtnutí se nové heslo neukládá. V přihlašovacím dialogu se heslo uloží až po
+úspěšném připojení. Příští připojení s uloženým heslem proběhne bez opětovného
+zadávání; při chybě se otevře dialog pro opravu hesla.
 
-Při úpravě profilu zůstává pole hesla prázdné: ponechání prázdného pole zachová původní uložené heslo, vyplnění ho nahradí. Odškrtnutí **Uložit heslo** a uložení profilu heslo odstraní. Změna typu databáze, serveru, portu, databáze, uživatele nebo nastavení SSL vyžaduje nové zadání hesla pro jeho další uložení. SQLite tuto volbu nepotřebuje.
+Při úpravě profilu zůstává pole hesla prázdné: ponechání prázdného pole zachová
+původní uložené heslo, vyplnění ho nahradí. Odškrtnutí **Uložit heslo** a
+uložení profilu heslo odstraní. Změna typu databáze, serveru, portu, databáze,
+uživatele nebo nastavení SSL vyžaduje nové zadání hesla pro jeho další uložení.
+SQLite tuto volbu nepotřebuje.
 
-Hesla jsou v samostatné tabulce `credentials` v lokální databázi `data/sqldb.sqlite`, šifrovaná pomocí AES-256-GCM přes vestavěné [Node.js crypto](https://nodejs.org/docs/latest-v24.x/api/crypto.html). Náhodný klíč se při prvním uložení vytvoří v souboru `data/credentials.key` (při `SQLDB_DATA_DIR` ve zvolené složce dat). Pro přenos uložených hesel zálohujte databázi i tento klíč. Přístup k celé složce dat umožňuje také použití hesel; šifrování chrání samostatnou kopii databáze, nikoli celý počítač s dostupným klíčem. Složka `data/` není součástí Gitu. Při ztrátě klíče obnovte jeho původní soubor nebo zadejte heslo bez uložení.
+Hesla jsou v samostatné tabulce `credentials` v lokální databázi
+`data/sqldb.sqlite`, šifrovaná pomocí AES-256-GCM přes vestavěné
+[Node.js crypto](https://nodejs.org/docs/latest-v24.x/api/crypto.html). Náhodný
+klíč se při prvním uložení vytvoří v souboru `data/credentials.key` (při
+`SQLDB_DATA_DIR` ve zvolené složce dat). Pro přenos uložených hesel zálohujte
+databázi i tento klíč. Přístup k celé složce dat umožňuje také použití hesel;
+šifrování chrání samostatnou kopii databáze, nikoli celý počítač s dostupným
+klíčem. Složka `data/` není součástí Gitu. Při ztrátě klíče obnovte jeho původní
+soubor nebo zadejte heslo bez uložení.
 
-API vrací pouze příznak `hasSavedPassword`, nikoli uložené heslo či šifrovaný obsah. Heslo se neukládá do localStorage ani neposílá do SQL aktivity.
+API vrací pouze příznak `hasSavedPassword`, nikoli uložené heslo či šifrovaný
+obsah. Heslo se neukládá do localStorage ani neposílá do SQL aktivity.
 
 ## Stav právě prováděného SQL
 
-Nad spodním stavovým řádkem je pole **Aktivita databáze**. Zobrazuje skutečný SQL příkaz hlášený databázovým procesem, rozlišuje **Uživatelský dotaz / Interní SQL** a průběžně ukazuje dobu běhu. Zahrnuje načítání katalogu objektů, sloupců a definic i explicitní nastavení a transakční operace aplikace. Načítání i odesílání výsledků je součástí sledované operace.
+Nad spodním stavovým řádkem je pole **Aktivita databáze**. Zobrazuje skutečný
+SQL příkaz hlášený databázovým procesem, rozlišuje **Uživatelský dotaz / Interní
+SQL** a průběžně ukazuje dobu běhu. Zahrnuje načítání katalogu objektů, sloupců
+a definic i explicitní nastavení a transakční operace aplikace. Načítání i
+odesílání výsledků je součástí sledované operace.
 
-U Oracle připojení v režimu **Pouze pro čtení** běží každá celá metadatová operace v jedné transakci: jedno `SET TRANSACTION READ ONLY`, všechny potřebné SELECTy a jeden závěrečný `ROLLBACK`. Platí to pro všechny stránky katalogu `ALL_OBJECTS` po 2 000 objektech i pro dotazy jedné záložky detailu, například ověření objektu, sloupce a komentář tabulky. `ROLLBACK` se provede také při chybě během operace; pokud selže už zahájení transakce, žádné SELECTy se nespustí. Samostatné uživatelské dotazy nadále mají vlastní transakci a ověření režimu čtení. Připojení s povoleným zápisem zachovávají dosavadní automatické potvrzování. Transakce končí před vrácením výsledku, nezůstává otevřená při prohlížení rozhraní. Sémantiku ukončení transakce popisuje [Oracle SET TRANSACTION](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SET-TRANSACTION.html).
+U Oracle připojení v režimu **Pouze pro čtení** běží každá celá metadatová
+operace v jedné transakci: jedno `SET TRANSACTION READ ONLY`, všechny potřebné
+SELECTy a jeden závěrečný `ROLLBACK`. Platí to pro všechny stránky katalogu
+`ALL_OBJECTS` po 2 000 objektech i pro dotazy jedné záložky detailu, například
+ověření objektu, sloupce a komentář tabulky. `ROLLBACK` se provede také při
+chybě během operace; pokud selže už zahájení transakce, žádné SELECTy se
+nespustí. Samostatné uživatelské dotazy nadále mají vlastní transakci a ověření
+režimu čtení. Připojení s povoleným zápisem zachovávají dosavadní automatické
+potvrzování. Transakce končí před vrácením výsledku, nezůstává otevřená při
+prohlížení rozhraní. Sémantiku ukončení transakce popisuje
+[Oracle SET TRANSACTION](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SET-TRANSACTION.html).
 
-Po dokončení zůstává poslední věcný dotaz označený **Poslední SQL**; následný interní ROLLBACK ho nepřepíše, ale během svého běhu se zobrazí. Spodní pole ukazuje také počet všech SQL v aktuálním připojení. Kliknutí kamkoli na tento řádek otevře velké okno se seznamem všech provedených SQL, včetně interních operací, přípravy, nastavení a transakcí. Každé opakované spuštění má vlastní záznam s časem, stavem a délkou běhu; výběr záznamu zobrazí celý SQL text, vázané parametry a případnou chybu. Seznam se průběžně aktualizuje, lze v něm hledat podle SQL i parametrů a filtrovat uživatelské nebo interní příkazy. Starší záznamy se načítají po 100 tlačítkem **Načíst starší**, bez omezení celkového počtu. Při ztrátě sledování pole ukáže **Stav nedostupný**.
+Po dokončení zůstává poslední věcný dotaz označený **Poslední SQL**; následný
+interní ROLLBACK ho nepřepíše, ale během svého běhu se zobrazí. Spodní pole
+ukazuje také počet všech SQL v aktuálním připojení. Kliknutí kamkoli na tento
+řádek otevře velké okno se seznamem všech provedených SQL, včetně interních
+operací, přípravy, nastavení a transakcí. Každé opakované spuštění má vlastní
+záznam s časem, stavem a délkou běhu; výběr záznamu zobrazí celý SQL text,
+vázané parametry a případnou chybu. Seznam se průběžně aktualizuje, lze v něm
+hledat podle SQL i parametrů a filtrovat uživatelské nebo interní příkazy.
+Starší záznamy se načítají po 100 tlačítkem **Načíst starší**, bez omezení
+celkového počtu. Při ztrátě sledování pole ukáže **Stav nedostupný**.
 
-Aktualizace se přenášejí přes SSE endpoint `/api/sessions/:id/activity`, který posílá pouze změněný záznam a souhrn. Stránkovaný seznam poskytuje `/api/sessions/:id/activity/history`. Sledování funguje i během synchronního výpočtu SQLite v podprocesu. Přenáší se SQL a jeho parametry; přihlašovací heslo se do událostí neposílá. Celá aktivita zůstává v paměti po dobu připojení a ještě 30 minut po jeho ukončení. Po odpojení lze seznam nadále otevřít, dokud se v dané záložce nepřipojíte znovu. Nové připojení má vlastní seznam; restart serveru paměťovou historii vymaže. Interní SQL se tímto sledováním nepřidává do trvalé historie uživatelských příkazů. Nejde o trasování skrytých operací uvnitř databázového serveru nebo Oracle Clientu.
+Aktualizace se přenášejí přes SSE endpoint `/api/sessions/:id/activity`, který
+posílá pouze změněný záznam a souhrn. Stránkovaný seznam poskytuje
+`/api/sessions/:id/activity/history`. Sledování funguje i během synchronního
+výpočtu SQLite v podprocesu. Přenáší se SQL a jeho parametry; přihlašovací heslo
+se do událostí neposílá. Celá aktivita zůstává v paměti po dobu připojení a
+ještě 30 minut po jeho ukončení. Po odpojení lze seznam nadále otevřít, dokud se
+v dané záložce nepřipojíte znovu. Nové připojení má vlastní seznam; restart
+serveru paměťovou historii vymaže. Interní SQL se tímto sledováním nepřidává do
+trvalé historie uživatelských příkazů. Nejde o trasování skrytých operací uvnitř
+databázového serveru nebo Oracle Clientu.
 
 ## Export výsledků
 
-Vedle filtru výsledků vyberte **CSV, JSON, XML nebo Excel (.xlsx)** a klikněte na **Exportovat**. Export obsahuje všechny načtené řádky odpovídající filtru ve zvoleném pořadí, včetně řádků na dalších stránkách tabulky. Další řádky nad nastaveným limitem SQL dotazu se automaticky nedotahují. Soubory vznikají přímo v prohlížeči a export funguje i offline, pokud jsou výsledky již načtené; Excel knihovna se cachuje s PWA.
+Vedle filtru výsledků vyberte **CSV, JSON, XML nebo Excel (.xlsx)** a klikněte
+na **Exportovat**. Export obsahuje všechny načtené řádky odpovídající filtru ve
+zvoleném pořadí, včetně řádků na dalších stránkách tabulky. Další řádky nad
+nastaveným limitem SQL dotazu se automaticky nedotahují. Soubory vznikají přímo
+v prohlížeči a export funguje i offline, pokud jsou výsledky již načtené; Excel
+knihovna se cachuje s PWA.
 
-- **CSV:** oddělovač středník, UTF-8 BOM a ochrana před vyhodnocením textových hodnot jako vzorců.
-- **JSON:** objekt `{ "columns": [{ "name": "id", "type": "INTEGER" }], "rows": [[1]] }`. Poziční řádky zachovávají duplicitní názvy sloupců, čísla, boolean, NULL i vnořené JSON hodnoty. Prázdný výsledek stále obsahuje metadata sloupců.
-- **XML:** kořen `result`, metadata v `columns/column` a data v `rows/row/cell`. Buňky odkazují na pořadí sloupce atributem `column`; `xsi:nil="true"` označuje NULL. Hodnoty mají datový typ a XML znaky se escapují. Pro text nepovolený v XML 1.0 se použije JSON zápis s atributem `encoding="json"`, u neobvyklých názvů sloupců `nameEncoding="json"`.
-- **Excel:** skutečný soubor `.xlsx` s hlavičkou, automatickým filtrem a připnutým prvním řádkem. Čísla a boolean zůstávají typované, velká celočíselná ID se ukládají jako text kvůli přesnosti Excelu. Texty začínající `=` zůstávají textem. Při překročení limitu Excelu pro délku buňky nebo nepodporovaných řídicích znacích se zobrazí chyba; hodnoty se tiše nezkracují. Pro taková data lze zvolit JSON nebo XML.
+- **CSV:** oddělovač středník, UTF-8 BOM a ochrana před vyhodnocením textových
+  hodnot jako vzorců.
+- **JSON:** objekt
+  `{ "columns": [{ "name": "id", "type": "INTEGER" }], "rows": [[1]] }`. Poziční
+  řádky zachovávají duplicitní názvy sloupců, čísla, boolean, NULL i vnořené
+  JSON hodnoty. Prázdný výsledek stále obsahuje metadata sloupců.
+- **XML:** kořen `result`, metadata v `columns/column` a data v `rows/row/cell`.
+  Buňky odkazují na pořadí sloupce atributem `column`; `xsi:nil="true"` označuje
+  NULL. Hodnoty mají datový typ a XML znaky se escapují. Pro text nepovolený v
+  XML 1.0 se použije JSON zápis s atributem `encoding="json"`, u neobvyklých
+  názvů sloupců `nameEncoding="json"`.
+- **Excel:** skutečný soubor `.xlsx` s hlavičkou, automatickým filtrem a
+  připnutým prvním řádkem. Čísla a boolean zůstávají typované, velká celočíselná
+  ID se ukládají jako text kvůli přesnosti Excelu. Texty začínající `=`
+  zůstávají textem. Při překročení limitu Excelu pro délku buňky nebo
+  nepodporovaných řídicích znacích se zobrazí chyba; hodnoty se tiše nezkracují.
+  Pro taková data lze zvolit JSON nebo XML.
 
 ## Jazyk a vzhled
 
-V horní liště je volba **Čeština / English** a tlačítko se sluncem nebo měsícem pro **světlý / tmavý režim**. Změny jsou okamžité a nevyžadují nové databázové připojení. Volby se ukládají do `localStorage` jako `sqldb-locale` a `sqldb-theme` a fungují i offline. Výchozí nastavení je čeština a tmavý vzhled.
+V horní liště je volba **Čeština / English** a tlačítko se sluncem nebo měsícem
+pro **světlý / tmavý režim**. Změny jsou okamžité a nevyžadují nové databázové
+připojení. Volby se ukládají do `localStorage` jako `sqldb-locale` a
+`sqldb-theme` a fungují i offline. Výchozí nastavení je čeština a tmavý vzhled.
 
-Texty aplikace jsou v samostatných souborech **`shared/locales/cs.json`** a **`shared/locales/en.json`** se shodnými klíči. Překlady podporují parametry jako `{name}` a `{count}`. Společná logika je v `shared/i18n.js`, předvolby rozhraní v `src/preferences.js` a světlá paleta v `src/themes.css`. Aplikační hlášení z API se překládají při zobrazení; původní databázové chyby zůstávají beze změny. Názvy uživatelských připojení, objektů, data a uložené SQL se nepřekládají.
+Texty aplikace jsou v samostatných souborech **`shared/locales/cs.json`** a
+**`shared/locales/en.json`** se shodnými klíči. Překlady podporují parametry
+jako `{name}` a `{count}`. Společná logika je v `shared/i18n.js`, předvolby
+rozhraní v `src/preferences.js` a světlá paleta v `src/themes.css`. Aplikační
+hlášení z API se překládají při zobrazení; původní databázové chyby zůstávají
+beze změny. Názvy uživatelských připojení, objektů, data a uložené SQL se
+nepřekládají.
 
 ## Připojení databází
 
-**SQLite:** zadejte cestu k existujícímu souboru na počítači, kde běží server. Nové soubory se omylem nevytvářejí. Průzkumník zobrazuje schéma `main`; včetně pohledů, indexů a triggerů.
+**SQLite:** zadejte cestu k existujícímu souboru na počítači, kde běží server.
+Nové soubory se omylem nevytvářejí. Průzkumník zobrazuje schéma `main`; včetně
+pohledů, indexů a triggerů.
 
-**PostgreSQL:** server, port (výchozí 5432), databáze a uživatel. Volitelné SSL ověřuje certifikát serveru. Pro vlastní certifikační autoritu nastavte při spuštění standardní Node.js proměnnou `NODE_EXTRA_CA_CERTS`. Průzkumník zobrazuje uživatelská schémata a také funkce, procedury, sekvence a materializované pohledy. Definice tabulky je rekonstrukce sloupců a výchozích hodnot, nikoliv kompletní migrační DDL; indexy a triggery se prohlížejí samostatně.
+**PostgreSQL:** server, port (výchozí 5432), databáze a uživatel. Volitelné SSL
+ověřuje certifikát serveru. Pro vlastní certifikační autoritu nastavte při
+spuštění standardní Node.js proměnnou `NODE_EXTRA_CA_CERTS`. Průzkumník
+zobrazuje uživatelská schémata a také funkce, procedury, sekvence a
+materializované pohledy. Definice tabulky je rekonstrukce sloupců a výchozích
+hodnot, nikoliv kompletní migrační DDL; indexy a triggery se prohlížejí
+samostatně.
 
-**Oracle:** server, port (výchozí 1521), **service name**, uživatel. Výchozí režim **Thin** nepotřebuje Oracle Client. Pro chybu **NJS-116** nebo databáze vyžadující Oracle Client vyberte při úpravě připojení režim **Thick**. Zadejte složku obsahující knihovny klienta (na Windows `oci.dll`), nebo nechte pole prázdné pro systémové vyhledávání. Node.js a klient musí mít stejnou architekturu. Pro plnou instalaci klienta nastavte také potřebné Oracle prostředí; na Linuxu nakonfigurujte cestu ke knihovnám před spuštěním serveru. Nastavení se ukládá pro každé připojení zvlášť, existující profily nadále používají Thin. Změna nevyžaduje úpravu hesla nebo účtu v databázi a aplikace při chybě přihlášení automaticky neopakuje pokus jiným režimem.
+**Oracle:** server, port (výchozí 1521), **service name**, uživatel. Výchozí
+režim **Thin** nepotřebuje Oracle Client. Pro chybu **NJS-116** nebo databáze
+vyžadující Oracle Client vyberte při úpravě připojení režim **Thick**. Zadejte
+složku obsahující knihovny klienta (na Windows `oci.dll`), nebo nechte pole
+prázdné pro systémové vyhledávání. Node.js a klient musí mít stejnou
+architekturu. Pro plnou instalaci klienta nastavte také potřebné Oracle
+prostředí; na Linuxu nakonfigurujte cestu ke knihovnám před spuštěním serveru.
+Nastavení se ukládá pro každé připojení zvlášť, existující profily nadále
+používají Thin. Změna nevyžaduje úpravu hesla nebo účtu v databázi a aplikace
+při chybě přihlášení automaticky neopakuje pokus jiným režimem.
 
-Volitelné zabezpečení Oracle používá **TCPS** a vyžaduje odpovídající TLS port a konfiguraci důvěry databázového serveru. Není totožné s nativním síťovým šifrováním Oracle přes TCP; to vyžaduje režim Thick. Průzkumník načítá všechny typy objektů aktuálního schématu přes `ALL_OBJECTS` po stránkách bez původního ořezání na 10 000 položek. Partitiony a další podobjekty nejsou samostatnými položkami stromu. Základní kategorie včetně pohledů, triggerů, typů, těl typů a synonym jsou viditelné i s nulovým počtem objektů; další kategorie se zobrazí podle katalogu. Oracle kategorie jsou po připojení sbalené, aby seznam tabulek nezakryl ostatní typy. DDL čte přes `DBMS_METADATA.GET_DDL`, při nedostatečných oprávněních zkusí `ALL_SOURCE`. PL/SQL se posílá jako jeden blok. Režim pouze pro čtení připouští SELECT; pro spuštění PL/SQL a zápisů ho v nastavení profilu vypněte.
+Volitelné zabezpečení Oracle používá **TCPS** a vyžaduje odpovídající TLS port a
+konfiguraci důvěry databázového serveru. Není totožné s nativním síťovým
+šifrováním Oracle přes TCP; to vyžaduje režim Thick. Průzkumník načítá všechny
+typy objektů aktuálního schématu přes `ALL_OBJECTS` po stránkách bez původního
+ořezání na 10 000 položek. Partitiony a další podobjekty nejsou samostatnými
+položkami stromu. Základní kategorie včetně pohledů, triggerů, typů, těl typů a
+synonym jsou viditelné i s nulovým počtem objektů; další kategorie se zobrazí
+podle katalogu. Oracle kategorie jsou po připojení sbalené, aby seznam tabulek
+nezakryl ostatní typy. DDL čte přes `DBMS_METADATA.GET_DDL`, při nedostatečných
+oprávněních zkusí `ALL_SOURCE`. PL/SQL se posílá jako jeden blok. Režim pouze
+pro čtení připouští SELECT; pro spuštění PL/SQL a zápisů ho v nastavení profilu
+vypněte.
 
-Režim čtení využívá SQLite read-only otevření a `query_only`, PostgreSQL read-only transakce a Oracle SELECT kontrolu s read-only transakcí. Pro skutečné omezení oprávnění použijte také databázového uživatele s právem pouze SELECT. V režimu zápisu aplikace používá automatické potvrzení; nenabízí správu vícepříkazových transakcí ani formulář pro bind / OUT parametry.
+Režim čtení využívá SQLite read-only otevření a `query_only`, PostgreSQL
+read-only transakce a Oracle SELECT kontrolu s read-only transakcí. Pro skutečné
+omezení oprávnění použijte také databázového uživatele s právem pouze SELECT. V
+režimu zápisu aplikace používá automatické potvrzení; nenabízí správu
+vícepříkazových transakcí ani formulář pro bind / OUT parametry.
 
 ## Spouštění sady příkazů
 
-Při `F9` se hranice příkazů určují podle středníků mimo řetězce, komentáře a těla bloků. Oracle PL/SQL bloky oddělujte také `/` na samostatném řádku; oddělovač se neposílá do databáze. Rozpoznávají se běžné vnořené PL/SQL bloky a uložené procedury, funkce, balíčky a triggery, PostgreSQL dollar-quoted těla a SQLite triggery `BEGIN … END`. SQL*Plus příkazy jako `SET`, `SPOOL` nebo `@soubor` nejsou implementované.
+Při `F9` se hranice příkazů určují podle středníků mimo řetězce, komentáře a
+těla bloků. Oracle PL/SQL bloky oddělujte také `/` na samostatném řádku;
+oddělovač se neposílá do databáze. Rozpoznávají se běžné vnořené PL/SQL bloky a
+uložené procedury, funkce, balíčky a triggery, PostgreSQL dollar-quoted těla a
+SQLite triggery `BEGIN … END`. SQL*Plus příkazy jako `SET`, `SPOOL` nebo
+`@soubor` nejsou implementované.
 
-Každý příkaz se posílá jednotlivě ve stejném připojení a zaznamená se do historie. Editor ukazuje průběh a poslední úspěšný výsledek. První chyba zastaví zbytek sady. Ukončení připojení během běhu zabrání spuštění dalších příkazů; předchozí zápisy mohou být již potvrzené. Chcete-li spustit celý příkaz, i když je kurzor uprostřed jeho víceřádkového zápisu, použijte `F8`; `F9` vždy začíná aktuálním řádkem.
+Každý příkaz se posílá jednotlivě ve stejném připojení a zaznamená se do
+historie. Editor ukazuje průběh a poslední úspěšný výsledek. První chyba zastaví
+zbytek sady. Ukončení připojení během běhu zabrání spuštění dalších příkazů;
+předchozí zápisy mohou být již potvrzené. Chcete-li spustit celý příkaz, i když
+je kurzor uprostřed jeho víceřádkového zápisu, použijte `F8`; `F9` vždy začíná
+aktuálním řádkem.
 
 ## Instalace PWA
 
-PWA je aktivní v **produkčním sestavení** (`npm run build` a `npm start`). V Chrome / Edge použijte instalaci v adresním řádku nebo tlačítko Instalovat aplikaci. Na iOS použijte Sdílet → Přidat na plochu. Localhost splňuje podmínku bezpečného kontextu pro service worker.
+PWA je aktivní v **produkčním sestavení** (`npm run build` a `npm start`). V
+Chrome / Edge použijte instalaci v adresním řádku nebo tlačítko Instalovat
+aplikaci. Na iOS použijte Sdílet → Přidat na plochu. Localhost splňuje podmínku
+bezpečného kontextu pro service worker.
 
-Instalovaná aplikace vyžaduje stále spuštěný Node.js server pro práci s databázemi. Offline zůstává dostupné rozhraní a editace uložených dotazů. API, databázové výsledky, profily ani historie se service workerem necachují. Nová verze se aktivuje po zavření všech oken aplikace.
+Instalovaná aplikace vyžaduje stále spuštěný Node.js server pro práci s
+databázemi. Offline zůstává dostupné rozhraní a editace uložených dotazů. API,
+databázové výsledky, profily ani historie se service workerem necachují. Nová
+verze se aktivuje po zavření všech oken aplikace.
 
 ## Uložení a provoz
 
@@ -126,11 +317,52 @@ Instalovaná aplikace vyžaduje stále spuštěný Node.js server pro práci s d
 - `data/demo.sqlite`: samostatná ukázková databáze.
 - `localStorage` v prohlížeči: rozepsané SQL záložky.
 - `SQLDB_DATA_DIR`: volitelné umístění dat serveru.
-- `PORT`: port serveru, výchozí 3001. Při změně portu ve vývoji upravte i proxy ve `vite.config.js`.
+- `PORT`: port serveru, výchozí 3001. Při změně portu ve vývoji upravte i proxy
+  ve `vite.config.js`.
 
-Jde o nástroj pro jednoho uživatele na lokálním počítači. Server naslouchá na `127.0.0.1`, kontroluje Host a původ API požadavků. Nemá víceuživatelské přihlášení. Profily, soubory SQLite, SQL historie i rozepsané dotazy mohou obsahovat citlivá data; spravujte přístup ke složce `data/` a profilu prohlížeče podle toho.
+Jde o nástroj pro jednoho uživatele na lokálním počítači. Server naslouchá na
+`127.0.0.1`, kontroluje Host a původ API požadavků. Nemá víceuživatelské
+přihlášení. Profily, soubory SQLite, SQL historie i rozepsané dotazy mohou
+obsahovat citlivá data; spravujte přístup ke složce `data/` a profilu prohlížeče
+podle toho.
 
-Každé připojení běží ve vlastním podprocesu. Připojení má limit navázání 20 sekund; jednotlivá operace 30 sekund. Překročení limitu ukončí celý podproces, včetně nativního SQLite výpočtu. Je povoleno nejvýše 12 současných připojení, nečinná se ukončí po 30 minutách. Přerušený zápis může být již potvrzený; jeho stav je potřeba ověřit v databázi. Oracle katalog se načítá po stránkách po 2 000 objektech bez celkového ořezání; ostatní metadata mají limit 10 000 řádků. PostgreSQL zpracuje proud výsledku s omezenou pamětí a do prohlížeče vrátí jen nastavený počet řádků; pro omezení práce databáze používejte také SQL LIMIT / FETCH.
+Každé připojení běží ve vlastním podprocesu. Připojení má limit navázání 20
+sekund; jednotlivá operace 30 sekund. Překročení limitu ukončí celý podproces,
+včetně nativního SQLite výpočtu. Je povoleno nejvýše 12 současných připojení,
+nečinná se ukončí po 30 minutách. Přerušený zápis může být již potvrzený; jeho
+stav je potřeba ověřit v databázi. Oracle katalog se načítá po stránkách po 2
+000 objektech bez celkového ořezání; ostatní metadata mají limit 10 000 řádků.
+PostgreSQL zpracuje proud výsledku s omezenou pamětí a do prohlížeče vrátí jen
+nastavený počet řádků; pro omezení práce databáze používejte také SQL LIMIT /
+FETCH.
+
+## Formátování zdrojového kódu
+
+Maximální délka řádku zdrojového kódu je **80 znaků**. Pravidlo platí pro
+JavaScript, Vue, CSS, HTML i PowerShell, včetně testů a vývojových skriptů.
+Odsazení jsou dvě mezery, v PowerShellu čtyři. Konfigurace je uložena v
+`.prettierrc.json`, `.editorconfig` a `AGENTS.md`.
+
+```sh
+npm run format
+npm run format:check
+npm run lint:lines
+```
+
+`format` přeformátuje podporované soubory pomocí Prettieru. Jeho `printWidth`
+není pevný limit, proto `format:check` spouští i samostatnou kontrolu délky
+řádků. Ta vypíše soubor, číslo řádku a délku a při překročení vrátí chybu.
+Stejná kontrola je součástí `npm run check`.
+
+SQL, řetězce a regulární výrazy se rozdělují na čitelné části se zachováním
+výsledné hodnoty. Datové JSON soubory s překlady, manifesty a lockfile mohou
+obsahovat nedělitelné řetězce přes 80 znaků; jejich obsah se kvůli šířce nemění.
+Vygenerované soubory, závislosti a lokální data jsou vyloučeny. PowerShell
+Prettier nepodporuje, jeho délku řádků kontroluje `lint:lines`.
+
+VS Code má v `.vscode/` nastavené vodítko na 80. sloupci a formátování při
+uložení. Použijte doporučené rozšíření **Prettier**; pro Vue je doporučený také
+**Vue - Official**.
 
 ## Ověření
 
@@ -141,8 +373,18 @@ npm run build
 npm run test:e2e
 ```
 
-Integrační testy používají dočasnou SQLite databázi: profily bez hesel, skutečné dotazy, metadata, read-only zápisy, DDL/DML, triggery, logování, limity, velká celá čísla, CSV, blokování cizího původu a ukončení nekonečného nativního dotazu.
+Integrační testy používají dočasnou SQLite databázi: profily bez hesel, skutečné
+dotazy, metadata, read-only zápisy, DDL/DML, triggery, logování, limity, velká
+celá čísla, CSV, blokování cizího původu a ukončení nekonečného nativního
+dotazu.
 
-Prohlížečové testy používají instalovaný Microsoft Edge, spouštějí vlastní produkční server na portu 3011 a data oddělují do `data/browser-tests`. Na jiném systému upravte `channel` v `playwright.config.js` nebo nainstalujte Chromium pomocí `npx playwright install chromium` a použijte jeho výchozí kanál. Testy ověřují SQL, tabulku, filtr, CSV, průzkumník, formulář připojení, historii, PWA manifest, offline editor i mobilní rozložení.
+Prohlížečové testy používají instalovaný Microsoft Edge, spouštějí vlastní
+produkční server na portu 3011 a data oddělují do `data/browser-tests`. Na jiném
+systému upravte `channel` v `playwright.config.js` nebo nainstalujte Chromium
+pomocí `npx playwright install chromium` a použijte jeho výchozí kanál. Testy
+ověřují SQL, tabulku, filtr, CSV, průzkumník, formulář připojení, historii, PWA
+manifest, offline editor i mobilní rozložení.
 
-Oracle a PostgreSQL adaptéry jsou implementované, ale živé připojení k těmto systémům vyžaduje vlastní server a přihlašovací údaje; automatické integrační testy zde běží nad SQLite.
+Oracle a PostgreSQL adaptéry jsou implementované, ale živé připojení k těmto
+systémům vyžaduje vlastní server a přihlašovací údaje; automatické integrační
+testy zde běží nad SQLite.

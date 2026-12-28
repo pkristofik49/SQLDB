@@ -8,7 +8,10 @@ if (Test-Path -LiteralPath (Join-Path $portableNode 'node.exe')) {
     $env:PATH = $portableNode + ';' + $env:PATH
 }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-    throw 'Install Node.js 24 LTS from https://nodejs.org and run this script again.'
+    throw (
+        'Install Node.js 24 LTS from https://nodejs.org ' +
+        'and run this script again.'
+    )
 }
 $nodeVersion = & node --version
 if ($nodeVersion -notmatch '^v24\.') { throw 'SQLDB requires Node.js 24 LTS.' }

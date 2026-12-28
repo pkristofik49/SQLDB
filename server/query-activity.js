@@ -1,19 +1,55 @@
 import { randomUUID } from 'node:crypto';
 
 export function createQueryObserver(publish = () => {}) {
-  const send = activity => { try { publish(activity); } catch { /* Monitoring must not interrupt SQL. */ } };
+  const send = (activity) => {
+    try {
+      publish(activity);
+    } catch {
+      /* Monitoring must not interrupt SQL. */
+    }
+  };
   return {
-    async run(sql, binds, execute, {source='internal',phase='execute'} = {}) {
-      let parameters=[];
-      try{parameters=JSON.parse(JSON.stringify(binds??[],(key,value)=>typeof value==='bigint'?value.toString():value));}catch{}
-      const query={id:randomUUID(),sql,binds:parameters,source,phase,startedAt:Date.now(),state:'running'};
+    async run(
+      sql,
+      binds,
+      execute,
+      { source = 'internal', phase = 'execute' } = {},
+    ) {
+      let parameters = [];
+      try {
+        parameters = JSON.parse(
+          JSON.stringify(binds ?? [], (key, value) =>
+            typeof value === 'bigint' ? value.toString() : value,
+          ),
+        );
+      } catch {}
+      const query = {
+        id: randomUUID(),
+        sql,
+        binds: parameters,
+        source,
+        phase,
+        startedAt: Date.now(),
+        state: 'running',
+      };
       send(query);
       try {
-        const result=await execute();
-        send({...query,state:'success',endedAt:Date.now(),duration:Date.now()-query.startedAt});
+        const result = await execute();
+        send({
+          ...query,
+          state: 'success',
+          endedAt: Date.now(),
+          duration: Date.now() - query.startedAt,
+        });
         return result;
-      } catch(error) {
-        send({...query,state:'error',endedAt:Date.now(),duration:Date.now()-query.startedAt,error:error.message});
+      } catch (error) {
+        send({
+          ...query,
+          state: 'error',
+          endedAt: Date.now(),
+          duration: Date.now() - query.startedAt,
+          error: error.message,
+        });
         throw error;
       }
     },
@@ -21,41 +57,100 @@ export function createQueryObserver(publish = () => {}) {
 }
 
 export function createActivityState() {
-  const running=new Map(), entries=new Map(), listeners=new Set();
-  let last=null,closed=false,revision=0;
-  const snapshot=()=>({current:[...running.values()].at(-1)??null,last,closed,count:entries.size,revision});
-  function notify(entry){const state={...snapshot(),...(entry?{entry}:{})};for(const listener of listeners){try{listener(state);}catch{listeners.delete(listener);}}}
-  function remember(query){
-    const previous=entries.get(query.id);
-    const entry={...previous,...query,sequence:previous?.sequence??entries.size+1,revision:++revision};
-    entries.set(entry.id,entry);return entry;
+  const running = new Map(),
+    entries = new Map(),
+    listeners = new Set();
+  let last = null,
+    closed = false,
+    revision = 0;
+  const snapshot = () => ({
+    current: [...running.values()].at(-1) ?? null,
+    last,
+    closed,
+    count: entries.size,
+    revision,
+  });
+  function notify(entry) {
+    const state = { ...snapshot(), ...(entry ? { entry } : {}) };
+    for (const listener of listeners) {
+      try {
+        listener(state);
+      } catch {
+        listeners.delete(listener);
+      }
+    }
+  }
+  function remember(query) {
+    const previous = entries.get(query.id);
+    const entry = {
+      ...previous,
+      ...query,
+      sequence: previous?.sequence ?? entries.size + 1,
+      revision: ++revision,
+    };
+    entries.set(entry.id, entry);
+    return entry;
   }
   return {
     snapshot,
     update(query) {
-      if(closed)return;
-      const entry=remember(query);
-      if(entry.state==='running')running.set(entry.id,entry);
+      if (closed) return;
+      const entry = remember(query);
+      if (entry.state === 'running') running.set(entry.id, entry);
       else {
         running.delete(entry.id);
-        // Keep the meaningful statement after a subsequent ROLLBACK or setup command.
-        if(entry.phase==='execute'||!last||last.phase!=='execute')last=entry;
+        // Keep the meaningful statement after ROLLBACK or a setup command.
+        if (entry.phase === 'execute' || !last || last.phase !== 'execute')
+          last = entry;
       }
       notify(entry);
     },
-    history({before=Infinity,limit=100,search='',source='all'}={}) {
-      const term=search.trim().toLowerCase();
-      const matching=[...entries.values()].reverse().filter(entry=>(source==='all'||entry.source===source)
-        &&(!term||`${entry.sql}\n${JSON.stringify(entry.binds??[])}`.toLowerCase().includes(term)));
-      const eligible=matching.filter(entry=>entry.sequence<before),page=eligible.slice(0,limit);
-      return {entries:page,count:entries.size,matchingCount:matching.length,closed,revision,
-        nextBefore:eligible.length>limit?page.at(-1).sequence:null};
+    history({
+      before = Infinity,
+      limit = 100,
+      search = '',
+      source = 'all',
+    } = {}) {
+      const term = search.trim().toLowerCase();
+      const matching = [...entries.values()]
+        .reverse()
+        .filter(
+          (entry) =>
+            (source === 'all' || entry.source === source) &&
+            (!term ||
+              `${entry.sql}\n${JSON.stringify(entry.binds ?? [])}`
+                .toLowerCase()
+                .includes(term)),
+        );
+      const eligible = matching.filter((entry) => entry.sequence < before),
+        page = eligible.slice(0, limit);
+      return {
+        entries: page,
+        count: entries.size,
+        matchingCount: matching.length,
+        closed,
+        revision,
+        nextBefore: eligible.length > limit ? page.at(-1).sequence : null,
+      };
     },
-    subscribe(listener){listeners.add(listener);listener(snapshot());return()=>listeners.delete(listener);},
+    subscribe(listener) {
+      listeners.add(listener);
+      listener(snapshot());
+      return () => listeners.delete(listener);
+    },
     close() {
-      if(closed)return;
-      for(const query of running.values())last=remember({...query,state:'cancelled',endedAt:Date.now(),duration:Date.now()-query.startedAt});
-      running.clear();closed=true;notify(last);listeners.clear();
+      if (closed) return;
+      for (const query of running.values())
+        last = remember({
+          ...query,
+          state: 'cancelled',
+          endedAt: Date.now(),
+          duration: Date.now() - query.startedAt,
+        });
+      running.clear();
+      closed = true;
+      notify(last);
+      listeners.clear();
     },
   };
 }

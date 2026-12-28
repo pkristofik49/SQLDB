@@ -3,116 +3,346 @@ import assert from 'node:assert/strict';
 import oracledb from 'oracledb';
 import { connectAdapter } from '../server/adapters.js';
 
-async function oracle(context,{readOnly=true,count=4001}={}) {
-  const calls=[],events=[],control={active:false};
-  const catalog=Array.from({length:count},(_,index)=>({schema:'APP',name:`T_${index}`,type:'TABLE'}));
+async function oracle(context, { readOnly = true, count = 4001 } = {}) {
+  const calls = [],
+    events = [],
+    control = { active: false };
+  const catalog = Array.from({ length: count }, (_, index) => ({
+    schema: 'APP',
+    name: `T_${index}`,
+    type: 'TABLE',
+  }));
   function result(rows) {
-    const names=Object.keys(rows[0]??{});
-    return {metaData:names.map(name=>({name})),resultSet:{async getRows(){return rows.map(row=>names.map(name=>row[name]));},async close(){calls.push({kind:'close'});}}};
+    const names = Object.keys(rows[0] ?? {});
+    return {
+      metaData: names.map((name) => ({ name })),
+      resultSet: {
+        async getRows() {
+          return rows.map((row) => names.map((name) => row[name]));
+        },
+        async close() {
+          calls.push({ kind: 'close' });
+        },
+      },
+    };
   }
-  const db={
+  const db = {
     async getStatementInfo(sql) {
-      calls.push({kind:'prepare',sql});const error=control.failPrepare?.(sql);if(error)throw error;
-      return {statementType:control.statementType??oracledb.STMT_TYPE_SELECT};
+      calls.push({ kind: 'prepare', sql });
+      const error = control.failPrepare?.(sql);
+      if (error) throw error;
+      return {
+        statementType: control.statementType ?? oracledb.STMT_TYPE_SELECT,
+      };
     },
-    async execute(sql,binds=[],options) {
-      calls.push({kind:'execute',sql,binds,options});
-      if(sql==='SET TRANSACTION READ ONLY') {
-        if(control.failBegin){control.failBegin=false;throw new Error('Begin failed');}
-        assert.equal(control.active,false,'Do not start a second transaction inside a group');control.active=true;return {};
+    async execute(sql, binds = [], options) {
+      calls.push({ kind: 'execute', sql, binds, options });
+      if (sql === 'SET TRANSACTION READ ONLY') {
+        if (control.failBegin) {
+          control.failBegin = false;
+          throw new Error('Begin failed');
+        }
+        assert.equal(
+          control.active,
+          false,
+          'Do not start a second transaction inside a group',
+        );
+        control.active = true;
+        return {};
       }
-      assert.equal(control.active,readOnly,'All SELECTs must stay inside the operation transaction');
-      assert.equal(options.autoCommit,!readOnly);
-      const error=control.failSql?.(sql,binds);if(error)throw error;
-      if(sql.includes('catalog_row'))return result(catalog.slice(binds[0],binds[1]));
-      if(sql.includes('all_objects'))return result([{found:1}]);
-      if(sql.includes('all_tab_columns'))return result([{name:'TITLE',type:'VARCHAR2',char_length:100,char_used:'C',data_length:400,nullable:'Y',primarykey:0,comment:'Title'}]);
-      if(sql.includes('all_tab_comments'))return result([{comment:'Table comment'}]);
-      if(sql.includes('all_indexes'))return result([{schema:'APP',name:'IDX',kind:'NORMAL',uniqueness:'UNIQUE',primarykey:0,status:'VALID'}]);
-      if(sql.includes('all_ind_columns'))return result([{index_owner:'APP',index_name:'IDX',column_name:'TITLE',descend:'ASC'}]);
-      if(sql.includes('all_triggers'))return result([{schema:'APP',name:'TRG',status:'ENABLED',timing:'BEFORE STATEMENT',event:'INSERT'}]);
-      if(sql.includes('DBMS_METADATA'))return result([{definition:'CREATE TABLE sample(title VARCHAR2(100 CHAR));'}]);
-      if(sql.includes('all_source'))return result([{text:'PROCEDURE sample AS BEGIN NULL; END;'}]);
-      return result([{value:1}]);
+      assert.equal(
+        control.active,
+        readOnly,
+        'All SELECTs must stay inside the operation transaction',
+      );
+      assert.equal(options.autoCommit, !readOnly);
+      const error = control.failSql?.(sql, binds);
+      if (error) throw error;
+      if (sql.includes('catalog_row'))
+        return result(catalog.slice(binds[0], binds[1]));
+      if (sql.includes('all_objects')) return result([{ found: 1 }]);
+      if (sql.includes('all_tab_columns'))
+        return result([
+          {
+            name: 'TITLE',
+            type: 'VARCHAR2',
+            char_length: 100,
+            char_used: 'C',
+            data_length: 400,
+            nullable: 'Y',
+            primarykey: 0,
+            comment: 'Title',
+          },
+        ]);
+      if (sql.includes('all_tab_comments'))
+        return result([{ comment: 'Table comment' }]);
+      if (sql.includes('all_indexes'))
+        return result([
+          {
+            schema: 'APP',
+            name: 'IDX',
+            kind: 'NORMAL',
+            uniqueness: 'UNIQUE',
+            primarykey: 0,
+            status: 'VALID',
+          },
+        ]);
+      if (sql.includes('all_ind_columns'))
+        return result([
+          {
+            index_owner: 'APP',
+            index_name: 'IDX',
+            column_name: 'TITLE',
+            descend: 'ASC',
+          },
+        ]);
+      if (sql.includes('all_triggers'))
+        return result([
+          {
+            schema: 'APP',
+            name: 'TRG',
+            status: 'ENABLED',
+            timing: 'BEFORE STATEMENT',
+            event: 'INSERT',
+          },
+        ]);
+      if (sql.includes('DBMS_METADATA'))
+        return result([
+          { definition: 'CREATE TABLE sample(title VARCHAR2(100 CHAR));' },
+        ]);
+      if (sql.includes('all_source'))
+        return result([{ text: 'PROCEDURE sample AS BEGIN NULL; END;' }]);
+      return result([{ value: 1 }]);
     },
-    async rollback(){calls.push({kind:'rollback',sql:'ROLLBACK'});assert.equal(control.active,true);control.active=false;if(control.failRollback){control.failRollback=false;throw new Error('Rollback failed');}},
-    async close(){},
+    async rollback() {
+      calls.push({ kind: 'rollback', sql: 'ROLLBACK' });
+      assert.equal(control.active, true);
+      control.active = false;
+      if (control.failRollback) {
+        control.failRollback = false;
+        throw new Error('Rollback failed');
+      }
+    },
+    async close() {},
   };
-  context.mock.method(oracledb,'getConnection',async()=>db);
-  const adapter=await connectAdapter({type:'oracle',host:'test',port:1521,database:'service',username:'APP',readOnly},'',event=>events.push(event));
-  context.after(()=>adapter.close());
-  return {adapter,calls,events,control};
+  context.mock.method(oracledb, 'getConnection', async () => db);
+  const adapter = await connectAdapter(
+    {
+      type: 'oracle',
+      host: 'test',
+      port: 1521,
+      database: 'service',
+      username: 'APP',
+      readOnly,
+    },
+    '',
+    (event) => events.push(event),
+  );
+  context.after(() => adapter.close());
+  return { adapter, calls, events, control };
 }
-const sqlCalls=calls=>calls.filter(call=>call.kind==='execute'||call.kind==='rollback');
-const transactions=calls=>sqlCalls(calls).filter(call=>['SET TRANSACTION READ ONLY','ROLLBACK'].includes(call.sql)).map(call=>call.sql);
-const pair=['SET TRANSACTION READ ONLY','ROLLBACK'];
-const table={schema:'APP',name:'SAMPLE',type:'TABLE'};
+const sqlCalls = (calls) =>
+  calls.filter((call) => call.kind === 'execute' || call.kind === 'rollback');
+const transactions = (calls) =>
+  sqlCalls(calls)
+    .filter((call) =>
+      ['SET TRANSACTION READ ONLY', 'ROLLBACK'].includes(call.sql),
+    )
+    .map((call) => call.sql);
+const pair = ['SET TRANSACTION READ ONLY', 'ROLLBACK'];
+const table = { schema: 'APP', name: 'SAMPLE', type: 'TABLE' };
 
-test('all Oracle catalog pages share one read-only transaction and keep individual SQL activity',async context=>{
-  const {adapter,calls,events}=await oracle(context);
-  const catalog=await adapter.objects();assert.equal(catalog.length,4001);
-  assert.deepEqual(transactions(calls),pair);
-  const selects=sqlCalls(calls).filter(call=>call.sql.includes('catalog_row'));
-  assert.deepEqual(selects.map(call=>call.binds),[[0,2000],[2000,4000],[4000,6000]]);
-  assert.equal(sqlCalls(calls)[0].sql,pair[0]);assert.equal(sqlCalls(calls).at(-1).sql,'ROLLBACK');
-  const finished=events.filter(event=>event.state==='success');
-  assert.equal(finished.filter(event=>event.phase==='execute').length,3);assert.ok(finished.every(event=>event.source==='internal'));
-  assert.equal(finished.filter(event=>event.phase==='transaction').length,2);
-  assert.equal(calls.filter(call=>call.kind==='close').length,3);
-  await adapter.execute('SELECT 1 FROM dual;');assert.deepEqual(transactions(calls),[...pair,...pair]);
-  assert.equal(events.filter(event=>event.state==='success'&&event.source==='user'&&event.phase==='execute').length,1);
-});
+test(
+  'all Oracle catalog pages share one read-only ' +
+    'transaction and keep individual SQL ' +
+    'activity',
+  async (context) => {
+    const { adapter, calls, events } = await oracle(context);
+    const catalog = await adapter.objects();
+    assert.equal(catalog.length, 4001);
+    assert.deepEqual(transactions(calls), pair);
+    const selects = sqlCalls(calls).filter((call) =>
+      call.sql.includes('catalog_row'),
+    );
+    assert.deepEqual(
+      selects.map((call) => call.binds),
+      [
+        [0, 2000],
+        [2000, 4000],
+        [4000, 6000],
+      ],
+    );
+    assert.equal(sqlCalls(calls)[0].sql, pair[0]);
+    assert.equal(sqlCalls(calls).at(-1).sql, 'ROLLBACK');
+    const finished = events.filter((event) => event.state === 'success');
+    assert.equal(
+      finished.filter((event) => event.phase === 'execute').length,
+      3,
+    );
+    assert.ok(finished.every((event) => event.source === 'internal'));
+    assert.equal(
+      finished.filter((event) => event.phase === 'transaction').length,
+      2,
+    );
+    assert.equal(calls.filter((call) => call.kind === 'close').length, 3);
+    await adapter.execute('SELECT 1 FROM dual;');
+    assert.deepEqual(transactions(calls), [...pair, ...pair]);
+    assert.equal(
+      events.filter(
+        (event) =>
+          event.state === 'success' &&
+          event.source === 'user' &&
+          event.phase === 'execute',
+      ).length,
+      1,
+    );
+  },
+);
 
-test('catalog ending on an exact page boundary includes the empty final SELECT in the same transaction',async context=>{
-  const {adapter,calls}=await oracle(context,{count:4000});assert.equal((await adapter.objects()).length,4000);
-  assert.equal(sqlCalls(calls).filter(call=>call.sql.includes('catalog_row')).length,3);assert.deepEqual(transactions(calls),pair);
-});
+test(
+  'catalog ending on an exact page boundary ' +
+    'includes the empty final SELECT in the same ' +
+    'transaction',
+  async (context) => {
+    const { adapter, calls } = await oracle(context, { count: 4000 });
+    assert.equal((await adapter.objects()).length, 4000);
+    assert.equal(
+      sqlCalls(calls).filter((call) => call.sql.includes('catalog_row')).length,
+      3,
+    );
+    assert.deepEqual(transactions(calls), pair);
+  },
+);
 
-test('a failed catalog page rolls back once, stops paging, and the next request starts a new transaction',async context=>{
-  const {adapter,calls,control}=await oracle(context),failure=new Error('Second page failed');
-  control.failSql=(sql,binds)=>sql.includes('catalog_row')&&binds[0]===2000?failure:null;
-  await assert.rejects(adapter.objects(),error=>error===failure);assert.deepEqual(transactions(calls),pair);assert.equal(control.active,false);
-  assert.equal(sqlCalls(calls).filter(call=>call.sql.includes('catalog_row')).length,2);
-  control.failSql=null;calls.length=0;assert.equal((await adapter.objects()).length,4001);assert.deepEqual(transactions(calls),pair);
-});
+test(
+  'a failed catalog page rolls back once, stops ' +
+    'paging, and the next request starts a new ' +
+    'transaction',
+  async (context) => {
+    const { adapter, calls, control } = await oracle(context),
+      failure = new Error('Second page failed');
+    control.failSql = (sql, binds) =>
+      sql.includes('catalog_row') && binds[0] === 2000 ? failure : null;
+    await assert.rejects(adapter.objects(), (error) => error === failure);
+    assert.deepEqual(transactions(calls), pair);
+    assert.equal(control.active, false);
+    assert.equal(
+      sqlCalls(calls).filter((call) => call.sql.includes('catalog_row')).length,
+      2,
+    );
+    control.failSql = null;
+    calls.length = 0;
+    assert.equal((await adapter.objects()).length, 4001);
+    assert.deepEqual(transactions(calls), pair);
+  },
+);
 
-test('statement preparation failure inside a metadata group still ends the transaction',async context=>{
-  const {adapter,calls,control}=await oracle(context),failure=new Error('Prepare failed');
-  let prepares=0;control.failPrepare=()=>++prepares===2?failure:null;
-  await assert.rejects(adapter.objects(),error=>error===failure);assert.deepEqual(transactions(calls),pair);assert.equal(control.active,false);
-  assert.equal(sqlCalls(calls).filter(call=>call.sql.includes('catalog_row')).length,1);
-});
+test(
+  'statement preparation failure inside a metadata ' +
+    'group still ends the ' +
+    'transaction',
+  async (context) => {
+    const { adapter, calls, control } = await oracle(context),
+      failure = new Error('Prepare failed');
+    let prepares = 0;
+    control.failPrepare = () => (++prepares === 2 ? failure : null);
+    await assert.rejects(adapter.objects(), (error) => error === failure);
+    assert.deepEqual(transactions(calls), pair);
+    assert.equal(control.active, false);
+    assert.equal(
+      sqlCalls(calls).filter((call) => call.sql.includes('catalog_row')).length,
+      1,
+    );
+  },
+);
 
-test('each Oracle detail tab groups existence checks and metadata queries but closes before another tab',async context=>{
-  const {adapter,calls}=await oracle(context);
-  for(const [view,queryCount]of [['structure',3],['indexes',3],['triggers',2],['definition',2]]) {
-    calls.length=0;const data=await adapter.details(table,view);assert.ok(data);
-    assert.deepEqual(transactions(calls),pair);assert.equal(sqlCalls(calls).length,queryCount+2);
-  }
-});
+test(
+  'each Oracle detail tab groups existence checks ' +
+    'and metadata queries but closes before another ' +
+    'tab',
+  async (context) => {
+    const { adapter, calls } = await oracle(context);
+    for (const [view, queryCount] of [
+      ['structure', 3],
+      ['indexes', 3],
+      ['triggers', 2],
+      ['definition', 2],
+    ]) {
+      calls.length = 0;
+      const data = await adapter.details(table, view);
+      assert.ok(data);
+      assert.deepEqual(transactions(calls), pair);
+      assert.equal(sqlCalls(calls).length, queryCount + 2);
+    }
+  },
+);
 
-test('Oracle definition fallback runs in the original transaction after a failed DDL lookup',async context=>{
-  const {adapter,calls,control}=await oracle(context);
-  control.failSql=sql=>sql.includes('DBMS_METADATA')?new Error('DDL unavailable'):null;
-  const data=await adapter.details({...table,type:'PROCEDURE'},'definition');assert.match(data.definition,/PROCEDURE sample/);
-  assert.deepEqual(transactions(calls),pair);assert.ok(sqlCalls(calls).some(call=>call.sql.includes('all_source')));
-});
+test(
+  'Oracle definition fallback runs in the original ' +
+    'transaction after a failed DDL ' +
+    'lookup',
+  async (context) => {
+    const { adapter, calls, control } = await oracle(context);
+    control.failSql = (sql) =>
+      sql.includes('DBMS_METADATA') ? new Error('DDL unavailable') : null;
+    const data = await adapter.details(
+      { ...table, type: 'PROCEDURE' },
+      'definition',
+    );
+    assert.match(data.definition, /PROCEDURE sample/);
+    assert.deepEqual(transactions(calls), pair);
+    assert.ok(sqlCalls(calls).some((call) => call.sql.includes('all_source')));
+  },
+);
 
-test('begin and rollback failures cannot leave the adapter using a previous operation scope',async context=>{
-  const {adapter,calls,control}=await oracle(context,{count:1});
-  control.failBegin=true;await assert.rejects(adapter.objects(),/Begin failed/);assert.deepEqual(transactions(calls),[pair[0]]);
-  calls.length=0;control.failRollback=true;await assert.rejects(adapter.objects(),/Rollback failed/);assert.deepEqual(transactions(calls),pair);
-  calls.length=0;assert.equal((await adapter.objects()).length,1);assert.deepEqual(transactions(calls),pair);
-});
+test(
+  'begin and rollback failures cannot leave the adapter using a ' +
+    'previous operation scope',
+  async (context) => {
+    const { adapter, calls, control } = await oracle(context, { count: 1 });
+    control.failBegin = true;
+    await assert.rejects(adapter.objects(), /Begin failed/);
+    assert.deepEqual(transactions(calls), [pair[0]]);
+    calls.length = 0;
+    control.failRollback = true;
+    await assert.rejects(adapter.objects(), /Rollback failed/);
+    assert.deepEqual(transactions(calls), pair);
+    calls.length = 0;
+    assert.equal((await adapter.objects()).length, 1);
+    assert.deepEqual(transactions(calls), pair);
+  },
+);
 
-test('user statements retain their read-only check and each successful query has its own transaction',async context=>{
-  const {adapter,calls,control}=await oracle(context);
-  control.statementType=-1;await assert.rejects(adapter.execute('DELETE FROM sample'),/pouze pro čtení/);assert.deepEqual(sqlCalls(calls),[]);
-  control.statementType=oracledb.STMT_TYPE_SELECT;
-  await adapter.execute('SELECT 1 FROM dual');await adapter.execute('SELECT 2 FROM dual');assert.deepEqual(transactions(calls),[...pair,...pair]);
-});
+test(
+  'user statements retain their read-only check ' +
+    'and each successful query has its own ' +
+    'transaction',
+  async (context) => {
+    const { adapter, calls, control } = await oracle(context);
+    control.statementType = -1;
+    await assert.rejects(
+      adapter.execute('DELETE FROM sample'),
+      /pouze pro čtení/,
+    );
+    assert.deepEqual(sqlCalls(calls), []);
+    control.statementType = oracledb.STMT_TYPE_SELECT;
+    await adapter.execute('SELECT 1 FROM dual');
+    await adapter.execute('SELECT 2 FROM dual');
+    assert.deepEqual(transactions(calls), [...pair, ...pair]);
+  },
+);
 
-test('writable Oracle metadata operations do not start read-only transactions',async context=>{
-  const {adapter,calls}=await oracle(context,{readOnly:false,count:2001});assert.equal((await adapter.objects()).length,2001);
-  assert.deepEqual(transactions(calls),[]);assert.ok(!calls.some(call=>call.kind==='prepare'));
-});
+test(
+  'writable Oracle metadata operations do not ' +
+    'start read-only ' +
+    'transactions',
+  async (context) => {
+    const { adapter, calls } = await oracle(context, {
+      readOnly: false,
+      count: 2001,
+    });
+    assert.equal((await adapter.objects()).length, 2001);
+    assert.deepEqual(transactions(calls), []);
+    assert.ok(!calls.some((call) => call.kind === 'prepare'));
+  },
+);
