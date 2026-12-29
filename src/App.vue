@@ -2590,7 +2590,7 @@ onBeforeUnmount(() => {
     </dialog>
     <dialog
       ref="passwordDialog"
-      class="modal password-modal"
+      class="modal password-modal connection-settings"
       aria-labelledby="password-title"
       @close="
         password = '';
@@ -2600,11 +2600,14 @@ onBeforeUnmount(() => {
       @cancel.prevent="!connecting && passwordDialog.close()"
     >
       <header class="modal-heading">
-        <span class="modal-symbol"
-          ><Icon
+        <span class="modal-symbol">
+          <Icon
             name="KeyRound"
-            :size="23" /></span
-        ><button
+            :size="20"
+          />
+        </span>
+        <h2 id="password-title">{{ t('connection.connectTitle') }}</h2>
+        <button
           class="icon-button"
           :disabled="!!connecting"
           :aria-label="t('common.close')"
@@ -2616,7 +2619,6 @@ onBeforeUnmount(() => {
           <Icon name="X" />
         </button>
       </header>
-      <h2 id="password-title">{{ t('connection.connectTitle') }}</h2>
       <p class="muted">
         {{ pendingConnection?.name }} · {{ pendingConnection?.username }}@{{
           pendingConnection ? databaseAddress(pendingConnection) : ''

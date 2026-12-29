@@ -159,6 +159,159 @@
   border: 1px solid var(--line);
   border-radius: 6px;
 }
-.tns-source {
+.modal.connection-settings {
+  --control-height: 36px;
+  --row-gap: 14px;
+  width: 900px;
+  max-height: calc(100dvh - 24px);
+  padding: 20px 24px;
+}
+.connection-settings[data-mode='user'] {
+  width: 640px;
+}
+.connection-settings.password-modal {
+  width: 540px;
+}
+.connection-settings.password-modal form {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.connection-settings.password-modal > p {
+  margin-top: 8px;
+  line-height: 1.4;
   overflow-wrap: anywhere;
+}
+.connection-settings .modal-heading {
+  justify-content: flex-start;
+  margin: 0;
+  gap: 12px;
+}
+.connection-settings .modal-symbol {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.connection-settings .modal-heading > div {
+  min-width: 0;
+}
+.connection-settings h2 {
+  font-size: 1.375rem;
+  margin: 0;
+}
+.connection-settings .muted {
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.connection-settings .icon-button {
+  margin-left: auto;
+}
+.connection-settings form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--row-gap) 22px;
+  margin-top: var(--row-gap);
+}
+.connection-settings form > * {
+  min-width: 0;
+}
+.connection-settings .full-row,
+.connection-settings .modal-footer,
+.connection-settings form > .error-message,
+.connection-settings .read-only-option,
+.connection-settings[data-mode='user'] .password-option,
+[data-mode='user'][data-engine='sqlite'] .connection-identity {
+  grid-column: 1 / -1;
+}
+.connection-identity,
+.host-row,
+.service-row,
+.alias-row {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+.host-row > .field:last-child {
+  flex: 0 0 84px;
+}
+.connection-settings .field {
+  margin: 0;
+  gap: 5px;
+}
+.connection-settings .field input,
+.connection-settings .field select {
+  width: 100%;
+  height: var(--control-height);
+  padding: 4px 9px;
+  font-size: 0.875rem;
+}
+.alias-row .button,
+.connection-settings .check-field {
+  margin: 0;
+  min-height: var(--control-height);
+}
+.connection-settings .field-help {
+  margin-top: 4px;
+  line-height: 1.35;
+}
+.alias-info {
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+.alias-info .field-help,
+.connection-settings .error-message {
+  margin: 0;
+}
+.connection-settings .error-message {
+  padding: 6px 10px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.password-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  column-gap: 12px;
+}
+.password-option .field-help {
+  grid-column: 1 / -1;
+}
+.connection-settings .modal-footer {
+  margin: 0;
+  padding-top: var(--row-gap);
+}
+@media (max-height: 700px), (max-width: 740px) {
+  .modal.connection-settings {
+    --control-height: 32px;
+    --row-gap: 9px;
+    padding: 12px 16px;
+    max-height: calc(100dvh - 12px);
+  }
+  .connection-settings .field {
+    gap: 3px;
+  }
+}
+@media (max-width: 740px) {
+  .modal.connection-settings {
+    --row-gap: 7px;
+    max-width: calc(100vw - 16px);
+    padding: 12px;
+  }
+  .connection-settings form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-mode='connection'] .connection-identity .field,
+  [data-mode='connection'] .username-field {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    align-items: center;
+  }
+  .read-only-option {
+    gap: 8px;
+    padding: 6px 8px;
+  }
+  .database-option {
+    gap: 4px;
+    padding: 0 3px;
+  }
 }

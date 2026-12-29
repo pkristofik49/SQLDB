@@ -1853,23 +1853,15 @@ h1 {
 .field input::placeholder {
   color: var(--theme-ink-607d68, #607d68);
 }
-.field-label {
-  display: block;
-  font-size: 0.8125rem;
-  margin: 20px 0 9px;
-  color: var(--theme-ink-a3bba9, #a3bba9);
-}
 .database-options {
   display: flex;
   gap: 8px;
 }
 .database-option {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px 9px 11px;
+  flex: 1 0 auto;
+  gap: 6px;
+  height: var(--control-height);
+  padding: 0 6px;
   border: 1px solid var(--theme-border-344b3b, #344b3b);
   border-radius: 7px;
   font-size: 0.75rem;
@@ -1880,23 +1872,6 @@ h1 {
   background: var(--theme-surface-263e2d, #263e2d);
   border-color: var(--theme-border-a1ceab, #a1ceab);
   color: var(--theme-ink-c9e6d0, #c9e6d0);
-}
-.option-check {
-  position: absolute;
-  right: 6px;
-  top: 6px;
-  color: var(--theme-ink-b7e4c1, #b7e4c1);
-}
-.form-row {
-  display: flex;
-  gap: 13px;
-  align-items: flex-end;
-}
-.form-row .field {
-  margin-top: 17px;
-}
-.host-row > .field:last-child {
-  flex: 0 0 93px;
 }
 .check-field {
   display: flex;
@@ -1922,14 +1897,17 @@ h1 {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 15px 13px;
+  padding: 8px 12px;
   background: var(--theme-surface-1e3024, #1e3024);
   border: 1px solid var(--theme-border-344e3c, #344e3c);
   border-radius: 7px;
-  margin-top: 22px;
   color: var(--theme-ink-a5d0b1, #a5d0b1);
 }
 .read-only-option > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
   flex: 1;
 }
 .read-only-option strong {
@@ -1938,10 +1916,12 @@ h1 {
   font-weight: 500;
 }
 .read-only-option small {
-  display: block;
   font-size: 0.75rem;
+  line-height: 1.35;
+  margin: 0;
+}
+.read-only-option small:not(.warning-text) {
   color: var(--theme-ink-6e967b, #6e967b);
-  margin-top: 4px;
 }
 .switch {
   width: 30px;

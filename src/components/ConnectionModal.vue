@@ -5,6 +5,7 @@ import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
 import { databaseNames } from '../connection-tree';
 import OracleTnsSettings from './OracleTnsSettings.vue';
+import OracleDirectoryField from './OracleDirectoryField.vue';
 import { isOracleTns, oracleTnsIdentity } from '../../shared/oracle-settings';
 import { api } from '../api';
 const props = defineProps({
@@ -114,17 +115,35 @@ async function save() {
 <template>
   <dialog
     ref="dialog"
-    class="modal connection-modal"
+    class="modal connection-modal connection-settings"
+    :data-mode="mode"
+    :data-engine="form.type"
     aria-labelledby="connection-title"
     @cancel.prevent="!saving && emit('close')"
     @click="(e) => e.target === dialog && !saving && emit('close')"
   >
     <header class="modal-heading">
-      <div class="modal-symbol">
-        <Icon
+      <span class="modal-symbol"
+        ><Icon
           name="Plug"
-          :size="23"
-        />
+          :size="20"
+      /></span>
+      <div>
+        <h2 id="connection-title">
+          {{
+            mode === 'connection'
+              ? profile
+                ? t('connections.edit')
+                : t('connections.new')
+              : t(labels.title)
+          }}
+        </h2>
+        <p
+          v-if="database"
+          class="muted"
+        >
+          {{ database.name }}
+        </p>
       </div>
       <button
         class="icon-button"
@@ -135,238 +154,251 @@ async function save() {
         <Icon name="X" />
       </button>
     </header>
-    <h2 id="connection-title">
-      {{
-        mode === 'connection'
-          ? profile
-            ? t('connections.edit')
-            : t('connections.new')
-          : t(labels.title)
-      }}
-    </h2>
-    <p class="muted">{{ database?.name || t('connection.subtitle') }}</p>
     <form @submit.prevent="save">
-      <label class="field"
-        >{{ mode === 'connection' ? t('connection.name') : t(labels.name)
-        }}<input
-          v-model="form.name"
-          :placeholder="t('connection.namePlaceholder')"
-          required
-          maxlength="80"
-          autofocus
-      /></label>
-      <label
-        v-if="mode === 'database'"
-        class="field"
-        >{{ t('groups.database') }}
-        <select
-          v-model="form.groupId"
-          :aria-label="t('groups.database')"
-        >
-          <option :value="null">{{ t('groups.ungrouped') }}</option>
-          <option
-            v-for="folder in folders"
-            :key="folder.id"
-            :value="folder.id"
-          >
-            {{ folder.name }}
-          </option>
-        </select>
-      </label>
-      <span
-        v-if="mode !== 'user'"
-        class="field-label"
-        >{{ t('connection.system') }}</span
-      >
-      <div
-        v-if="mode !== 'user'"
-        class="database-options"
-      >
-        <button
-          v-for="(label, type) in databaseNames"
-          :key="type"
-          type="button"
-          :class="['database-option', type, { selected: form.type === type }]"
-          :aria-pressed="form.type === type"
-          @click="form.type = type"
-        >
-          <DatabaseIcon
-            :type="type"
-            :size="28"
-            aria-hidden="true"
+      <div class="connection-identity">
+        <label class="field">
+          {{ mode === 'connection' ? t('connection.name') : t(labels.name) }}
+          <input
+            v-model="form.name"
+            :placeholder="t('connection.namePlaceholder')"
+            required
+            maxlength="80"
+            autofocus
           />
-          {{ label }}
-          <span
-            v-if="form.type === type"
-            class="option-check"
-            ><Icon
-              name="CircleCheck"
-              :size="14"
-          /></span>
-        </button>
-      </div>
-      <template v-if="form.type !== 'sqlite'">
-        <template v-if="form.type === 'oracle' && mode !== 'user'">
-          <label class="field"
-            >{{ t('connection.oracleMode')
-            }}<select
-              v-model="form.oracleMode"
-              :aria-label="t('connection.oracleMode')"
+        </label>
+        <label
+          v-if="mode === 'database'"
+          class="field"
+        >
+          {{ t('groups.database') }}
+          <select
+            v-model="form.groupId"
+            :aria-label="t('groups.database')"
+          >
+            <option :value="null">{{ t('groups.ungrouped') }}</option>
+            <option
+              v-for="folder in folders"
+              :key="folder.id"
+              :value="folder.id"
             >
-              <option value="thin">{{ t('connection.thin') }}</option>
-              <option value="thick">{{ t('connection.thick') }}</option>
-            </select></label
+              {{ folder.name }}
+            </option>
+          </select>
+        </label>
+      </div>
+      <template v-if="mode !== 'user'">
+        <div class="field">
+          <span id="engine-label">{{ t('connection.system') }}</span>
+          <div
+            class="database-options"
+            role="group"
+            aria-labelledby="engine-label"
           >
-          <template v-if="form.oracleMode === 'thick'"
-            ><label class="field"
-              >{{ t('connection.clientDir')
-              }}<input
-                v-model="form.oracleClientLibDir"
-                placeholder="C:\Oracle\instantclient_19_25"
-            /></label>
-            <p class="field-help">{{ t('connection.clientHelp') }}</p></template
+            <button
+              v-for="(label, type) in databaseNames"
+              :key="type"
+              type="button"
+              :class="[
+                'database-option',
+                type,
+                { selected: form.type === type },
+              ]"
+              :aria-pressed="form.type === type"
+              @click="form.type = type"
+            >
+              <DatabaseIcon
+                :type="type"
+                :size="19"
+                aria-hidden="true"
+              />
+              {{ label }}
+            </button>
+          </div>
+        </div>
+        <template v-if="form.type === 'oracle'">
+          <div>
+            <label class="field">
+              {{ t('connection.oracleMode') }}
+              <select
+                v-model="form.oracleMode"
+                :aria-label="t('connection.oracleMode')"
+              >
+                <option value="thin">{{ t('connection.thin') }}</option>
+                <option value="thick">{{ t('connection.thick') }}</option>
+              </select>
+            </label>
+            <p
+              v-if="form.oracleMode !== 'thick'"
+              class="field-help"
+            >
+              {{ t('connection.thinHelp') }}
+            </p>
+          </div>
+          <label class="field">
+            {{ t('connection.oracleConnectionType') }}
+            <select
+              v-model="form.oracleConnectionType"
+              :aria-label="t('connection.oracleConnectionType')"
+            >
+              <option value="basic">{{ t('connection.oracleBasic') }}</option>
+              <option value="tns">{{ t('connection.oracleTns') }}</option>
+            </select>
+          </label>
+          <OracleDirectoryField
+            v-if="form.oracleMode === 'thick'"
+            :class="{ 'full-row': !tns }"
+            :label="t('connection.clientDir')"
+            :help="t('connection.clientHelp')"
           >
-          <p
-            v-else
-            class="field-help"
-          >
-            {{ t('connection.thinHelp') }}
-          </p>
-          <OracleTnsSettings v-model="form" />
+            <input
+              v-model="form.oracleClientLibDir"
+              placeholder="C:\Oracle\instantclient_19_25"
+            />
+          </OracleDirectoryField>
+          <OracleTnsSettings
+            v-if="tns"
+            v-model="form"
+          />
         </template>
         <div
-          v-if="mode !== 'user' && !tns"
-          class="form-row host-row"
+          v-if="form.type === 'sqlite'"
+          class="full-row"
         >
-          <label class="field"
-            >{{ t('connection.host')
-            }}<input
-              v-model="form.host"
+          <label class="field">
+            {{ t('connection.filename') }}
+            <input
+              v-model="form.filename"
               required
-              placeholder="localhost" /></label
-          ><label class="field"
-            >{{ t('connection.port')
-            }}<input
-              v-model.number="form.port"
-              type="number"
-              min="1"
-              max="65535"
-              required
-          /></label>
+              placeholder="C:\Data\databaze.sqlite"
+            />
+          </label>
+          <p class="field-help">{{ t('connection.filenameHelp') }}</p>
         </div>
+        <template v-else-if="!tns">
+          <div class="host-row">
+            <label class="field">
+              {{ t('connection.host') }}
+              <input
+                v-model="form.host"
+                required
+                placeholder="localhost"
+              />
+            </label>
+            <label class="field">
+              {{ t('connection.port') }}
+              <input
+                v-model.number="form.port"
+                type="number"
+                min="1"
+                max="65535"
+                required
+              />
+            </label>
+          </div>
+          <div class="service-row">
+            <label class="field">
+              {{
+                form.type === 'oracle'
+                  ? t('connection.service')
+                  : t('connection.database')
+              }}
+              <input
+                v-model="form.database"
+                required
+                :placeholder="form.type === 'oracle' ? 'FREEPDB1' : 'postgres'"
+              />
+            </label>
+            <label class="check-field">
+              <input
+                v-model="form.ssl"
+                type="checkbox"
+              />
+              {{ t('connection.secure') }}
+              {{ form.type === 'oracle' ? '(TCPS)' : '(SSL)' }}
+            </label>
+          </div>
+        </template>
+      </template>
+      <template v-if="mode !== 'database'">
         <label
-          v-if="mode !== 'user' && !tns"
-          class="field"
-          >{{
-            form.type === 'oracle'
-              ? t('connection.service')
-              : t('connection.database')
-          }}<input
-            v-model="form.database"
-            required
-            :placeholder="form.type === 'oracle' ? 'FREEPDB1' : 'postgres'"
-        /></label>
-        <label
-          v-if="mode !== 'database'"
-          class="field"
-          >{{ t('connection.username')
-          }}<input
+          v-if="form.type !== 'sqlite'"
+          class="field username-field"
+        >
+          {{ t('connection.username') }}
+          <input
             v-model="form.username"
             autocomplete="username"
             required
             :placeholder="t('connection.usernamePlaceholder')"
-        /></label>
-
-        <label
-          v-if="mode !== 'user' && !tns"
-          class="check-field"
-          ><input
-            v-model="form.ssl"
-            type="checkbox"
           />
-          {{ t('connection.secure') }}
-          {{ form.type === 'oracle' ? '(TCPS)' : '(SSL)' }}</label
+        </label>
+        <div
+          v-if="form.type !== 'sqlite'"
+          class="password-option"
         >
-        <label
-          v-if="mode !== 'database'"
-          class="check-field"
-          ><input
-            v-model="savePassword"
-            type="checkbox"
-          />
-          {{ t('connection.savePassword') }}</label
-        >
-        <label
-          v-if="mode !== 'database' && savePassword"
-          class="field"
-          >{{ t('connection.password')
-          }}<input
-            v-model="password"
-            type="password"
-            autocomplete="new-password"
-            maxlength="10000"
-            :required="!savedForTarget"
-            :placeholder="savedForTarget ? t('connection.passwordKeep') : ''"
-        /></label>
-        <p
-          v-if="mode !== 'database'"
-          class="field-help"
-        >
-          <Icon
-            name="KeyRound"
-            :size="13"
-          />
-          {{
-            t(
-              savePassword
-                ? 'connection.passwordStorageHelp'
-                : 'connection.passwordHelp',
-            )
-          }}
-        </p>
-        <p
-          v-if="profile?.hasSavedPassword && !savePassword"
-          class="field-help"
-        >
-          {{ t('connection.passwordRemoveHelp') }}
-        </p>
-      </template>
-      <template v-else-if="mode !== 'user'"
-        ><label class="field"
-          >{{ t('connection.filename')
-          }}<input
-            v-model="form.filename"
-            required
-            placeholder="C:\Data\databaze.sqlite"
-        /></label>
-        <p class="field-help">{{ t('connection.filenameHelp') }}</p></template
-      >
-      <div
-        v-if="mode !== 'database'"
-        class="read-only-option"
-      >
-        <Icon
-          name="ShieldCheck"
-          :size="21"
-        />
-        <div>
-          <strong>{{ t('connection.readOnly') }}</strong><small>{{
-            t('connection.readOnlyHelp')
-          }}</small>
+          <label class="check-field">
+            <input
+              v-model="savePassword"
+              type="checkbox"
+            />
+            {{ t('connection.savePassword') }}
+          </label>
+          <label
+            v-if="savePassword"
+            class="field"
+          >
+            {{ t('connection.password') }}
+            <input
+              v-model="password"
+              type="password"
+              autocomplete="new-password"
+              maxlength="10000"
+              :required="!savedForTarget"
+              :placeholder="savedForTarget ? t('connection.passwordKeep') : ''"
+            />
+          </label>
+          <p class="field-help">
+            {{
+              t(
+                savePassword
+                  ? 'connection.passwordStorageHelp'
+                  : 'connection.passwordHelp',
+              )
+            }}
+          </p>
+          <p
+            v-if="profile?.hasSavedPassword && !savePassword"
+            class="field-help"
+          >
+            {{ t('connection.passwordRemoveHelp') }}
+          </p>
         </div>
-        <label class="switch"
-          ><input
-            v-model="form.readOnly"
-            type="checkbox"
-            :aria-label="t('connection.readOnly')" /><span></span
-        ></label>
-      </div>
-      <p
-        v-if="!form.readOnly"
-        class="warning-text"
-      >
-        {{ t('connection.writeWarning') }}
-      </p>
+        <div class="read-only-option">
+          <Icon
+            name="ShieldCheck"
+            :size="20"
+          />
+          <div>
+            <strong>{{ t('connection.readOnly') }}</strong>
+            <small v-if="form.readOnly">{{
+              t('connection.readOnlyHelp')
+            }}</small>
+            <small
+              v-else
+              class="warning-text"
+              >{{ t('connection.writeWarning') }}</small
+            >
+          </div>
+          <label class="switch">
+            <input
+              v-model="form.readOnly"
+              type="checkbox"
+              :aria-label="t('connection.readOnly')"
+            />
+            <span></span>
+          </label>
+        </div>
+      </template>
       <p
         v-if="error"
         class="error-message"
@@ -381,7 +413,9 @@ async function save() {
           :disabled="saving"
           @click="emit('close')"
         >
-          {{ t('common.cancel') }}</button><button
+          {{ t('common.cancel') }}
+        </button>
+        <button
           type="submit"
           class="button primary"
           :disabled="saving"

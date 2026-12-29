@@ -7,6 +7,54 @@ const descriptor =
   '(DESCRIPTION=(ADDRESS=(PROTOCOL=TCPS)' +
   '(HOST=db.test)(PORT=2484))(CONNECT_DATA=(SERVICE_NAME=SERVICE)))';
 
+async function expectNoScroll(dialog) {
+  const overflow = await dialog.evaluate((el) => ({
+    horizontal: el.scrollWidth - el.clientWidth,
+    vertical: el.scrollHeight - el.clientHeight,
+  }));
+  expect(overflow).toEqual({ horizontal: 0, vertical: 0 });
+  await expect(dialog.locator('button[type="submit"]')).toBeInViewport({
+    ratio: 1,
+  });
+}
+
+test('connection forms fit without scrolling', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Nové připojení', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog');
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await dialog.locator('.database-option.sqlite').click();
+  await expectNoScroll(dialog);
+  await dialog.locator('.database-option.postgres').click();
+  await dialog.getByLabel('Uložit heslo', { exact: true }).check();
+  await dialog.locator('.switch input').uncheck();
+  await expectNoScroll(dialog);
+  await dialog.locator('.database-option.oracle').click();
+  await expectNoScroll(dialog);
+  await dialog.getByLabel('Režim Oracle').selectOption('thick');
+  await expectNoScroll(dialog);
+  await dialog.getByLabel('Způsob připojení Oracle').selectOption('tns');
+  for (const [width, height] of [
+    [1024, 600],
+    [1280, 720],
+    [375, 812],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: `test-results/connection-${width}.png` });
+    await expectNoScroll(dialog);
+  }
+  await dialog
+    .getByRole('button', { name: /Nápověda.*Oracle Clientu/ })
+    .click();
+  await expect(dialog.locator(':popover-open')).toContainText('oci.dll');
+  await page.keyboard.press('Escape');
+  await expectNoScroll(dialog);
+});
+
 test('TNS aliases follow the selected client and propagate to proxies', async ({
   page,
 }) => {
@@ -59,6 +107,7 @@ test('TNS aliases follow the selected client and propagate to proxies', async ({
       .fill('PROD_ALIAS');
     await expect(dialog.locator('#oracle-tns-aliases option')).toHaveCount(2);
     await expect(dialog.locator('.tns-source')).toContainText(admin);
+    await expectNoScroll(dialog);
     await page.screenshot({
       path: 'test-results/oracle-tns.png',
       fullPage: true,
@@ -190,10 +239,7 @@ test('missing TNS files report an error in the mobile English form', async ({
       'Could not read tnsnames.ora',
     );
     await expect(dialog.locator('#oracle-tns-aliases option')).toHaveCount(0);
-    const fits = await dialog.evaluate(
-      (element) => element.scrollWidth <= element.clientWidth + 1,
-    );
-    expect(fits).toBe(true);
+    await expectNoScroll(dialog);
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   } finally {
     rmSync(directory, { recursive: true, force: true });

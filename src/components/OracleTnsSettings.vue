@@ -2,6 +2,7 @@
 import { ref, watch, onBeforeUnmount } from 'vue';
 import { t, messageText } from '../preferences';
 import { api } from '../api';
+import OracleDirectoryField from './OracleDirectoryField.vue';
 const props = defineProps({ modelValue: Object });
 const emit = defineEmits(['update:modelValue']);
 const aliases = ref([]),
@@ -18,7 +19,6 @@ watch(
     () => props.modelValue.oracleMode,
     () => props.modelValue.oracleClientLibDir,
     () => props.modelValue.oracleConfigDir,
-    () => props.modelValue.oracleConnectionType,
   ],
   () => {
     request++;
@@ -57,38 +57,20 @@ async function load() {
 }
 </script>
 <template>
-  <label class="field"
-    >{{ t('connection.oracleConnectionType') }}
-    <select
-      :value="modelValue.oracleConnectionType || 'basic'"
-      :aria-label="t('connection.oracleConnectionType')"
-      @change="update('oracleConnectionType', $event.target.value)"
-    >
-      <option value="basic">{{ t('connection.oracleBasic') }}</option>
-      <option value="tns">{{ t('connection.oracleTns') }}</option>
-    </select>
-  </label>
-  <template v-if="modelValue.oracleConnectionType === 'tns'">
-    <label class="field"
-      >{{ t('connection.tnsDirectory') }}
-      <input
-        :value="modelValue.oracleConfigDir"
-        maxlength="2000"
-        placeholder="C:\Oracle\client\network\admin"
-        @input="update('oracleConfigDir', $event.target.value)"
-      />
-    </label>
-    <p class="field-help">{{ t('connection.tnsDirectoryHelp') }}</p>
-    <button
-      type="button"
-      class="button secondary compact"
-      :disabled="loading"
-      @click="load"
-    >
-      {{ t(loading ? 'connection.tnsLoading' : 'connection.tnsLoad') }}
-    </button>
-    <label class="field"
-      >{{ t('connection.tnsAlias') }}
+  <OracleDirectoryField
+    :label="t('connection.tnsDirectory')"
+    :help="t('connection.tnsDirectoryHelp')"
+  >
+    <input
+      :value="modelValue.oracleConfigDir"
+      maxlength="2000"
+      placeholder="C:\Oracle\client\network\admin"
+      @input="update('oracleConfigDir', $event.target.value)"
+    />
+  </OracleDirectoryField>
+  <div class="alias-row">
+    <label class="field">
+      {{ t('connection.tnsAlias') }}
       <input
         :value="modelValue.oracleTnsAlias"
         required
@@ -105,9 +87,29 @@ async function load() {
         />
       </datalist>
     </label>
-    <p class="field-help">{{ t('connection.tnsAliasHelp') }}</p>
+    <button
+      type="button"
+      class="button secondary compact"
+      :disabled="loading"
+      @click="load"
+    >
+      {{ t(loading ? 'connection.tnsLoading' : 'connection.tnsLoad') }}
+    </button>
+  </div>
+  <div
+    :class="{ 'full-row': modelValue.oracleMode !== 'thick' }"
+    class="alias-info"
+    aria-live="polite"
+  >
     <p
-      v-if="loaded"
+      v-if="error"
+      role="alert"
+      class="error-message"
+    >
+      {{ messageText(error) }}
+    </p>
+    <p
+      v-else-if="loaded"
       class="field-help tns-source"
     >
       {{ directory }} ·
@@ -118,11 +120,10 @@ async function load() {
       }}
     </p>
     <p
-      v-if="error"
-      role="alert"
-      class="error-message"
+      v-else
+      class="field-help"
     >
-      {{ messageText(error) }}
+      {{ t('connection.tnsAliasHelp') }}
     </p>
-  </template>
+  </div>
 </template>
