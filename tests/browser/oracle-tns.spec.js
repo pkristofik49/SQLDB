@@ -73,6 +73,7 @@ test('TNS aliases follow the selected client and propagate to proxies', async ({
     expect(database.oracleTnsAlias).toBe('PROD_ALIAS');
     expect(database.oracleClientLibDir).toBe(client);
     const group = page.locator(`[data-database-id="${database.id}"]`);
+    await expect(group).not.toContainText('PROD_ALIAS');
     await group
       .getByRole('button', {
         name: `Přidat uživatele do ${name}`,
@@ -127,6 +128,9 @@ test('TNS aliases follow the selected client and propagate to proxies', async ({
     await expect(
       dialog.getByLabel('Způsob připojení Oracle', { exact: true }),
     ).toHaveValue('tns');
+    await expect(
+      dialog.getByRole('combobox', { name: 'TNS alias', exact: true }),
+    ).toHaveValue('PROD_ALIAS');
     await dialog
       .getByLabel('Složka s tnsnames.ora', { exact: true })
       .fill(alternate);

@@ -3,11 +3,7 @@ import { ref, computed } from 'vue';
 import { t } from '../preferences';
 import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
-import {
-  databaseAddress,
-  databaseFolders,
-  databaseNames,
-} from '../connection-tree';
+import { databaseFolders, databaseNames } from '../connection-tree';
 const props = defineProps({
   groups: Array,
   states: Map,
@@ -83,6 +79,13 @@ function toggle(id) {
   const next = new Set(collapsed.value);
   next.has(id) ? next.delete(id) : next.add(id);
   collapsed.value = next;
+}
+function userLabel(user) {
+  return user.hierarchical ? user.userLabel : user.name;
+}
+function userDescription(user) {
+  const account = user.username || t('common.localDatabase');
+  return `${userLabel(user)} ${databaseNames[user.type]} · ${account}`;
 }
 function addDatabase(folder) {
   const next = new Set(collapsed.value);
@@ -194,10 +197,13 @@ function addDatabase(folder) {
               :title="t('groups.dragDatabase', { name: database.name })"
               @dragstart="startDrag($event, database)"
               @dragend="endDrag"
-              :aria-expanded="!collapsed.has(database.id)"
-              @click="toggle(database.id)"
+              :aria-expanded="
+                database.users.length ? !collapsed.has(database.id) : undefined
+              "
+              @click="database.users.length && toggle(database.id)"
             >
               <Icon
+                v-if="database.users.length"
                 :name="
                   collapsed.has(database.id) ? 'ChevronRight' : 'ChevronDown'
                 "
@@ -207,18 +213,52 @@ function addDatabase(folder) {
                 :type="database.type"
                 :size="18"
               />
-              <span
-                ><strong>{{ database.name }}</strong
-                ><small>{{ databaseAddress(database) }}</small></span
-              >
+              <strong>{{ database.name }}</strong>
             </button>
             <div
               v-if="manage"
               class="hierarchy-actions"
             >
+              <label
+                class="icon-button database-group-assignment"
+                :title="t('groups.assignDatabase', { name: database.name })"
+              >
+                <Icon
+                  name="FolderOpen"
+                  :size="13"
+                />
+                <select
+                  :value="database.groupId || ''"
+                  :disabled="moving"
+                  :aria-label="
+                    t('groups.assignDatabase', { name: database.name })
+                  "
+                  @change="
+                    $emit('move-database', {
+                      database,
+                      groupId: $event.target.value,
+                    })
+                  "
+                >
+                  <option value="">{{ t('groups.ungrouped') }}</option>
+                  <option
+                    v-for="item in folders"
+                    :key="item.id"
+                    :value="item.id"
+                  >
+                    {{ item.name }}
+                  </option>
+                </select>
+              </label>
               <button
                 class="icon-button"
-                :title="t('hierarchy.userNew')"
+                :title="
+                  t(
+                    database.users.length
+                      ? 'hierarchy.userNew'
+                      : 'hierarchy.noUsers',
+                  )
+                "
                 :aria-label="t('hierarchy.addUserTo', { name: database.name })"
                 :disabled="!!connecting"
                 @click="$emit('add-user', database)"
@@ -260,42 +300,10 @@ function addDatabase(folder) {
               </button>
             </div>
           </header>
-          <label
-            v-if="manage"
-            class="database-group-assignment"
-          >
-            <span>{{ t('groups.database') }}</span>
-            <select
-              :value="database.groupId || ''"
-              :disabled="moving"
-              :aria-label="t('groups.assignDatabase', { name: database.name })"
-              @change="
-                $emit('move-database', {
-                  database,
-                  groupId: $event.target.value,
-                })
-              "
-            >
-              <option value="">{{ t('groups.ungrouped') }}</option>
-              <option
-                v-for="item in folders"
-                :key="item.id"
-                :value="item.id"
-              >
-                {{ item.name }}
-              </option>
-            </select>
-          </label>
           <div
-            v-if="!collapsed.has(database.id)"
+            v-if="database.users.length && !collapsed.has(database.id)"
             class="database-users"
           >
-            <p
-              v-if="!database.users.length"
-              class="hierarchy-empty"
-            >
-              {{ t('hierarchy.noUsers') }}
-            </p>
             <div
               v-for="user in database.users"
               :key="user.id"
@@ -327,21 +335,16 @@ function addDatabase(folder) {
                   class="connection-select"
                   :disabled="!!connecting"
                   :title="user.name"
+                  :aria-label="userDescription(user)"
                   @click="$emit('connect', user)"
                 >
                   <Icon
                     name="KeyRound"
                     :size="15"
                   />
-                  <span class="connection-label"
-                    ><strong>{{
-                      user.hierarchical ? user.userLabel : user.name
-                    }}</strong>
-                    <small
-                      >{{ databaseNames[user.type] }} ·
-                      {{ user.username || t('common.localDatabase') }}</small
-                    ></span
-                  >
+                  <strong class="connection-label">{{
+                    userLabel(user)
+                  }}</strong>
                   <Icon
                     v-if="connecting === user.id"
                     name="LoaderCircle"
@@ -415,18 +418,20 @@ function addDatabase(folder) {
                     class="connection-select"
                     :disabled="!!connecting"
                     :title="proxy.name"
+                    :aria-label="
+                      proxy.proxySchema +
+                      ' ' +
+                      t('hierarchy.through', { name: user.username })
+                    "
                     @click="$emit('connect', proxy)"
                   >
                     <Icon
                       name="Layers"
                       :size="14"
                     />
-                    <span class="connection-label"
-                      ><strong>{{ proxy.proxySchema }}</strong
-                      ><small>{{
-                        t('hierarchy.through', { name: user.username })
-                      }}</small></span
-                    >
+                    <strong class="connection-label">{{
+                      proxy.proxySchema
+                    }}</strong>
                     <Icon
                       v-if="connecting === proxy.id"
                       name="LoaderCircle"

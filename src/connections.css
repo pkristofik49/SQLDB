@@ -54,17 +54,20 @@
   padding-left: 3px;
 }
 .database-group-assignment {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 0.6875rem;
-  padding: 0 5px 5px;
+  position: relative;
+  display: grid;
+  place-items: center;
 }
 .database-group-assignment select {
-  flex: 1;
-  padding: 4px;
-  font-size: 0.6875rem;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+}
+.database-group-assignment:focus-within {
+  outline: 2px solid var(--green);
 }
 .hierarchical-connections {
   max-height: 48vh;
@@ -73,13 +76,12 @@
 }
 .database-group {
   min-width: 0;
-  margin-bottom: 5px;
 }
 .database-group-heading {
   display: flex;
   align-items: center;
   min-width: 0;
-  padding: 3px 4px;
+  padding: 0 4px;
 }
 .database-group-toggle {
   display: flex;
@@ -92,10 +94,8 @@
   color: var(--green);
   padding: 5px 0;
 }
-.database-group-toggle > span {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+.database-group-toggle:not([aria-expanded]) {
+  padding-left: 18px;
 }
 .database-group-toggle strong {
   font-size: 0.8125rem;
@@ -103,21 +103,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.database-group-toggle small {
-  font: 0.625rem var(--mono);
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 175px;
-  margin-top: 3px;
-}
 .hierarchy-actions {
   display: flex;
   flex-shrink: 0;
   gap: 1px;
 }
 .hierarchy-actions .icon-button {
+  width: 24px;
+  height: 24px;
   padding: 4px;
 }
 .database-users {
@@ -131,15 +124,9 @@
   padding-left: 3px;
 }
 .hierarchical-connections .connection-select {
-  padding: 8px 5px;
+  padding: 5px;
   min-width: 0;
   gap: 7px;
-}
-.hierarchical-connections .connection-label {
-  min-width: 0;
-}
-.hierarchical-connections .connection-label strong {
-  font-size: 0.75rem;
 }
 .hierarchical-connections .connection-select > svg {
   flex-shrink: 0;

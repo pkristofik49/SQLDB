@@ -138,8 +138,8 @@ se u něj nezobrazují.
 ## Databáze, uživatelé a proxy schémata
 
 Databáze lze uspořádat do vlastních pojmenovaných skupin. Tlačítkem **Nová
-skupina** vytvořte složku. Ve **Správě připojení** použijte u databáze výběr
-**Skupina databáze**; skupinu lze vybrat také při vytváření nebo úpravě
+skupina** vytvořte složku. Ve **Správě připojení** vyberte skupinu pomocí ikony
+složky u názvu databáze. Skupinu lze vybrat také při vytváření nebo úpravě
 databáze. Tlačítko `+` u skupiny připraví novou databázi rovnou v této skupině.
 Databázi lze také vzít myší za její název a přetáhnout na cílovou skupinu,
 včetně sbalené skupiny nebo **Bez skupiny**. Cíl se při přetažení zvýrazní; po

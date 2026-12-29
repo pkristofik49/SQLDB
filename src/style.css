@@ -405,10 +405,9 @@ strong {
 .connection-item {
   border: 1px solid transparent;
   border-radius: 7px;
-  margin: 3px 0;
   display: flex;
   align-items: center;
-  min-height: 55px;
+  min-height: 28px;
 }
 .connection-item.selected {
   background: var(--theme-surface-213129, #213129);
@@ -453,25 +452,13 @@ strong {
   border-color: var(--theme-border-644035, #644035);
 }
 .connection-label {
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: 5px;
   min-width: 0;
-}
-.connection-label strong {
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--theme-ink-cfd9d4, #cfd9d4);
-}
-.connection-label small {
-  font-size: 0.75rem;
-  color: var(--theme-ink-7b8b85, #7b8b85);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .connection-select > .live-dot {
   margin-right: 3px;
@@ -2291,12 +2278,6 @@ h1 {
     padding-left: 15px;
     font-size: 0.625rem;
     letter-spacing: 1px;
-  }
-  .connection-label strong {
-    font-size: 0.8125rem;
-  }
-  .connection-label small {
-    font-size: 0.6875rem;
   }
   .connection-select {
     gap: 8px;

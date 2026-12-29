@@ -25,9 +25,14 @@ test('database icons match the engine across both themes', async ({ page }) => {
   for (const theme of ['dark', 'light']) {
     if (theme === 'light') await page.locator('.theme-toggle').click();
     const colors = new Set();
-    for (const { id, type } of catalog) {
+    for (const { id, type, name } of catalog) {
       const group = page.locator(`[data-database-id="${id}"]`);
-      const icon = group.locator('.database-group-toggle .database-icon');
+      const heading = group.locator('.database-group-toggle');
+      await expect(heading).toHaveText(name, { useInnerText: true });
+      expect((await heading.boundingBox()).height).toBeLessThanOrEqual(32);
+      if (type !== 'sqlite')
+        await expect(group).toHaveText(name, { useInnerText: true });
+      const icon = heading.locator('.database-icon');
       await expect(icon).toHaveAttribute('data-type', type);
       const color = await icon.evaluate((el) => getComputedStyle(el).color);
       colors.add(color);

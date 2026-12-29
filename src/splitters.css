@@ -14,9 +14,6 @@
 .sidebar .connection-create-actions {
   flex-wrap: wrap;
 }
-.sidebar .database-group-toggle small {
-  max-width: none;
-}
 .sidebar-panes,
 .connections-pane,
 .explorer-pane {
