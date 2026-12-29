@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { t, messageText } from '../preferences';
 import { api } from '../api';
 import Icon from './AppIcon.vue';
@@ -10,6 +10,11 @@ const dialog = ref(null);
 const name = ref(props.project.name ?? '');
 const jiraUrl = ref(props.project.jiraUrl ?? '');
 const patch = ref(props.project.patch ?? '');
+const directory = ref(props.project.directory ?? '');
+const picking = ref(false);
+const picker = new AbortController();
+onBeforeUnmount(() => picker.abort());
+const directoryError = ref('');
 const selected = ref(new Set(props.project.accounts?.map((item) => item.id)));
 const search = ref('');
 const busy = ref(false);
@@ -51,8 +56,24 @@ function selectDatabase(db, checked) {
     else selected.value.delete(id);
   }
 }
+async function chooseDirectory() {
+  if (busy.value || picking.value) return;
+  picking.value = true;
+  directoryError.value = '';
+  try {
+    const result = await api('/projects/pick-directory', {
+      method: 'POST',
+      signal: picker.signal,
+    });
+    if (result.directory) directory.value = result.directory;
+  } catch (cause) {
+    directoryError.value = cause.message;
+  } finally {
+    picking.value = false;
+  }
+}
 async function submit(remove = false) {
-  if (busy.value) return;
+  if (busy.value || picking.value) return;
   const { id } = props.project;
   if (remove && !confirm(t('projects.confirm', { name: props.project.name })))
     return;
@@ -70,6 +91,7 @@ async function submit(remove = false) {
           name: name.value,
           jiraUrl: jiraUrl.value,
           patch: patch.value,
+          directory: directory.value,
           connectionIds: [...selected.value],
         },
       });
@@ -129,6 +151,58 @@ async function submit(remove = false) {
           maxlength="180"
         />
       </label>
+      <div class="field">
+        <label for="project-directory">{{ t('projects.directory') }}</label>
+        <div class="project-directory-field">
+          <input
+            id="project-directory"
+            v-model="directory"
+            :title="directory"
+            :placeholder="t('projects.directoryPath')"
+            :disabled="busy || picking"
+            maxlength="4096"
+            spellcheck="false"
+            @input="directoryError = ''"
+          />
+          <button
+            v-if="directory"
+            type="button"
+            class="icon-button"
+            :title="t('projects.detachDirectory')"
+            :aria-label="t('projects.detachDirectory')"
+            :disabled="busy || picking"
+            @click="
+              directory = '';
+              directoryError = '';
+            "
+          >
+            <Icon
+              name="X"
+              :size="15"
+            />
+          </button>
+          <button
+            type="button"
+            class="button secondary"
+            :disabled="busy || picking"
+            @click="chooseDirectory"
+          >
+            <Icon
+              :name="picking ? 'LoaderCircle' : 'FolderOpen'"
+              :class="{ spinning: picking }"
+              :size="15"
+            />
+            {{ t('projects.pickDirectory') }}
+          </button>
+        </div>
+        <span
+          v-if="directoryError"
+          class="error-text"
+          role="alert"
+        >
+          {{ messageText(directoryError) }}
+        </span>
+      </div>
       <fieldset class="project-picker">
         <legend>
           {{ t('projects.accounts') }}
@@ -202,7 +276,7 @@ async function submit(remove = false) {
           class="icon-button project-remove"
           :title="t('projects.remove')"
           :aria-label="t('projects.remove')"
-          :disabled="busy"
+          :disabled="busy || picking"
           @click="submit(true)"
         >
           <Icon
@@ -220,7 +294,7 @@ async function submit(remove = false) {
         </button>
         <button
           class="button primary"
-          :disabled="busy || !name.trim()"
+          :disabled="busy || picking || !name.trim()"
         >
           {{ t(busy ? 'connection.saving' : 'projects.save') }}
         </button>

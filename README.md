@@ -41,6 +41,10 @@ portu 3001. Na Windows lze použít také `./start.ps1 -Dev`.
 
 ## Funkce
 
+- V projektu lze vybrat místní složku nebo zadat její úplnou cestu na počítači,
+  kde běží SQLDB. Kliknutím na cestu v projektu otevřete správce souborů. SQLDB
+  ukládá jen cestu. Odpojení složky ani smazání projektu nemění soubory. Na
+  Linuxu vyžaduje dialog výběru složky Zenity.
 - Vytváření, úpravy a odstranění uložených připojení. Volitelné šifrované
   uložení hesla a automatické použití při dalším připojení.
 - PostgreSQL, Oracle v režimech Thin / Thick a SQLite přes vestavěný

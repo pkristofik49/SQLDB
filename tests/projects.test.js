@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStore } from '../server/store.js';
@@ -72,4 +73,59 @@ test('a project needs only a name and a valid optional URL', (context) => {
   assert.deepEqual(project.connectionIds, []);
   assert.equal(project.jiraUrl, '');
   assert.equal(project.patch, '');
+});
+
+test('existing projects migrate without losing their metadata', (context) => {
+  const directory = mkdtempSync(join(tmpdir(), 'sqldb-migration-'));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const raw = new DatabaseSync(join(directory, 'sqldb.sqlite'));
+  raw.exec(`
+    CREATE TABLE projects (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL,
+      jiraUrl TEXT NOT NULL, patch TEXT NOT NULL
+    );
+    INSERT INTO projects VALUES ('old','Test','https://jira.test/1','patch');
+  `);
+  raw.close();
+  const store = createStore(directory);
+  try {
+    const [old] = store.listProjects();
+    assert.equal(old.directory, '');
+    assert.equal(old.patch, 'patch');
+    assert.equal(old.jiraUrl, 'https://jira.test/1');
+    assert.equal(store.saveProject({ ...old, directory }, old.id).id, 'old');
+    assert.equal(store.projectDirectory('old'), directory);
+  } finally {
+    store.close();
+  }
+});
+
+test('directory links validate, persist and detach safely', (context) => {
+  const { store, directory } = fixture(context);
+  const folder = join(directory, 'Příprava SQL & test');
+  mkdirSync(folder);
+  const project = store.saveProject({ name: 'Release', directory: folder });
+  const other = createStore(directory);
+  try {
+    assert.equal(other.projectDirectory(project.id), folder);
+    assert.equal(other.listProjects()[0].directory, folder);
+  } finally {
+    other.close();
+  }
+  for (const invalid of [
+    '.',
+    join(folder, 'missing'),
+    join(directory, 'sqldb.sqlite'),
+  ])
+    assert.throws(() =>
+      store.saveProject({ ...project, directory: invalid }, project.id),
+    );
+  assert.equal(store.projectDirectory(project.id), folder);
+  store.saveProject({ ...project, directory: '' }, project.id);
+  assert.throws(() => store.projectDirectory(project.id));
+  assert.ok(existsSync(folder));
+  store.saveProject(project, project.id);
+  store.removeProject(project.id);
+  assert.ok(existsSync(folder));
+  assert.throws(() => store.projectDirectory(project.id));
 });

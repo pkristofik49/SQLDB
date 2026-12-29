@@ -36,8 +36,27 @@
   font-size: 0.75rem;
 }
 .project-account.active,
+.project-folder,
 .project-meta a {
   color: var(--green);
+}
+.project-folder span {
+  flex: 1;
+  direction: rtl;
+  text-align: left;
+  unicode-bidi: isolate;
+}
+.project-directory-field {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.project-directory-field input {
+  flex: 1;
+}
+.project-directory-field .button {
+  font-size: 0.8125rem;
+  min-height: 40px;
 }
 .project-meta {
   flex-wrap: wrap;
@@ -52,15 +71,19 @@
 }
 .modal.project-modal {
   width: 550px;
+  padding-block: 18px;
 }
 .project-modal .modal-heading,
-.project-modal h2 {
+.modal.project-modal h2 {
   margin: 0;
 }
-.project-modal form,
+.modal.project-modal form,
 .project-modal .field,
 .project-modal .modal-footer {
-  margin-top: 14px;
+  margin-top: 10px;
+}
+.project-modal .field {
+  gap: 5px;
 }
 .project-picker {
   min-width: 0;
@@ -83,7 +106,7 @@
 }
 .project-options {
   overflow: auto;
-  max-height: clamp(120px, 26dvh, 300px);
+  max-height: clamp(104px, 90dvh - 530px, 300px);
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--bg);
@@ -130,6 +153,16 @@
   color: var(--theme-ink-e3afa0, #e3afa0);
 }
 @media (max-width: 680px) {
+  .project-options {
+    max-height: clamp(104px, 92dvh - 570px, 300px);
+  }
+  .project-directory-field {
+    flex-wrap: wrap;
+  }
+  .project-directory-field .button {
+    width: 100%;
+    min-height: 34px;
+  }
   .modal.project-modal {
     padding: 16px;
   }

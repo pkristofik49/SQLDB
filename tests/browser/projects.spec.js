@@ -1,4 +1,7 @@
 import { test, expect } from './fixtures';
+import { mkdtempSync, rmdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 test('projects save accounts and open their connections', async ({ page }) => {
   const post = async (path, data) => {
@@ -68,6 +71,7 @@ test('projects save accounts and open their connections', async ({ page }) => {
     await button('Edit project ' + name).click();
     await expect(dialog.getByLabel('Patch name')).toHaveValue('patch_100');
     await expect(dialog.locator('input[value="demo-sqlite"]')).toBeChecked();
+    await expect(button('Save project')).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: 'test-results/mobile-project.png' });
     await dialog.getByLabel('Patch name').fill('patch_101');
     await button('Save project').click();
@@ -81,5 +85,63 @@ test('projects save accounts and open their connections', async ({ page }) => {
     if (projectId)
       await page.request.delete('/api/projects/' + projectId, { data: {} });
     await page.request.delete('/api/databases/' + database.id, { data: {} });
+  }
+});
+
+test('project folder selection, opening and detaching', async ({ page }) => {
+  const name = 'Folder ' + Date.now();
+  const folder = mkdtempSync(join(tmpdir(), 'Složka & SQL '));
+  const pane = page.locator('.projects-pane');
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const field = page.getByLabel('Místní složka');
+  let projectId;
+  try {
+    let choice = folder;
+    await page.route('**/api/projects/pick-directory', (route) =>
+      route.fulfill({ json: { directory: choice } }),
+    );
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await button('Nový projekt').click();
+    await page.getByLabel('Název projektu').fill(name);
+    await field.fill('relative/path');
+    await button('Uložit projekt').click();
+    await expect(page.getByRole('alert')).toContainText('Složka');
+    await button('Vybrat složku').click();
+    await expect(field).toHaveValue(folder);
+    choice = '';
+    await button('Vybrat složku').click();
+    await expect(field).toBeEnabled();
+    await expect(field).toHaveValue(folder);
+    const saved = page.waitForResponse(
+      (res) => res.url().endsWith('/projects') && res.status() === 201,
+    );
+    await button('Uložit projekt').click();
+    projectId = (await (await saved).json()).id;
+    const link = pane.locator('.project-folder');
+    await expect(link).toHaveAttribute('title', folder);
+    const url = '/api/projects/' + projectId + '/open-directory';
+    await page.route('**' + url, (route) =>
+      route.fulfill({ json: { ok: true } }),
+    );
+    const opened = page.waitForRequest((req) => req.url().endsWith(url));
+    await link.click();
+    expect((await opened).method()).toBe('POST');
+    await page.reload();
+    await button('Upravit projekt ' + name).click();
+    await expect(field).toHaveValue(folder);
+    await expect(button('Uložit projekt')).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: 'test-results/project-directory.png' });
+    await button('Odpojit složku').click();
+    await expect(field).toHaveValue('');
+    await button('Uložit projekt').click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(link).toHaveCount(0);
+    const missing = await page.request.post(url, { data: {} });
+    expect(missing.status()).toBe(400);
+  } finally {
+    if (projectId)
+      await page.request.delete('/api/projects/' + projectId, { data: {} });
+    rmdirSync(folder);
   }
 });

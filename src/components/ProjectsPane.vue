@@ -19,6 +19,8 @@ const expanded = ref('');
 const draft = ref(null);
 const error = ref('');
 const loading = ref(false);
+const opening = ref('');
+const directoryError = ref(null);
 const databases = computed(() =>
   props.groups
     .map((db) => ({
@@ -55,12 +57,25 @@ async function load() {
   }
 }
 onMounted(load);
+async function openDirectory(project) {
+  if (opening.value) return;
+  opening.value = project.id;
+  directoryError.value = null;
+  try {
+    await api(`/projects/${project.id}/open-directory`, { method: 'POST' });
+  } catch (cause) {
+    directoryError.value = { id: project.id, message: cause.message };
+  } finally {
+    opening.value = '';
+  }
+}
 function saved(project) {
   projects.value = [
     project,
     ...projects.value.filter((item) => item.id !== project.id),
   ];
   expanded.value = project.id;
+  directoryError.value = null;
   collapsed.value = false;
   error.value = '';
   draft.value = null;
@@ -169,6 +184,35 @@ function removed(id) {
                 name="ExternalLink"
                 :size="12"
             /></a>
+          </div>
+          <button
+            v-if="project.directory"
+            class="project-account project-folder"
+            :aria-label="
+              t('projects.openDirectory', { path: project.directory })
+            "
+            :title="project.directory"
+            :disabled="!!opening"
+            @click="openDirectory(project)"
+          >
+            <Icon
+              name="FolderOpen"
+              :size="14"
+            />
+            <span
+              ><bdi dir="ltr">{{ project.directory }}</bdi></span
+            >
+            <Icon
+              name="ExternalLink"
+              :size="12"
+            />
+          </button>
+          <div
+            v-if="directoryError?.id === project.id"
+            class="schema-message"
+            role="alert"
+          >
+            {{ messageText(directoryError.message) }}
           </div>
           <button
             v-for="profile in project.accounts"

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { hierarchyError } from './connection-hierarchy.js';
+import { checkDirectory } from './project-directory.js';
 
 function field(value = '', max, key) {
   if (typeof value !== 'string' || value.trim().length > max)
@@ -40,10 +41,20 @@ export function createProjects(db) {
       PRIMARY KEY (projectId, connectionId)
     );
   `);
-  const find = db.prepare('SELECT id FROM projects WHERE id=?');
+  const columns = db.prepare('PRAGMA table_info(projects)').all();
+  if (!columns.some((column) => column.name === 'directory'))
+    db.exec(
+      "ALTER TABLE projects ADD COLUMN directory TEXT NOT NULL DEFAULT ''",
+    );
+  const find = db.prepare('SELECT id,directory FROM projects WHERE id=?');
   const connection = db.prepare('SELECT id FROM connections WHERE id=?');
   const link = db.prepare('INSERT INTO project_connections VALUES (?, ?)');
   return {
+    projectDirectory(id) {
+      const project = find.get(id);
+      if (!project) throw hierarchyError('projects.notFound', 404);
+      return checkDirectory(project.directory);
+    },
     listProjects() {
       const projects = db
         .prepare('SELECT * FROM projects ORDER BY rowid DESC')
@@ -60,17 +71,29 @@ export function createProjects(db) {
     saveProject(input, projectId) {
       const data = validate(input);
       const id = projectId ?? randomUUID();
+      const previous = projectId ? find.get(id) : null;
+      if (projectId && !previous)
+        throw hierarchyError('projects.notFound', 404);
+      const directory = field(
+        input.directory ?? previous?.directory,
+        4096,
+        'projects.invalidDirectory',
+      );
+      data.directory =
+        directory && directory !== previous?.directory
+          ? checkDirectory(directory)
+          : directory;
       db.exec('BEGIN IMMEDIATE');
       try {
-        if (projectId && !find.get(id))
-          throw hierarchyError('projects.notFound', 404);
         db.prepare(
           `
-          INSERT INTO projects (id, name, jiraUrl, patch) VALUES (?, ?, ?, ?)
+          INSERT INTO projects (id, name, jiraUrl, patch, directory)
+          VALUES (?, ?, ?, ?, ?)
           ON CONFLICT(id) DO UPDATE SET name=excluded.name,
-            jiraUrl=excluded.jiraUrl, patch=excluded.patch
+            jiraUrl=excluded.jiraUrl, patch=excluded.patch,
+            directory=excluded.directory
         `,
-        ).run(id, data.name, data.jiraUrl, data.patch);
+        ).run(id, data.name, data.jiraUrl, data.patch, data.directory);
         db.prepare('DELETE FROM project_connections WHERE projectId=?').run(id);
         for (const key of data.connectionIds) {
           if (!connection.get(key))
