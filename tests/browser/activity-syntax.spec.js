@@ -55,4 +55,12 @@ test('activity highlights SQL safely in the footer, list and detail', async ({
     dark,
   );
   await page.screenshot({ path: 'test-results/activity-syntax.png' });
+  const snippets = [field.locator('code'), preview, detail.locator('code')];
+  for (const snippet of snippets) {
+    await expect(snippet).toHaveCSS('font-size', '14px');
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const snippet of snippets) {
+    await expect(snippet).toHaveCSS('font-size', '13px');
+  }
 });

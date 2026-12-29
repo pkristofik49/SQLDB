@@ -44,7 +44,7 @@
 }
 .query-activity-sql code {
   display: block;
-  font: 0.75rem var(--mono);
+  font: var(--sql-font-size) var(--mono);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -199,7 +199,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font: 0.8125rem/1.6 var(--mono);
+  font: var(--sql-font-size) / 1.6 var(--mono);
 }
 .activity-history-list small {
   display: block;
@@ -326,9 +326,10 @@
   overflow-wrap: anywhere;
   overflow: auto;
   max-height: 48dvh;
-  font: 0.8125rem/1.9 var(--mono);
+  line-height: 1.9;
 }
 .activity-detail-code {
+  font-size: var(--sql-font-size);
   color-scheme: var(--sql-scheme);
   color: var(--sql-text);
   background: var(--sql-background);
@@ -339,6 +340,7 @@
   font-weight: 500;
 }
 .activity-detail-bindings {
+  font-size: 0.8125rem;
   margin-top: 10px;
   max-height: 22dvh;
 }
@@ -365,9 +367,6 @@
   }
   .query-activity-source {
     font-size: 0.5rem;
-  }
-  .query-activity-sql code {
-    font-size: 0.6875rem;
   }
 }
 @media (max-width: 680px) {
@@ -397,16 +396,12 @@
     font-size: 0.5rem;
     padding: 2px 4px;
   }
-  .query-activity-sql code {
-    font-size: 0.625rem;
-  }
   .query-activity-duration {
     font-size: 0.5rem;
   }
   .query-activity > svg:last-child {
     display: none;
   }
-  .activity-detail-code,
   .activity-detail-bindings {
     font-size: 0.75rem;
   }

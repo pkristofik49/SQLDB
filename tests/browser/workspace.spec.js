@@ -32,6 +32,10 @@ test(
     await expect(page.locator('.definition-view pre')).toContainText(
       'CREATE TABLE customers',
     );
+    await expect(page.locator('.definition-view code')).toHaveCSS(
+      'font-size',
+      '14px',
+    );
     await page
       .getByRole('button', { name: 'Zobrazit data', exact: true })
       .click();
@@ -52,6 +56,10 @@ test(
       .click();
     await expect(page.locator('.history-entry').first()).toContainText(
       'missing_column',
+    );
+    await expect(page.locator('.history-entry pre').first()).toHaveCSS(
+      'font-size',
+      '14px',
     );
     await page.screenshot({ path: 'test-results/history.png', fullPage: true });
     expect(errors).toEqual([]);
@@ -287,6 +295,10 @@ END;`;
     await expect(page.locator('.definition-view pre')).toContainText(
       'CREATE TYPE BODY CUSTOMER_TYPE',
     );
+    const source = definition.locator('code');
+    await expect(source).toHaveCSS('font-size', '14px');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(source).toHaveCSS('font-size', '13px');
   },
 );
 
