@@ -16,6 +16,7 @@ import ProxyModal from './components/ProxyModal.vue';
 import DatabaseGroupModal from './components/DatabaseGroupModal.vue';
 import WorkspaceSplitter from './components/WorkspaceSplitter.vue';
 import PaneToggle from './components/PaneToggle.vue';
+import ProjectsPane from './components/ProjectsPane.vue';
 import { useWorkspaceLayout } from './workspace-layout';
 import { connectionTree, databaseAddress } from './connection-tree';
 import SqlEditor from './components/SqlEditor.vue';
@@ -1457,24 +1458,15 @@ onBeforeUnmount(() => {
           >
         </div>
       </div>
-      <section
+      <ProjectsPane
         v-if="sideMode === 'explorer'"
-        class="projects-pane"
-        aria-labelledby="projects-heading"
-      >
-        <div class="sidebar-section-heading">
-          <span id="projects-heading">{{ t('projects.heading') }}</span>
-          <PaneToggle
-            v-model="projectsCollapsed"
-            :expand-label="t('layout.expandProjects')"
-            :collapse-label="t('layout.collapseProjects')"
-          />
-        </div>
-        <div
-          v-show="!projectsCollapsed"
-          class="projects-content"
-        ></div>
-      </section>
+        v-model="projectsCollapsed"
+        :groups="connectionGroups"
+        :connecting="!!connecting"
+        :active-id="active?.id"
+        @connect="requestConnect"
+        @notify="notify"
+      />
       <div class="sidebar-bottom">
         <span class="local-dot"></span><span>{{ t('nav.localWorkspace') }}</span
         ><span class="version">v1.0</span>

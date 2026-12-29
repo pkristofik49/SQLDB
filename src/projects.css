@@ -1,0 +1,140 @@
+.projects-content {
+  min-height: min(10dvh, 90px);
+  max-height: min(24dvh, 290px);
+  padding: 0 10px 6px;
+  overflow: auto;
+  font-size: 0.8125rem;
+}
+.project-row,
+.project-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.project-name,
+.project-account {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 7px 4px;
+  min-width: 0;
+  flex: 1;
+  border-radius: 4px;
+}
+.project-name strong,
+.project-account span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-details {
+  border-left: 1px solid var(--line);
+  margin: 0 0 5px 10px;
+  padding-left: 7px;
+}
+.project-account {
+  width: 100%;
+  font-size: 0.75rem;
+}
+.project-account.active,
+.project-meta a {
+  color: var(--green);
+}
+.project-meta {
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+  padding: 4px;
+}
+.project-meta a {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.modal.project-modal {
+  width: 550px;
+}
+.project-modal .modal-heading,
+.project-modal h2 {
+  margin: 0;
+}
+.project-modal form,
+.project-modal .field,
+.project-modal .modal-footer {
+  margin-top: 14px;
+}
+.project-picker {
+  min-width: 0;
+  border: none;
+  margin: 18px 0 0;
+  padding: 0;
+  font-size: 0.8125rem;
+}
+.project-picker legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+.project-picker .small-count {
+  margin-left: 6px;
+}
+.project-picker input[type='search'] {
+  width: 100%;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+}
+.project-options {
+  overflow: auto;
+  max-height: clamp(120px, 26dvh, 300px);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.project-database label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 32px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.project-database label:first-child {
+  padding-left: 10px;
+  background: var(--panel);
+}
+.project-database label.proxy {
+  padding-left: 54px;
+}
+.project-database small {
+  margin-left: auto;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.project-database input {
+  margin: 0;
+  flex-shrink: 0;
+}
+.project-database input:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.project-account:hover,
+.project-name:hover,
+.project-database label:hover {
+  background: var(--theme-surface-223327, #223327);
+}
+.project-modal .modal-footer {
+  padding-top: 14px;
+  flex-wrap: wrap;
+}
+.project-remove {
+  margin-right: auto;
+  color: var(--theme-ink-e3afa0, #e3afa0);
+}
+@media (max-width: 680px) {
+  .modal.project-modal {
+    padding: 16px;
+  }
+  .project-modal .button {
+    padding: 7px 9px;
+    font-size: 0.8125rem;
+  }
+}

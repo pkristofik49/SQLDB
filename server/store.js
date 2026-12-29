@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { createCredentialVault, sameCredentialTarget } from './credentials.js';
 import { validTnsAlias } from '../shared/oracle-settings.js';
 import { createDatabaseGroups } from './database-groups.js';
+import { createProjects } from './projects.js';
 import {
   createConnectionHierarchy,
   endpoint,
@@ -44,6 +45,7 @@ export function createStore(directory = dataDir) {
     publicProfile(db.prepare(`${selectProfiles} WHERE c.id=?`).get(id));
   const store = {
     ...groups,
+    ...createProjects(db),
     list: () =>
       db.prepare(`${selectProfiles} ORDER BY c.rowid`).all().map(publicProfile),
     get,

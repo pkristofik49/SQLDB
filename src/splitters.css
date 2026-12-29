@@ -42,9 +42,6 @@
 .projects-pane {
   border-top: 1px solid var(--line);
 }
-.projects-content {
-  height: min(10dvh, 90px);
-}
 .sidebar-bottom {
   margin-top: auto;
 }

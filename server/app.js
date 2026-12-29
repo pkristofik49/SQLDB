@@ -52,6 +52,16 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   );
   app.get('/api/connections', (req, res) => res.json(store.list()));
   registerHierarchy(app, store, sessions);
+  app.get('/api/projects', (req, res) => res.json(store.listProjects()));
+  app.post('/api/projects', (req, res) =>
+    res.status(201).json(store.saveProject(req.body)),
+  );
+  app.put('/api/projects/:id', (req, res) =>
+    res.json(store.saveProject(req.body, req.params.id)),
+  );
+  app.delete('/api/projects/:id', (req, res) =>
+    res.json(store.removeProject(req.params.id)),
+  );
   app.post('/api/oracle/tns-aliases', async (req, res) =>
     res.json(await listOracleTnsAliases(req.body)),
   );
