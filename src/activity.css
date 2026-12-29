@@ -11,7 +11,7 @@
   border-radius: 5px;
   background: var(--panel);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 0.75rem;
 }
 .query-activity.running > svg {
   color: var(--green);
@@ -24,14 +24,14 @@
 }
 .query-activity-label {
   white-space: nowrap;
-  font-size: 9px;
+  font-size: 0.6875rem;
 }
 .query-activity-source {
   padding: 2px 6px;
   border: 1px solid var(--line);
   border-radius: 4px;
   white-space: nowrap;
-  font-size: 8px;
+  font-size: 0.625rem;
 }
 .query-activity-sql {
   display: block;
@@ -44,7 +44,7 @@
 }
 .query-activity-sql code {
   display: block;
-  font: 10px var(--mono);
+  font: 0.75rem var(--mono);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -61,7 +61,7 @@
   cursor: default;
 }
 .query-activity-duration {
-  font: 9px var(--mono);
+  font: 0.6875rem var(--mono);
   white-space: nowrap;
 }
 .query-activity > .icon-button {
@@ -74,7 +74,7 @@
 }
 .query-activity-count {
   white-space: nowrap;
-  font: 9px var(--mono);
+  font: 0.6875rem var(--mono);
   color: var(--green);
 }
 .query-activity-modal {
@@ -98,7 +98,7 @@
 }
 .activity-history-heading p,
 .activity-history-detail p {
-  font-size: 11px;
+  font-size: 0.8125rem;
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
@@ -112,7 +112,7 @@
   flex-direction: column;
   gap: 7px;
   min-width: 0;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 .activity-history-toolbar label:first-child {
   flex: 1;
@@ -125,7 +125,7 @@
   color: inherit;
   border: 1px solid var(--line);
   border-radius: 5px;
-  font: 11px var(--mono);
+  font: 0.8125rem var(--mono);
 }
 .activity-history-body {
   display: grid;
@@ -151,7 +151,7 @@
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
-  font-size: 10px;
+  font-size: 0.75rem;
 }
 .activity-history-list th {
   position: sticky;
@@ -199,11 +199,11 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font: 11px/1.6 var(--mono);
+  font: 0.8125rem/1.6 var(--mono);
 }
 .activity-history-list small {
   display: block;
-  font-size: 9px;
+  font-size: 0.6875rem;
   color: var(--muted);
   margin-top: 5px;
 }
@@ -217,7 +217,7 @@
   gap: 8px;
   padding: 10px;
   border-top: 1px solid var(--line);
-  font-size: 10px;
+  font-size: 0.75rem;
   flex-shrink: 0;
 }
 .activity-history-detail {
@@ -231,7 +231,7 @@
 }
 .activity-empty {
   padding: 20px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 .activity-run {
@@ -245,10 +245,10 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 10px;
+  font-size: 0.75rem;
 }
 .activity-run h4 {
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 500;
   margin: 10px 0 0;
   color: var(--muted);
@@ -265,7 +265,7 @@
   justify-content: space-between;
   gap: 8px;
   margin-top: 14px;
-  font-size: 10px;
+  font-size: 0.75rem;
 }
 @media (max-width: 900px) {
   .activity-history-body {
@@ -286,7 +286,7 @@
     gap: 12px;
   }
   .activity-history-heading h2 {
-    font-size: 18px;
+    font-size: 1.375rem;
   }
   .activity-history-toolbar {
     gap: 8px;
@@ -312,7 +312,7 @@
     padding: 10px;
   }
   .query-activity-count {
-    font-size: 8px;
+    font-size: 0.625rem;
   }
 }
 .activity-detail-code,
@@ -326,7 +326,7 @@
   overflow-wrap: anywhere;
   overflow: auto;
   max-height: 48dvh;
-  font: 11px/1.9 var(--mono);
+  font: 0.8125rem/1.9 var(--mono);
 }
 .activity-detail-code {
   color-scheme: var(--sql-scheme);
@@ -335,7 +335,7 @@
 }
 .query-activity-modal h3 {
   margin-top: 20px;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 500;
 }
 .activity-detail-bindings {
@@ -364,41 +364,51 @@
     gap: 6px;
   }
   .query-activity-source {
-    font-size: 7px;
+    font-size: 0.5rem;
   }
   .query-activity-sql code {
-    font-size: 9px;
+    font-size: 0.6875rem;
   }
 }
 @media (max-width: 680px) {
   .query-activity {
     margin: 6px 12px 0;
     padding: 3px 6px;
-    gap: 5px;
+    flex-wrap: wrap;
+    gap: 2px 5px;
     min-height: 32px;
   }
+  .query-activity-sql {
+    order: 1;
+    flex-basis: 100%;
+    padding: 0;
+  }
+  .query-activity-count {
+    font-size: 0.625rem;
+    margin-left: auto;
+  }
   .query-activity-label {
-    font-size: 8px;
+    font-size: 0.625rem;
   }
   .query-activity-source {
     max-width: 70px;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 7px;
+    font-size: 0.5rem;
     padding: 2px 4px;
   }
   .query-activity-sql code {
-    font-size: 8px;
+    font-size: 0.625rem;
   }
   .query-activity-duration {
-    font-size: 7px;
+    font-size: 0.5rem;
   }
-  .query-activity > .icon-button {
+  .query-activity > svg:last-child {
     display: none;
   }
   .activity-detail-code,
   .activity-detail-bindings {
-    font-size: 10px;
+    font-size: 0.75rem;
   }
 }
 @media (max-height: 850px) and (min-width: 681px) {

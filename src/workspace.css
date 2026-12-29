@@ -6,7 +6,7 @@
   min-width: 0;
 }
 .query-tab-connection {
-  font-size: 9px;
+  font-size: 0.6875rem;
   color: var(--muted);
   max-width: 100px;
   overflow: hidden;
@@ -20,7 +20,7 @@
   min-width: 0;
   padding: 8px 14px;
   border-bottom: 1px solid var(--line);
-  font-size: 10px;
+  font-size: 0.75rem;
   flex-shrink: 0;
   color: var(--muted);
 }
@@ -33,12 +33,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
-  font: 9px var(--mono);
+  font: 0.6875rem var(--mono);
 }
 .worksheet-state {
   margin-left: auto;
   white-space: nowrap;
-  font-size: 9px;
+  font-size: 0.6875rem;
 }
 .worksheet-binding .worksheet-disconnect {
   width: 20px;
@@ -53,10 +53,11 @@
 }
 .worksheet-binding select {
   padding: 4px 8px;
-  font-size: 10px;
+  font-size: 0.75rem;
 }
 .database-activity {
-  display: flow-root;
+  display: flex;
+  flex-direction: column;
   flex-shrink: 0;
   min-width: 0;
 }
@@ -69,22 +70,22 @@
     gap: 6px;
   }
   .worksheet-binding strong {
-    font-size: 9px;
+    font-size: 0.6875rem;
     max-width: 100px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .worksheet-target {
-    font-size: 8px;
+    font-size: 0.625rem;
   }
   .worksheet-state {
-    font-size: 8px;
+    font-size: 0.625rem;
   }
   .query-tab {
     min-width: 170px;
   }
   .query-tab-connection {
-    font-size: 8px;
+    font-size: 0.625rem;
     max-width: 85px;
   }
 }

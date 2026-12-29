@@ -15,7 +15,7 @@
 }
 .language-control select,
 .syntax-control select {
-  font-size: 10px;
+  font-size: 0.75rem;
   padding: 5px 6px;
   max-width: 95px;
   background: var(--panel);
@@ -28,7 +28,7 @@
   color: var(--muted);
 }
 .export-format {
-  font-size: 10px;
+  font-size: 0.75rem;
   padding: 5px 7px;
   max-width: 103px;
   height: 28px;
@@ -46,7 +46,7 @@
   gap: 8px;
   padding: 9px 13px;
   border-bottom: 1px solid var(--line);
-  font-size: 11px;
+  font-size: 0.8125rem;
   color: var(--muted);
   flex-shrink: 0;
 }
@@ -55,7 +55,7 @@
 }
 @media (max-width: 680px) {
   .export-format {
-    font-size: 8px;
+    font-size: 0.625rem;
     max-width: 88px;
     padding: 4px;
     height: 25px;
@@ -63,12 +63,8 @@
   .grid-actions {
     gap: 5px;
   }
-  .grid-actions .table-search {
-    flex-shrink: 1;
-    min-width: 70px;
-  }
   .export-error {
-    font-size: 9px;
+    font-size: 0.6875rem;
   }
 }
 .query-error.with-result {
@@ -83,15 +79,15 @@
   display: none;
 }
 .query-error.with-result h3 {
-  font-size: 12px;
+  font-size: 0.875rem;
 }
 .query-error.with-result pre {
-  font-size: 10px;
+  font-size: 0.75rem;
   overflow: auto;
   max-height: 65px;
 }
 .query-error.with-result > span {
-  font-size: 9px;
+  font-size: 0.6875rem;
 }
 @media (max-width: 900px) {
   .syntax-control {
@@ -123,7 +119,7 @@
   }
   .language-control select {
     max-width: 84px;
-    font-size: 9px;
+    font-size: 0.6875rem;
   }
 }
 @media (max-width: 680px) {
@@ -137,7 +133,7 @@
   .language-control select {
     max-width: 77px;
     padding: 4px;
-    font-size: 9px;
+    font-size: 0.6875rem;
   }
   .theme-toggle {
     width: 26px;

@@ -334,6 +334,11 @@ test('desktop and mobile layouts fit their viewport', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
   await page.screenshot({ path: 'test-results/desktop.png', fullPage: true });
+  const editor = page.locator('.code-input');
+  const result = page.locator('.result-table tbody td:nth-child(2)').first();
+  await expect(editor).toHaveCSS('font-size', '14px');
+  await expect(editor).toHaveCSS('line-height', '21px');
+  await expect(result).toHaveCSS('font-size', '12px');
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -347,6 +352,10 @@ test('desktop and mobile layouts fit their viewport', async ({ page }) => {
     page.getByRole('textbox', { name: 'SQL editor', exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: 'test-results/mobile.png', fullPage: true });
+  await expect(editor).toHaveCSS('font-size', '13px');
+  await expect(editor).toHaveCSS('line-height', '19.5px');
+  await expect(result).toHaveCSS('font-size', '11px');
+  await expect(page.locator('.query-activity-count')).toBeInViewport();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

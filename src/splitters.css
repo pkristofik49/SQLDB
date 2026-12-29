@@ -61,7 +61,7 @@
   padding-left: 3px;
 }
 .schema-message {
-  font-size: 10px;
+  font-size: 0.75rem;
   padding: 8px;
   overflow-wrap: anywhere;
   color: var(--muted);

@@ -4,7 +4,7 @@
   flex-shrink: 0;
   max-height: 45%;
   overflow: auto;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 .definition-settings summary {
   position: sticky;
@@ -36,7 +36,7 @@
 .definition-settings legend,
 .definition-settings p {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 0.75rem;
 }
 .definition-settings label {
   display: flex;
@@ -81,7 +81,7 @@
 }
 .oracle-transforms code {
   display: block;
-  font-size: 11px;
+  font-size: 0.8125rem;
   margin-bottom: 3px;
   color: var(--green);
 }
@@ -95,5 +95,5 @@
   max-width: 47%;
   flex: none;
   padding: 4px;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
