@@ -505,10 +505,18 @@ SQLite triggery `BEGIN … END`. SQL*Plus příkazy jako `SET`, `SPOOL` nebo
 `@soubor` nejsou implementované.
 
 Každý příkaz se posílá jednotlivě ve stejném připojení a zaznamená se do
-historie. Editor ukazuje průběh a poslední úspěšný výsledek. První chyba zastaví
-zbytek sady. Ukončení připojení během běhu zabrání spuštění dalších příkazů;
-předchozí zápisy mohou být již potvrzené. Chcete-li spustit celý příkaz, i když
-je kurzor uprostřed jeho víceřádkového zápisu, použijte `F8`; `F9` vždy začíná
+historie. Editor ukazuje průběh a poslední úspěšný výsledek. Přepínač **Zastavit
+při chybě** je ve výchozím stavu zapnutý. Když ho vypnete, sada pokračuje i po
+chybě SQL. Každá záložka si nastavení pamatuje zvlášť. Při ztrátě spojení se
+sada zastaví vždy. Předchozí zápisy už mohou být potvrzené.
+
+Zelená tečka vedle čísla prvního řádku příkazu značí úspěch, červená chybu. Po
+najetí na červenou tečku se zobrazí chybová zpráva. Pokud na jednom řádku začíná
+více příkazů, má chyba přednost. Úprava textu značky vymaže.
+
+Po dokončení nebo zastavení sady se kurzor přesune na konec posledního úspěšného
+příkazu. Pokud žádný neuspěl, zůstane na původním místě. Pro spuštění celého
+příkazu z libovolného jeho řádku použijte `F8`. Klávesa `F9` vždy začíná
 aktuálním řádkem.
 
 ## Instalace PWA

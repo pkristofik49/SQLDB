@@ -51,6 +51,15 @@ test(
       page.getByRole('cell', { name: '333', exact: true }),
     ).toBeVisible();
     expect(sent[2]).toBe('SELECT 333 AS marker;');
+    await expect(page.locator('.statement-mark.succeeded')).toHaveCount(2);
+    await expect(page.locator('.statement-mark').first()).toHaveAttribute(
+      'aria-label',
+      /Řádek 2/,
+    );
+    await expect(page.locator('.statement-mark').last()).toHaveAttribute(
+      'aria-label',
+      /Řádek 4/,
+    );
   },
 );
 
@@ -77,6 +86,10 @@ test(
       'Dokončeno příkazů: 2',
     );
     expect(sent).toEqual(['SELECT 742 AS marker;', 'SELECT 743 AS marker;']);
+    await expect(page.locator('.statement-mark.succeeded')).toHaveCount(2);
+    expect(await editor.evaluate((el) => el.selectionStart)).toBe(
+      script.length,
+    );
     const history = await (await page.request.get('/api/history')).json();
     expect(history.slice(0, 2).map((item) => item.sql)).toEqual([
       'SELECT 743 AS marker;',
@@ -122,8 +135,82 @@ test(
       'Zobrazen je výsledek posledního úspěšného příkazu.',
     );
     await expect(page.getByText('Dotaz dokončen')).not.toBeVisible();
+    await expect(
+      page.getByRole('switch', { name: 'Zastavit při chybě' }),
+    ).toBeChecked();
+    await expect(page.locator('.statement-mark.succeeded')).toHaveCount(1);
+    await expect(page.locator('.statement-mark.failed')).toHaveCount(1);
+    expect(await editor.evaluate((el) => el.selectionStart)).toBe(
+      'SELECT 751 AS marker;'.length,
+    );
   },
 );
+
+test('F9 can continue after an error and keeps marks per tab', async ({
+  page,
+}) => {
+  const editor = await open(page);
+  const toggle = page.getByRole('switch', { name: 'Zastavit při chybě' });
+  const sql = [
+    '-- comment',
+    'SELECT 771;',
+    'SELECT missing FROM customers;',
+    'SELECT',
+    '  773;',
+    '',
+  ].join('\n');
+  await editor.fill(sql);
+  await caret(editor, 0);
+  await toggle.uncheck();
+  await page.keyboard.press('F9');
+  await expect(page.getByRole('cell', { name: '773' })).toBeVisible();
+  await expect(page.locator('.toast-message')).toContainText('chyb: 1');
+  await expect(page.locator('.statement-mark.succeeded')).toHaveCount(2);
+  await expect(page.locator('.statement-mark.failed')).toHaveAttribute(
+    'aria-label',
+    /Řádek 3/,
+  );
+  await expect(editor).toBeFocused();
+  expect(await editor.evaluate((el) => el.selectionStart)).toBe(sql.length - 1);
+  await page.locator('.editor-panel').screenshot({
+    path: 'test-results/batch.png',
+  });
+  await page.locator('.new-tab-button').click();
+  await expect(toggle).toBeChecked();
+  await expect(page.locator('.statement-mark')).toHaveCount(0);
+  await page.locator('.query-tab [role=tab]').first().click();
+  await expect(toggle).not.toBeChecked();
+  await expect(page.locator('.statement-mark')).toHaveCount(3);
+  await editor.fill('SELECT missing FROM customers;\nSELECT 2;');
+  await expect(page.locator('.statement-mark')).toHaveCount(0);
+  await toggle.check();
+  await caret(editor, 5);
+  await editor.press('F9');
+  await expect(page.locator('.statement-mark.failed')).toHaveCount(1);
+  expect(await editor.evaluate((el) => el.selectionStart)).toBe(5);
+});
+
+test('F9 scrolls to the last success and clears skipped marks', async ({
+  page,
+}) => {
+  const editor = await open(page);
+  const sql = 'SELECT 1;\nSELECT invalid;\n' + '\n'.repeat(60) + 'SELECT 2;';
+  await editor.fill(sql);
+  await caret(editor, sql.length);
+  await editor.press('F8');
+  await expect(page.locator('.statement-mark.succeeded')).toHaveCount(1);
+  await caret(editor, 0);
+  await editor.press('F9');
+  await expect(page.locator('.statement-mark.failed')).toHaveCount(1);
+  await expect(page.locator('.statement-mark.succeeded')).toHaveCount(1);
+  await expect(page.locator('.statement-mark.succeeded')).toBeInViewport();
+  await caret(editor, 0);
+  await page.getByRole('switch', { name: 'Zastavit při chybě' }).uncheck();
+  await editor.press('F9');
+  await expect(page.locator('.statement-mark.succeeded')).toHaveCount(2);
+  await expect(page.locator('.statement-mark').last()).toBeInViewport();
+  expect(await editor.evaluate((el) => el.selectionStart)).toBe(sql.length);
+});
 
 test(
   'cancelled scripts ignore a late response and ' +

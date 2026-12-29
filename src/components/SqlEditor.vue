@@ -1,8 +1,13 @@
 <script setup>
-import { t, syntaxTheme } from '../preferences';
+import { t, syntaxTheme, messageText } from '../preferences';
 import { highlightSql } from '../sql-highlight';
-import { computed, ref, watch, nextTick } from 'vue';
-const props = defineProps({ modelValue: String, disabled: Boolean });
+import { computed, ref, watch, nextTick, onMounted } from 'vue';
+const props = defineProps({
+  modelValue: String,
+  disabled: Boolean,
+  marks: Object,
+  batchCursor: Number,
+});
 const emit = defineEmits([
   'update:modelValue',
   'run',
@@ -30,6 +35,27 @@ function cursor() {
   const part = value.slice(0, caret).split('\n');
   position.value = { line: part.length, column: part.at(-1).length + 1 };
 }
+function moveToBatchCursor(offset, focus) {
+  if (offset == null) return;
+  const field = input.value;
+  if (focus) field.focus({ preventScroll: true });
+  field.setSelectionRange(offset, offset);
+  cursor();
+  const row = gutter.value.children[position.value.line - 1];
+  if (row) {
+    const top = row.offsetTop;
+    const bottom = top + row.offsetHeight;
+    if (top < field.scrollTop || bottom > field.scrollTop + field.clientHeight)
+      field.scrollTop = top - (field.clientHeight - row.offsetHeight) / 2;
+  }
+  sync();
+}
+onMounted(() => moveToBatchCursor(props.batchCursor, false));
+watch(
+  () => props.batchCursor,
+  (offset) => moveToBatchCursor(offset, true),
+  { flush: 'post' },
+);
 function keydown(event) {
   const action =
     (event.ctrlKey || event.metaKey) && event.key === 'Enter'
@@ -53,7 +79,7 @@ function keydown(event) {
     if (!props.disabled && !event.repeat && !event.isComposing) emit(action);
     return;
   }
-  if (event.key === 'Tab') {
+  if (!props.disabled && event.key === 'Tab') {
     event.preventDefault();
     const element = input.value,
       start = element.selectionStart,
@@ -91,13 +117,28 @@ defineExpose({
     <div
       ref="gutter"
       class="line-numbers"
-      aria-hidden="true"
     >
       <div
         v-for="n in lines"
         :key="n"
       >
-        {{ n }}
+        <span aria-hidden="true">{{ n }}</span>
+        <span
+          v-if="marks[n]"
+          class="statement-mark"
+          :class="marks[n].error ? 'failed' : 'succeeded'"
+          role="img"
+          :aria-label="
+            t(marks[n].error ? 'editor.failed' : 'editor.succeeded', {
+              line: n,
+            })
+          "
+          :title="
+            marks[n].error
+              ? messageText(marks[n].error)
+              : t('results.completed')
+          "
+        ></span>
       </div>
     </div>
     <div class="code-container">

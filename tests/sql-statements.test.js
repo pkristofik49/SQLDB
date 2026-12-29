@@ -320,3 +320,29 @@ test(
     assert.equal(statementsFromCursorLine('\nSELECT 1;', 0).length, 1);
   },
 );
+
+test('batch locations skip comments, SQL*Plus slashes and blank lines', () => {
+  const source = [
+    'SELECT 1 FROM dual;',
+    '-- comment',
+    'BEGIN',
+    '  NULL;',
+    'END;',
+    '/',
+    '/* another comment */',
+    'SELECT 1 FROM dual',
+    '-- trailing comment',
+    '',
+  ].join('\n');
+  const batch = statementsFromCursorLine(
+    source,
+    source.indexOf('--'),
+    'oracle',
+  );
+  assert.deepEqual(
+    batch.map((s) => s.line),
+    [3, 8],
+  );
+  assert.equal(batch[0].caret, source.indexOf('\n/'));
+  assert.equal(batch[1].caret, source.indexOf('\n-- trailing'));
+});

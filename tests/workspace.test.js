@@ -49,6 +49,10 @@ test('changing a profile target cannot redirect an existing worksheet', () => {
 
 test('worksheet persistence keeps bindings but excludes runtime data', () => {
   const [tab] = restoreWorksheets(null, 'SELECT 1');
+  assert.equal(tab.stopOnError, true);
+  tab.stopOnError = false;
+  tab.marks = { 1: { error: 'private error' } };
+  tab.batchCursor = 8;
   bindWorksheet(tab, alpha);
   tab.result = { rows: [['private result']] };
   tab.execution = { sessionId: 'live-session', password: 'private password' };
@@ -59,6 +63,9 @@ test('worksheet persistence keeps bindings but excludes runtime data', () => {
   assert.equal(restored[0].sql, 'SELECT 1');
   assert.equal(restored[0].execution, null);
   assert.equal(restored[0].result, null);
+  assert.equal(restored[0].stopOnError, false);
+  assert.deepEqual(restored[0].marks, {});
+  assert.equal(restored[0].batchCursor, null);
   assert.ok(!JSON.stringify(saved).includes('private'));
   assert.ok(!JSON.stringify(saved).includes('live-session'));
   assert.equal(

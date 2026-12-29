@@ -180,14 +180,23 @@ export function splitSqlStatements(source, dialect = 'sqlite') {
     stack = [],
     complete = false,
     skip = -1;
-  function finish(sqlEnd, end = sqlEnd) {
+  let line = 1,
+    scanned = 0;
+  function finish(sqlEnd, lastToken, end = sqlEnd) {
     const raw = source.slice(segmentStart, sqlEnd);
-    if (first !== null && raw.trim())
+    if (first !== null && raw.trim()) {
+      // Mark the SQL itself, skipping any leading comments.
+      while (scanned < tokens[first].start) {
+        if (source[scanned++] === '\n') line++;
+      }
       statements.push({
         sql: raw.trim(),
         start: segmentStart + raw.search(/\S/),
         end,
+        line,
+        caret: lastToken.end,
       });
+    }
     segmentStart = end;
     first = null;
     root = null;
@@ -201,7 +210,7 @@ export function splitSqlStatements(source, dialect = 'sqlite') {
     if (dialect === 'oracle' && token.slash) {
       if (first === null && statements.length)
         statements.at(-1).end = token.end;
-      finish(token.start, token.end);
+      finish(token.start, tokens[index - 1], token.end);
       continue;
     }
     if (first === null) {
@@ -220,7 +229,7 @@ export function splitSqlStatements(source, dialect = 'sqlite') {
         (root.mainQuery && !stack.length) ||
         (root.call && !root.started)
       )
-        finish(token.end);
+        finish(token.end, token);
       else if (
         stack.at(-1)?.kind === 'routine' &&
         !stack.at(-1).declared &&
@@ -280,7 +289,7 @@ export function splitSqlStatements(source, dialect = 'sqlite') {
       }
     }
   }
-  finish(source.length);
+  finish(source.length, tokens.at(-1));
   return statements;
 }
 
@@ -300,9 +309,12 @@ export function statementAtCursor(source, cursor, dialect = 'sqlite') {
 export function statementsFromCursorLine(source, cursor, dialect = 'sqlite') {
   const position = Math.max(0, Math.min(cursor, source.length));
   const start = position === 0 ? 0 : source.lastIndexOf('\n', position - 1) + 1;
+  const skipped = source.slice(0, start).split('\n').length - 1;
   return splitSqlStatements(source.slice(start), dialect).map((statement) => ({
     ...statement,
     start: statement.start + start,
     end: statement.end + start,
+    line: statement.line + skipped,
+    caret: statement.caret + start,
   }));
 }

@@ -831,6 +831,7 @@ h1 {
   margin: 0 28px;
 }
 .editor-panel {
+  container-type: inline-size;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -927,6 +928,67 @@ h1 {
   align-items: center;
   min-width: 0;
 }
+.stop-on-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+@container (max-width: 780px) {
+  .editor-toolbar .run-controls,
+  .editor-toolbar .editor-toolbar-right {
+    gap: 6px;
+  }
+  .editor-toolbar .run-button kbd,
+  .editor-toolbar .toolbar-divider {
+    display: none;
+  }
+}
+@container (max-width: 655px) {
+  .editor-toolbar .readonly-label,
+  .editor-toolbar .write-label {
+    display: none;
+  }
+}
+@container (max-width: 510px) {
+  .editor-toolbar:not(.running) .run-button {
+    font-size: 0;
+    gap: 0;
+  }
+  .editor-toolbar .run-button svg {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+  }
+  .editor-toolbar.running .stop-on-error {
+    display: none;
+  }
+  .editor-toolbar .row-limit {
+    font-size: 0;
+    gap: 0;
+  }
+  .editor-toolbar .row-limit select {
+    max-width: 90px;
+    padding-right: 0;
+  }
+  .editor-toolbar .button.compact {
+    padding-inline: 5px;
+  }
+}
+@container (max-width: 390px) {
+  .stop-on-error {
+    white-space: normal;
+    gap: 4px;
+    font-size: 0.6875rem;
+    max-width: 92px;
+    line-height: 1.15;
+  }
+  .editor-toolbar .row-limit select {
+    max-width: 74px;
+  }
+}
 .run-button {
   font-size: 0.8125rem;
   height: 31px;
@@ -942,11 +1004,6 @@ h1 {
   font-size: 0.6875rem;
   padding: 1px 4px;
   font-weight: 400;
-}
-.selection-hint {
-  font-size: 0.6875rem;
-  color: var(--theme-ink-6d8274, #6d8274);
-  white-space: nowrap;
 }
 .editor-toolbar-right {
   display: flex;
@@ -1000,14 +1057,32 @@ h1 {
   font: var(--sql-font-size) / 1.5 var(--mono);
 }
 .line-numbers {
+  position: relative;
   width: 52px;
-  padding: 18px 14px 18px 0;
+  min-width: max-content;
+  padding: 18px 16px 36px 5px;
   flex-shrink: 0;
   text-align: right;
   color: var(--sql-gutter);
   overflow: hidden;
   user-select: none;
   background: var(--sql-editor-background);
+}
+.line-numbers > div {
+  position: relative;
+}
+.statement-mark {
+  position: absolute;
+  top: 50%;
+  right: -14px;
+  transform: translateY(-50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22b667;
+}
+.statement-mark.failed {
+  background: #ef4848;
 }
 .code-container {
   position: relative;
@@ -2134,9 +2209,6 @@ h1 {
   .topbar-divider {
     display: none;
   }
-  .selection-hint {
-    display: none;
-  }
   .readonly-label {
     font-size: 0.625rem;
   }
@@ -2297,7 +2369,6 @@ h1 {
   }
   .line-numbers {
     width: 46px;
-    padding-right: 10px;
   }
   .editor-body {
     height: 248px;

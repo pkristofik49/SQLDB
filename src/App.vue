@@ -30,6 +30,7 @@ import TableObjects from './components/TableObjects.vue';
 import { api } from './api';
 import {
   connectionTarget,
+  createWorksheet,
   bindWorksheet,
   worksheetConnection,
   restoreWorksheets,
@@ -45,6 +46,7 @@ import {
 } from './explorer';
 import {
   omitOracleEditionClause,
+  splitSqlStatements,
   statementAtCursor,
   statementsFromCursorLine,
 } from './sql-statements';
@@ -664,17 +666,7 @@ function schemaError(error, session) {
 function newTab(sql = '', profile = active.value ?? queryProfile.value) {
   if (tabs.value.length >= 20) return notify('editor.maxTabs');
   const id = nextTabId++;
-  const item = {
-    id,
-    sql,
-    connectionId: null,
-    target: '',
-    connectionName: '',
-    databaseType: '',
-    result: null,
-    error: '',
-    execution: null,
-  };
+  const item = createWorksheet(id, sql);
   if (profile) bindWorksheet(item, profile);
   tabs.value.push(item);
   selectTab(id);
@@ -687,7 +679,7 @@ function closeTab(id) {
   if (!item || item.execution) return;
   if (item.sql.trim() && !confirm(t('editor.closeConfirm'))) return;
   if (tabs.value.length === 1) {
-    item.sql = '';
+    updateSql('');
     item.result = null;
     item.error = '';
     return;
@@ -718,12 +710,19 @@ async function refreshHistory() {
     handleError(e);
   }
 }
-async function run(sqlOverride) {
-  const sql =
-    typeof sqlOverride === 'string'
-      ? sqlOverride
-      : editor.value?.getSelection() || tab.value.sql;
-  return executeStatements(sql.trim() ? [{ sql }] : []);
+function updateSql(sql) {
+  tab.value.sql = sql;
+  tab.value.marks = {};
+  tab.value.batchCursor = null;
+}
+function run(sqlOverride) {
+  const selection = !sqlOverride && editor.value?.getSelection();
+  const sql = selection || sqlOverride || tab.value.sql;
+  if (!sql.trim()) return executeStatements([]);
+  const start = selection ? editor.value.getCursor() : 0;
+  const skipped = tab.value.sql.slice(0, start).split('\n').length - 1;
+  const [first] = splitSqlStatements(sql, tab.value.databaseType);
+  return executeStatements([{ sql, line: skipped + (first?.line ?? 1) }]);
 }
 function runCurrent() {
   if (queryBlocked.value) return;
@@ -766,6 +765,10 @@ async function executeStatements(statements, isScript = false) {
     state.sessionId === execution.sessionId &&
     databases.value.get(target.connectionId) === state;
   const limit = rowLimit.value;
+  let lastSuccess = null,
+    failures = 0;
+  for (const { line } of statements) delete target.marks[line];
+  if (isScript) target.batchCursor = null;
   target.error = '';
   target.result = null;
   error.value = '';
@@ -779,11 +782,30 @@ async function executeStatements(statements, isScript = false) {
           current: index + 1,
           total: statements.length,
         };
-      const result = await api(`/sessions/${execution.sessionId}/query`, {
-        method: 'POST',
-        body: { sql: statements[index].sql, limit },
-      });
+      const { sql, line, caret } = statements[index];
+      let result;
+      try {
+        result = await api(`/sessions/${execution.sessionId}/query`, {
+          method: 'POST',
+          body: { sql, limit },
+        });
+      } catch (e) {
+        if (!current()) return;
+        target.marks[line] = { error: e.message };
+        target.error = e.message;
+        failures++;
+        if (isScript && !target.stopOnError && e.status === 400) continue;
+        if (isScript) notify('editor.scriptStopped', execution.progress);
+        if (e.status === 410) {
+          if (isScript) target.batchCursor = lastSuccess;
+          invalidateConnection(target.connectionId, execution.sessionId);
+        }
+        return;
+      }
       if (!current()) return;
+      // When statements share a line, keep any error visible.
+      target.marks[line] ??= {};
+      lastSuccess = caret;
       target.result = { ...result, sessionId: execution.sessionId };
       if (result.log)
         history.value = [
@@ -791,18 +813,15 @@ async function executeStatements(statements, isScript = false) {
           ...history.value.filter((item) => item.id !== result.log.id),
         ].slice(0, 500);
     }
-    if (isScript)
-      notify('editor.scriptCompleted', {
-        count: statements.length,
-      });
-  } catch (e) {
-    if (!current()) return;
-    target.error = e.message;
-    if (e.status === 410)
-      invalidateConnection(target.connectionId, execution.sessionId);
-    if (isScript) notify('editor.scriptStopped', execution.progress);
+    if (isScript) {
+      const key = failures ? 'editor.scriptErrors' : 'editor.scriptCompleted';
+      notify(key, { count: statements.length, failures });
+    }
   } finally {
-    if (target.execution?.id === execution.id) target.execution = null;
+    if (target.execution?.id === execution.id) {
+      target.execution = null;
+      if (isScript && lastSuccess !== null) target.batchCursor = lastSuccess;
+    }
     await refreshHistory();
   }
 }
@@ -978,7 +997,10 @@ function globalKey(e) {
   if (
     e.defaultPrevented ||
     e.isComposing ||
-    ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) ||
+    (['INPUT', 'TEXTAREA', 'SELECT'].includes(
+      document.activeElement?.tagName,
+    ) &&
+      !document.activeElement?.closest('.stop-on-error')) ||
     document.activeElement?.isContentEditable ||
     document.querySelector('dialog[open]')
   )
@@ -2078,10 +2100,14 @@ onBeforeUnmount(() => {
                 </select>
               </label>
             </div>
-            <div class="editor-toolbar">
+            <div
+              class="editor-toolbar"
+              :class="{ running: busy }"
+            >
               <div class="run-controls">
                 <button
                   class="button primary run-button"
+                  :title="t('editor.selectionHint')"
                   :disabled="queryBlocked || !tab.sql.trim()"
                   @click="run()"
                 >
@@ -2124,11 +2150,22 @@ onBeforeUnmount(() => {
                     name="Square"
                     :size="12"
                   />{{ t('editor.cancel') }}</button
-                ><span
-                  v-else
-                  class="selection-hint"
-                  >{{ t('editor.selectionHint') }}</span
+                ><label
+                  class="stop-on-error"
+                  :title="t('editor.stopOnError')"
                 >
+                  <span class="switch">
+                    <input
+                      v-model="tab.stopOnError"
+                      role="switch"
+                      type="checkbox"
+                      :aria-label="t('editor.stopOnError')"
+                      :disabled="busy"
+                    />
+                    <span></span>
+                  </span>
+                  <span>{{ t('editor.stopOnError') }}</span>
+                </label>
               </div>
               <div class="editor-toolbar-right">
                 <label class="row-limit"
@@ -2167,8 +2204,11 @@ onBeforeUnmount(() => {
             <SqlEditor
               :key="tab.id"
               ref="editor"
-              v-model="tab.sql"
+              :model-value="tab.sql"
+              :marks="tab.marks"
+              :batch-cursor="tab.batchCursor"
               :disabled="busy"
+              @update:model-value="updateSql"
               @run="run()"
               @run-current="runCurrent"
               @run-script="runScript"
