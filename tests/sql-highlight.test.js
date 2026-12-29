@@ -58,9 +58,12 @@ test('routine names stand out from keywords, types and parameters', () => {
     highlightSql(sql),
     [
       '<span class="syntax-keyword">PROCEDURE</span> ',
-      '<span class="syntax-function">REMOVE</span>(num_log ',
+      '<span class="syntax-function">REMOVE</span>',
+      '<span class="syntax-operator">(</span>num_log ',
       '<span class="syntax-keyword">IN</span> ',
-      '<span class="syntax-type">NUMBER</span>) ;',
+      '<span class="syntax-type">NUMBER</span>',
+      '<span class="syntax-operator">)</span> ',
+      '<span class="syntax-operator">;</span>',
     ].join(''),
   );
   const header = 'function /* note */ "APP" . "Get<item>" return varchar2';
@@ -72,6 +75,15 @@ test('routine names stand out from keywords, types and parameters', () => {
     highlightSql("SELECT 'PROCEDURE REMOVE'; -- FUNCTION x"),
     /syntax-function/,
   );
+});
+
+test('operators stay outside comments, strings and decimals', () => {
+  const sql = "x := 12.5 || q'[;:=,<>]'; -- , = < >";
+  const html = highlightSql(sql);
+  assert.equal(plain(html), sql);
+  const ops = [...html.matchAll(/class="syntax-operator">([^<]+)/g)];
+  assert.equal(ops.map((match) => match[1]).join(''), ':=||;');
+  assert.ok(html.includes('<span class="syntax-number">12.5</span>'));
 });
 
 test(

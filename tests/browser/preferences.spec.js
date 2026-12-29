@@ -1,5 +1,69 @@
 import { test, expect } from './fixtures';
 
+test('SQL Navigator palette follows the caret and survives reload', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1320, height: 1040 });
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const menu = page.getByRole('combobox', { name: 'Zvýraznění syntaxe SQL' });
+  const input = page.locator('.code-input');
+  const code = page.locator('.code-highlight');
+  const sql = [
+    '-- @(#) pkg_debug_1_h v5.08',
+    'PROCEDURE REMOVE(num_log IN NUMBER) ;',
+    'procedure ecrire (num_log IN NUMBER, p_msg in varchar2,',
+    '                  p_val1 in varchar2 default null,',
+    '                  p_val2 in varchar2 default null);',
+    "  p_xx := 'asdasdas';",
+    'END DEBUG;',
+  ].join('\n');
+  await input.fill(sql);
+  await menu.selectOption({ label: 'SQL Navigator' });
+  await input.press('Control+Home');
+  await input.press('ArrowDown');
+  await expect(code).toHaveCSS('background-position-y', '39px');
+  await expect(page.locator('.editor-body')).toHaveCSS(
+    'background-color',
+    'rgb(255, 255, 255)',
+  );
+  const colors = {
+    keyword: '0, 0, 255',
+    function: '0, 0, 0',
+    type: '160, 0, 160',
+    operator: '255, 0, 0',
+    comment: '0, 128, 0',
+    string: '0, 128, 128',
+  };
+  for (const [kind, color] of Object.entries(colors))
+    await expect(code.locator('.syntax-' + kind).first()).toHaveCSS(
+      'color',
+      'rgb(' + color + ')',
+    );
+  await page.locator('.editor-body').screenshot({
+    path: 'test-results/navigator.png',
+  });
+  await page.locator('.theme-toggle').click();
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-syntax',
+    'navigator',
+  );
+  await page.reload();
+  await expect(menu).toHaveValue('navigator');
+  await expect(input).toHaveValue(sql);
+  await input.fill(Array(50).fill('SELECT 1;').join('\n'));
+  await input.press('Control+End');
+  await expect(code).toHaveCSS('background-position-y', '1047px');
+  await expect
+    .poll(() => code.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  await page.locator('.editor-body').screenshot({
+    path: 'test-results/navigator-scroll.png',
+  });
+  await menu.selectOption('auto');
+  await expect(code).toHaveCSS('background-image', 'none');
+});
+
 test('SQL palette is independent of the app theme', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();

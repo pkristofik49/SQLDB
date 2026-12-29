@@ -1050,6 +1050,9 @@ h1 {
 .syntax-number {
   color: var(--sql-number);
 }
+.syntax-operator {
+  color: var(--sql-operator, inherit);
+}
 .syntax-function {
   color: var(--sql-function);
   font-weight: 500;

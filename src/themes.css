@@ -169,6 +169,54 @@
   --sql-number: #7728ac;
   --sql-comment: #52695e;
 }
+:root[data-syntax='navigator'] {
+  --sql-scheme: light;
+  --sql-background: #fff;
+  --sql-editor-background: #fff;
+  --sql-gutter: #5e695f;
+  --sql-caret: #000;
+  --sql-selection: #6aa9ff55;
+  --sql-text: #000;
+  --sql-keyword: #0000ff;
+  --sql-function: #000;
+  --sql-type: #a000a0;
+  --sql-string: #008080;
+  --sql-number: #000080;
+  --sql-comment: #008000;
+  --sql-operator: #f00;
+  --sql-current-line: #f0fff0;
+}
+:root[data-syntax='navigator']
+  :is(
+    .editor-body,
+    .definition-view,
+    .activity-detail-code,
+    .activity-entry-sql,
+    .query-activity-sql
+  ) {
+  --mono: 'Courier New', Courier, monospace;
+}
+:root[data-syntax='navigator'] .code-highlight {
+  background-image: linear-gradient(
+    var(--sql-current-line),
+    var(--sql-current-line)
+  );
+  background-repeat: no-repeat;
+  background-attachment: local;
+  background-size: 100% 1lh;
+  background-position: 0 calc(18px + var(--sql-row) * 1lh);
+}
+:root[data-syntax='navigator'] .syntax-comment {
+  font-style: normal;
+}
+:root[data-syntax='navigator'] .syntax-function {
+  font-weight: 400;
+}
+:root[data-syntax='navigator']
+  :is(.syntax-keyword, .syntax-type, .syntax-operator) {
+  font-weight: 700;
+}
+:root[data-syntax='navigator'],
 :root[data-theme='light'][data-syntax='dark'],
 :root[data-theme='dark'][data-syntax='light'] {
   --sql-inline-background: var(--sql-background);

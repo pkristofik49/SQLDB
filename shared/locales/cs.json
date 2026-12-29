@@ -6,6 +6,7 @@
   "settings.syntaxAuto": "Podle režimu",
   "settings.syntaxLight": "Výchozí světlé",
   "settings.syntaxDark": "Výchozí tmavé",
+  "settings.syntaxNavigator": "SQL Navigator",
   "layout.sidebarResize": "Šířka panelu připojení",
   "explorer.otherSchemas": "Ostatní schémata",
   "explorer.loadingSchemas": "Načítání schémat…",

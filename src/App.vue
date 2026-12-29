@@ -1493,6 +1493,9 @@ onBeforeUnmount(() => {
                 <option value="auto">{{ t('settings.syntaxAuto') }}</option>
                 <option value="light">{{ t('settings.syntaxLight') }}</option>
                 <option value="dark">{{ t('settings.syntaxDark') }}</option>
+                <option value="navigator">
+                  {{ t('settings.syntaxNavigator') }}
+                </option>
               </select>
             </label>
             <button

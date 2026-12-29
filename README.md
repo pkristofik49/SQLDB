@@ -393,6 +393,10 @@ světlé** nebo **Výchozí tmavé** nezávisle na vzhledu aplikace. Barvy včet
 pozadí se změní v SQL editoru, definicích i aktivitě databáze. Volba **Podle
 režimu** zachovává původní chování. Výběr se ukládá do `sqldb-syntax-theme`.
 
+Paleta **SQL Navigator** používá bílé pozadí, modrá klíčová slova, fialové
+datové typy, zelené komentáře a červenou interpunkci. Řádek s kurzorem v SQL
+editoru je světle zelený.
+
 Texty aplikace jsou v samostatných souborech **`shared/locales/cs.json`** a
 **`shared/locales/en.json`** se shodnými klíči. Překlady podporují parametry
 jako `{name}` a `{count}`. Společná logika je v `shared/i18n.js`, předvolby

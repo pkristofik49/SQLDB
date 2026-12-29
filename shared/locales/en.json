@@ -6,6 +6,7 @@
   "settings.syntaxAuto": "Match app theme",
   "settings.syntaxLight": "Default light",
   "settings.syntaxDark": "Default dark",
+  "settings.syntaxNavigator": "SQL Navigator",
   "layout.sidebarResize": "Connection panel width",
   "explorer.otherSchemas": "Other schemas",
   "explorer.loadingSchemas": "Loading schemas…",

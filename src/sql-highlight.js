@@ -152,6 +152,9 @@ export function highlightSql(source = '') {
           style = 'number';
         } else {
           if (!whitespace && char !== '.') routineName = false;
+          if (!whitespace && '(),;.:=<>!+-*/|%&^~'.includes(char)) {
+            style = 'operator';
+          }
           i += whitespace?.length || 1;
         }
       }

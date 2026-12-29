@@ -1,5 +1,5 @@
 <script setup>
-import { t } from '../preferences';
+import { t, syntaxTheme } from '../preferences';
 import { highlightSql } from '../sql-highlight';
 import { computed, ref, watch, nextTick } from 'vue';
 const props = defineProps({ modelValue: String, disabled: Boolean });
@@ -23,9 +23,11 @@ function sync() {
   gutter.value.scrollTop = input.value.scrollTop;
 }
 function cursor() {
-  const part = input.value.value
-    .slice(0, input.value.selectionStart)
-    .split('\n');
+  const { value, selectionStart, selectionEnd, selectionDirection } =
+    input.value;
+  const caret =
+    selectionDirection === 'forward' ? selectionEnd : selectionStart;
+  const part = value.slice(0, caret).split('\n');
   position.value = { line: part.length, column: part.at(-1).length + 1 };
 }
 function keydown(event) {
@@ -66,15 +68,13 @@ function keydown(event) {
     });
   }
 }
-watch(
-  () => props.modelValue,
-  () =>
-    nextTick(() => {
-      if (input.value) {
-        sync();
-        cursor();
-      }
-    }),
+watch([() => props.modelValue, syntaxTheme], () =>
+  nextTick(() => {
+    if (input.value) {
+      sync();
+      cursor();
+    }
+  }),
 );
 defineExpose({
   getSelection: () =>
@@ -104,6 +104,7 @@ defineExpose({
       <pre
         ref="highlight"
         class="code-highlight"
+        :style="{ '--sql-row': position.line - 1 }"
         aria-hidden="true"
         v-html="html"
       ></pre>
@@ -127,6 +128,7 @@ defineExpose({
         @click="cursor"
         @keyup="cursor"
         @select="cursor"
+        @selectionchange="cursor"
       ></textarea>
     </div>
     <div class="editor-cursor">

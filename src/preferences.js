@@ -12,7 +12,7 @@ function read(key, fallback, allowed) {
 export const locale = ref(read('sqldb-locale', 'cs', ['cs', 'en']));
 export const theme = ref(read('sqldb-theme', 'dark', ['dark', 'light']));
 export const syntaxTheme = ref(
-  read('sqldb-syntax-theme', 'auto', ['auto', 'light', 'dark']),
+  read('sqldb-syntax-theme', 'auto', ['auto', 'light', 'dark', 'navigator']),
 );
 export const t = (key, params) => translate(locale.value, key, params);
 export const messageText = (value) => translateMessage(locale.value, value);
