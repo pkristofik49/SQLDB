@@ -262,6 +262,7 @@
   "editor.maxTabs": "You can open up to 20 queries.",
   "editor.closeConfirm": "Close this query? Its contents will be removed from the workspace.",
   "editor.connectFirst": "Connect to a database first.",
+  "editor.connectAndRun": "Connect to the database and run SQL?",
   "editor.cancelled": "Connection closed. Check the database to confirm the outcome of any writes.",
   "results.title": "Results",
   "results.log": "Execution log",

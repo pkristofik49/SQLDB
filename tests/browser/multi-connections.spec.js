@@ -198,7 +198,7 @@ test('cancelling one database leaves the other connection usable', async ({
     );
     release();
     await (await response).finished();
-    await expect(page.locator('.run-button')).toBeDisabled();
+    await expect(page.locator('.run-button')).toBeEnabled();
     await expect(value(page, 'ALPHA')).toHaveCount(0);
     expect(sent).toEqual(['SELECT name FROM marker;']);
     await selectTab(page, 'BETA');
@@ -288,13 +288,13 @@ test('multiple databases retain routing and restored bindings', async ({
       .click();
     await removed;
     await expect(page.locator('.worksheet-binding')).toContainText('BETA');
-    await expect(page.locator('.run-button')).toBeDisabled();
+    await expect(page.locator('.run-button')).toBeEnabled();
     await selectTab(page, 'ALPHA');
     await run(page);
     await expect(value(page, 'ALPHA')).toBeVisible();
     await page.reload();
     await expect(page.locator('.worksheet-binding')).toContainText('ALPHA');
-    await expect(page.locator('.run-button')).toBeDisabled();
+    await expect(page.locator('.run-button')).toBeEnabled();
     await expect(
       page.getByRole('textbox', { name: 'SQL editor', exact: true }),
     ).toHaveValue('SELECT name FROM marker;');
@@ -302,7 +302,7 @@ test('multiple databases retain routing and restored bindings', async ({
     await run(page);
     await expect(value(page, 'ALPHA')).toBeVisible();
     await selectTab(page, 'BETA');
-    await expect(page.locator('.run-button')).toBeDisabled();
+    await expect(page.locator('.run-button')).toBeEnabled();
   } finally {
     await workspace.cleanup();
   }

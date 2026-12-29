@@ -195,10 +195,10 @@ test(
         'Odpojeno',
       );
       rejectStored = true;
-      await page
-        .locator('.connection-select')
-        .filter({ hasText: name })
-        .click();
+      const editor = page.locator('.code-input');
+      await editor.fill('SELECT 831;');
+      await editor.press('Control+Enter');
+      await page.getByRole('button', { name: 'Ano', exact: true }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(
         'Saved password expired',
@@ -215,6 +215,7 @@ test(
         .uncheck();
       await page.getByRole('button', { name: 'Připojit', exact: true }).click();
       await expect(page.getByRole('dialog')).not.toBeVisible();
+      await expect(page.getByRole('cell', { name: '831' })).toBeVisible();
       expect(requests[3]).toEqual({
         password: 'temporary-password',
         savePassword: false,
@@ -228,6 +229,19 @@ test(
       expect(
         await page.evaluate(() => JSON.stringify(localStorage)),
       ).not.toContain('login-password-canary');
+      await page.locator('.worksheet-disconnect').click();
+      await editor.fill('SELECT 832;');
+      await editor.press('F8');
+      await page.getByRole('button', { name: 'Ano', exact: true }).click();
+      await page
+        .getByRole('dialog')
+        .getByLabel('Heslo', { exact: true })
+        .press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await expect(page.locator('.worksheet-binding')).toContainText(
+        'Odpojeno',
+      );
+      expect(requests).toHaveLength(4);
     } finally {
       await page.request
         .delete(`/api/connections/${profile.id}`, { data: {}, timeout: 3000 })

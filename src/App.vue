@@ -93,6 +93,8 @@ const modalOpen = ref(false),
   newDatabaseGroupId = ref(null),
   movingDatabase = ref(false),
   editProfile = ref(null),
+  runDialog = ref(null),
+  runConnectionId = ref(''),
   passwordDialog = ref(null),
   password = ref(''),
   pendingConnection = ref(null),
@@ -200,14 +202,23 @@ const queryProfile = computed(
         connectionTarget(profile) === tab.value.target,
     ),
 );
-const queryBlocked = computed(
-  () =>
-    !querySession.value ||
-    isConnectionBusy(tab.value.connectionId) ||
-    queryState.value?.exploring ||
-    schemaBrowserBusy(queryState.value?.otherSchemas) ||
-    connecting.value === tab.value.connectionId,
+const runProfile = computed(() =>
+  connections.value.find(
+    (profile) =>
+      profile.id === (tab.value.connectionId || runConnectionId.value) &&
+      (!tab.value.connectionId ||
+        connectionTarget(profile) === tab.value.target),
+  ),
 );
+const queryBlocked = computed(() => {
+  if (!querySession.value)
+    return (
+      initializing.value ||
+      !!connecting.value ||
+      (tab.value.connectionId ? !runProfile.value : !connections.value.length)
+    );
+  return isQueryBusy(tab.value.connectionId);
+});
 const databaseStates = computed(() => [...databases.value.values()]);
 const connectionGroups = computed(() =>
   connectionTree(catalog.value, connections.value),
@@ -232,6 +243,15 @@ watch(
   },
   { deep: true },
 );
+function isQueryBusy(id) {
+  const state = databases.value.get(id);
+  return (
+    isConnectionBusy(id) ||
+    state?.exploring ||
+    schemaBrowserBusy(state?.otherSchemas) ||
+    connecting.value === id
+  );
+}
 function isConnectionBusy(id) {
   return (
     databases.value.get(id)?.exporting ||
@@ -424,6 +444,7 @@ function selectTab(id) {
 }
 function selectConnection(profile, preferredId = null) {
   let item = tabs.value.find((entry) => entry.id === preferredId);
+  if (preferredId !== null && !item) return false;
   if (
     item?.connectionId &&
     (item.connectionId !== profile.id ||
@@ -507,6 +528,22 @@ async function removeConnection(profile) {
     error.value = e.message;
   }
 }
+async function showDialog(dialog) {
+  await nextTick();
+  const restoreSelection = editor.value?.saveSelection();
+  dialog.returnValue = '';
+  return new Promise((resolve) => {
+    dialog.addEventListener(
+      'close',
+      () => {
+        restoreSelection?.();
+        resolve(dialog.returnValue);
+      },
+      { once: true },
+    );
+    dialog.showModal();
+  });
+}
 function requestConnect(profile, options = {}) {
   if (!profile || connecting.value) return;
   profile =
@@ -525,22 +562,22 @@ function requestConnect(profile, options = {}) {
     state?.sessionId &&
     connectionTarget(state.profile) === connectionTarget(profile)
   ) {
-    selectConnection(profile, preferred);
+    const selected = selectConnection(profile, preferred);
     sideMode.value = 'explorer';
-    return;
+    return selected;
   }
   pendingTabId.value = preferred;
   if (profile.type === 'sqlite' || profile.hasSavedPassword)
     return connect(profile, undefined, undefined, preferred);
-  promptPassword(profile, '', preferred);
+  return promptPassword(profile, '', preferred);
 }
-function promptPassword(profile, message = '', preferred = null) {
+async function promptPassword(profile, message = '', preferred = null) {
   pendingConnection.value = profile;
   pendingTabId.value = preferred;
   password.value = '';
   passwordError.value = message;
   rememberPassword.value = !!profile.hasSavedPassword;
-  nextTick(() => passwordDialog.value.showModal());
+  return (await showDialog(passwordDialog.value)) === 'connected';
 }
 async function connect(
   profile,
@@ -576,18 +613,20 @@ async function connect(
           ? { ...item, hasSavedPassword: data.profile.hasSavedPassword }
           : item,
     );
-    selectConnection(data.profile, preferred);
+    const selected = selectConnection(data.profile, preferred);
     sideMode.value = 'explorer';
-    if (passwordDialog.value?.open) passwordDialog.value.close();
-    pendingConnection.value = null;
-    pendingTabId.value = null;
     password.value = '';
     await refreshObjects(profile.id);
+    if (passwordDialog.value?.open)
+      passwordDialog.value.close(selected ? 'connected' : '');
+    pendingConnection.value = null;
+    pendingTabId.value = null;
     notify('connections.connectedTo', { name: profile.name });
+    return selected;
   } catch (e) {
     if (pendingConnection.value) passwordError.value = e.message;
     else if (profile.type !== 'sqlite' && secret === undefined)
-      promptPassword(profile, e.message, preferred);
+      return promptPassword(profile, e.message, preferred);
     else error.value = e.message;
   } finally {
     connecting.value = '';
@@ -715,40 +754,57 @@ function updateSql(sql) {
   tab.value.marks = {};
   tab.value.batchCursor = null;
 }
-function run(sqlOverride) {
-  const selection = !sqlOverride && editor.value?.getSelection();
-  const sql = selection || sqlOverride || tab.value.sql;
-  if (!sql.trim()) return executeStatements([]);
-  const start = selection ? editor.value.getCursor() : 0;
-  const skipped = tab.value.sql.slice(0, start).split('\n').length - 1;
-  const [first] = splitSqlStatements(sql, tab.value.databaseType);
-  return executeStatements([{ sql, line: skipped + (first?.line ?? 1) }]);
-}
-function runCurrent() {
-  if (queryBlocked.value) return;
-  const statement = statementAtCursor(
-    tab.value.sql,
-    editor.value?.getCursor() || 0,
-    tab.value.databaseType,
-  );
-  return executeStatements(statement ? [statement] : []);
-}
-function runScript() {
-  if (queryBlocked.value) return;
-  return executeStatements(
-    statementsFromCursorLine(
-      tab.value.sql,
-      editor.value?.getCursor() || 0,
-      tab.value.databaseType,
-    ),
-    true,
-  );
-}
-async function executeStatements(statements, isScript = false) {
+async function run(mode = 'selection') {
   if (queryBlocked.value) {
-    if (!querySession.value) notify('editor.connectFirst');
+    if (!querySession.value && !connecting.value)
+      notify(
+        tab.value.connectionId
+          ? 'editor.connectionChanged'
+          : 'editor.connectFirst',
+      );
     return;
   }
+  const target = tab.value,
+    source = target.sql,
+    cursor = editor.value?.getCursor() ?? 0,
+    selection = mode === 'selection' && editor.value?.getSelection();
+  const sql = selection || source;
+  if (!sql.trim()) return notify('editor.noStatements');
+  if (!querySession.value) {
+    runConnectionId.value = '';
+    const answer = await showDialog(runDialog.value);
+    if (answer !== 'yes' || target !== tab.value || !runProfile.value) return;
+    const profile = runProfile.value;
+    const connected = await requestConnect(profile, { tabId: target.id });
+    if (
+      !connected ||
+      target !== tab.value ||
+      target.sql !== source ||
+      target.connectionId !== profile.id ||
+      target.target !== connectionTarget(profile)
+    )
+      return;
+  }
+  const dialect = target.databaseType;
+  if (mode === 'script')
+    return executeStatements(
+      statementsFromCursorLine(source, cursor, dialect),
+      true,
+    );
+  if (mode === 'current') {
+    const statement = statementAtCursor(source, cursor, dialect);
+    return executeStatements(statement ? [statement] : []);
+  }
+  const skipped = selection
+    ? source.slice(0, cursor).split('\n').length - 1
+    : 0;
+  const [first] = splitSqlStatements(sql, dialect);
+  return executeStatements([{ sql, line: skipped + (first?.line ?? 1) }]);
+}
+const runCurrent = () => run('current');
+const runScript = () => run('script');
+async function executeStatements(statements, isScript = false) {
+  if (!querySession.value || queryBlocked.value) return;
   if (!statements.length) return notify('editor.noStatements');
   const target = tab.value,
     state = queryState.value;
@@ -950,7 +1006,7 @@ async function previewObject(object = selectedObject.value) {
     return;
   if (!newTab(tableQuery(object), active.value)) return;
   await nextTick();
-  await run(tab.value.sql);
+  if (querySession.value) await run('all');
 }
 function reuseHistory(item) {
   const profile = connections.value.find(
@@ -1058,7 +1114,7 @@ onMounted(async () => {
           (!restored.sql.trim() || restored.sql === defaultSql)))
     ) {
       await connect(demo, undefined, undefined, restored.id);
-      if (tab.value.sql === defaultSql) await run();
+      if (querySession.value && tab.value.sql === defaultSql) await run();
     }
   } catch (e) {
     handleError(e);
@@ -2436,12 +2492,71 @@ onBeforeUnmount(() => {
       @saved="hierarchySaved"
     />
     <dialog
+      ref="runDialog"
+      class="modal password-modal"
+      aria-labelledby="run-connect-title"
+    >
+      <h2 id="run-connect-title">{{ t('editor.connectAndRun') }}</h2>
+      <p
+        v-if="tab.connectionId"
+        class="run-target"
+      >
+        <strong>{{ runProfile?.name }}</strong><br />
+        {{ runProfile && databaseAddress(runProfile) }}
+      </p>
+      <form method="dialog">
+        <label
+          v-if="!tab.connectionId"
+          class="field"
+        >
+          {{ t('editor.assignConnection') }}
+          <select v-model="runConnectionId">
+            <option
+              value=""
+              disabled
+            >
+              {{ t('connections.choose') }}
+            </option>
+            <option
+              v-for="profile in connections"
+              :key="profile.id"
+              :value="profile.id"
+              :disabled="isQueryBusy(profile.id)"
+            >
+              {{ profile.name }}
+            </option>
+          </select>
+        </label>
+        <footer class="modal-footer">
+          <button
+            class="button secondary"
+            value="no"
+            autofocus
+          >
+            {{ t('common.no') }}
+          </button>
+          <button
+            class="button primary"
+            value="yes"
+            :disabled="!runProfile || isQueryBusy(runProfile.id)"
+          >
+            <Icon
+              name="Plug"
+              :size="15"
+            />
+            {{ t('common.yes') }}
+          </button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog
       ref="passwordDialog"
       class="modal password-modal"
       aria-labelledby="password-title"
       @close="
         password = '';
         pendingConnection = null;
+        pendingTabId = null;
       "
       @cancel.prevent="!connecting && passwordDialog.close()"
     >

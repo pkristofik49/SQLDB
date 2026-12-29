@@ -262,6 +262,7 @@
   "editor.maxTabs": "Lze otevřít nejvýše 20 dotazů.",
   "editor.closeConfirm": "Zavřít dotaz? Jeho obsah bude odstraněn z pracovního prostoru.",
   "editor.connectFirst": "Nejprve se připojte k databázi.",
+  "editor.connectAndRun": "Připojit se k databázi a spustit SQL?",
   "editor.cancelled": "Připojení ukončeno. Stav případného zápisu ověřte v databázi.",
   "results.title": "Výsledky",
   "results.log": "Log příkazů",

@@ -35,6 +35,19 @@ function cursor() {
   const part = value.slice(0, caret).split('\n');
   position.value = { line: part.length, column: part.at(-1).length + 1 };
 }
+function saveSelection() {
+  const field = input.value;
+  const { value, selectionStart, selectionEnd, selectionDirection } = field;
+  const { scrollTop, scrollLeft } = field;
+  return () => {
+    if (input.value !== field || field.value !== value) return;
+    field.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+    field.scrollTop = scrollTop;
+    field.scrollLeft = scrollLeft;
+    cursor();
+    sync();
+  };
+}
 function moveToBatchCursor(offset, focus) {
   if (offset == null) return;
   const field = input.value;
@@ -103,6 +116,7 @@ watch([() => props.modelValue, syntaxTheme], () =>
   }),
 );
 defineExpose({
+  saveSelection,
   getSelection: () =>
     input.value?.value.slice(
       input.value.selectionStart,

@@ -269,6 +269,109 @@ test(
       page.getByRole('cell', { name: '761', exact: true }),
     ).toHaveCount(0);
     expect(sent).toEqual(['SELECT 761 AS marker;']);
-    await expect(page.locator('.run-button')).toBeDisabled();
+    await expect(page.locator('.run-button')).toBeEnabled();
   },
 );
+
+test('disconnected runs require consent and preserve the SQL range', async ({
+  page,
+}) => {
+  const editor = await open(page);
+  const disconnect = page.locator('.worksheet-disconnect');
+  const dialog = page.getByRole('dialog');
+  const yes = dialog.getByRole('button', { name: 'Ano' });
+  const sent = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/connect')) sent.push('connect');
+    if (request.url().endsWith('/query')) sent.push(request.postDataJSON().sql);
+  });
+  const sql = 'SELECT 811;\nSELECT 812;\nSELECT 813;';
+  await editor.fill(sql);
+  await disconnect.click();
+  await caret(editor, sql.indexOf('812'));
+  expect(await editor.evaluate((el) => el.selectionStart)).toBe(
+    sql.indexOf('812'),
+  );
+  await editor.press('F9');
+  await expect(dialog).toContainText('Demo');
+  await dialog.screenshot({ path: 'test-results/run-dialog.png' });
+  await dialog.getByRole('button', { name: 'Ne', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(editor).toHaveValue(sql);
+  expect(await editor.evaluate((el) => el.selectionStart)).toBe(
+    sql.indexOf('812'),
+  );
+  await expect(editor).toBeFocused();
+  await expect(page.locator('.worksheet-binding')).toContainText('Odpojeno');
+  expect(sent).toEqual([]);
+  await editor.press('F9');
+  await yes.click();
+  await expect(page.getByRole('cell', { name: '813' })).toBeVisible();
+  expect(sent.splice(0)).toEqual(['connect', 'SELECT 812;', 'SELECT 813;']);
+  await disconnect.click();
+  await caret(editor, sql.indexOf('812'));
+  await editor.press('F8');
+  await yes.click();
+  await expect(page.getByRole('cell', { name: '812' })).toBeVisible();
+  expect(sent.splice(0)).toEqual(['connect', 'SELECT 812;']);
+  await disconnect.click();
+  await caret(editor, 0, sql.indexOf('\n'));
+  await editor.press('Control+Enter');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(() => editor.evaluate((el) => el.selectionEnd))
+    .toBe(sql.indexOf('\n'));
+  expect(sent).toEqual([]);
+  await page.locator('.run-button').click();
+  await yes.click();
+  await expect(page.getByRole('cell', { name: '811' })).toBeVisible();
+  expect(sent).toEqual(['connect', 'SELECT 811;']);
+});
+
+test('a failed connection never queues SQL for a later login', async ({
+  page,
+}) => {
+  const editor = await open(page);
+  const sent = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/query')) sent.push(request.postDataJSON().sql);
+  });
+  await page.locator('.worksheet-disconnect').click();
+  await editor.fill('SELECT 835;');
+  await page.route(
+    '**/connections/demo-sqlite/connect',
+    (route) =>
+      route.fulfill({ status: 400, json: { error: 'Test login failed' } }),
+    { times: 1 },
+  );
+  await editor.press('Control+Enter');
+  await page.getByRole('button', { name: 'Ano', exact: true }).click();
+  await expect(page.getByText('Test login failed').first()).toBeVisible();
+  await page.locator('.worksheet-binding button').click();
+  await expect(page.locator('.worksheet-disconnect')).toBeEnabled();
+  expect(sent).toEqual([]);
+});
+
+test('a worksheet without a database asks for a saved profile', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'sqldb-tabs',
+      JSON.stringify([{ sql: 'SELECT 821;' }]),
+    );
+  });
+  await page.goto('/');
+  const editor = page.locator('.code-input');
+  await expect(page.locator('.run-button')).toBeEnabled();
+  await editor.press('Control+Enter');
+  const dialog = page.getByRole('dialog');
+  const yes = dialog.getByRole('button', { name: 'Ano' });
+  await expect(yes).toBeDisabled();
+  await dialog.getByRole('combobox').selectOption('demo-sqlite');
+  await yes.click();
+  await expect(page.getByRole('cell', { name: '821' })).toBeVisible();
+  await expect(page.locator('.worksheet-binding')).toContainText('Demo');
+});

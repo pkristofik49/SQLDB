@@ -130,7 +130,12 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
     await expect(page.locator('.worksheet-binding')).toContainText(
       'GATEWAY[SALES]',
     );
-    await expect(page.locator('.run-button')).toBeDisabled();
+    await expect(page.locator('.run-button')).toBeEnabled();
+    await page.locator('.run-button').click();
+    const confirmation = page.getByRole('dialog');
+    await expect(confirmation).toContainText('GATEWAY[SALES]');
+    await confirmation.getByRole('button', { name: 'Ano' }).click();
+    await expect(page.getByRole('cell', { name: 'SALES' })).toBeVisible();
   } finally {
     if (database)
       await page.request.delete(`/api/databases/${database.id}`, { data: {} });

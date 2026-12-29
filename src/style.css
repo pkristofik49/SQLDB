@@ -2042,6 +2042,12 @@ h1 {
 .password-modal {
   width: 440px;
 }
+.run-target {
+  overflow-wrap: anywhere;
+}
+.run-target strong {
+  color: var(--green);
+}
 .help-modal {
   width: 560px;
 }
