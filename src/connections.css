@@ -21,6 +21,19 @@
   display: flex;
   align-items: center;
 }
+.database-folder.is-drop-target > .database-folder-heading {
+  outline: 1px dashed var(--green);
+  outline-offset: -1px;
+  border-radius: 5px;
+  background: var(--theme-surface-213129, #213129);
+}
+.database-group-toggle[draggable='true'] {
+  cursor: grab;
+}
+.database-group-toggle.is-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
 .database-folder-toggle {
   flex: 1;
   min-width: 0;

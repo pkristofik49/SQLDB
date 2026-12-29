@@ -134,8 +134,12 @@ Databáze lze uspořádat do vlastních pojmenovaných skupin. Tlačítkem **Nov
 skupina** vytvořte složku. Ve **Správě připojení** použijte u databáze výběr
 **Skupina databáze**; skupinu lze vybrat také při vytváření nebo úpravě
 databáze. Tlačítko `+` u skupiny připraví novou databázi rovnou v této skupině.
-Skupiny lze přejmenovat, rozbalit, sbalit a odstranit. Jedna databáze patří do
-jedné skupiny; nepřiřazené jsou v **Bez skupiny**.
+Databázi lze také vzít myší za její název a přetáhnout na cílovou skupinu,
+včetně sbalené skupiny nebo **Bez skupiny**. Cíl se při přetažení zvýrazní; po
+puštění se skupina rozbalí a přesun se uloží. Přetažení do stejné skupiny
+neprovádí další uložení. Pokud uložení selže, databáze zůstane v původní
+skupině. Skupiny lze přejmenovat, rozbalit, sbalit a odstranit. Jedna databáze
+patří do jedné skupiny; nepřiřazené jsou v **Bez skupiny**.
 
 Odstranění skupiny zachová její databáze, uživatele i uložená hesla a přesune
 databáze do **Bez skupiny**. Přesun ani přejmenování skupiny neukončuje živá

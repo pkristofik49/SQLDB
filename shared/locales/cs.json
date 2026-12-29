@@ -34,6 +34,8 @@
   "connections.heading": "PŘIPOJENÍ",
   "hierarchy.databaseNew": "Nová databáze",
   "groups.new": "Nová skupina",
+  "groups.dragDatabase": "Přetáhnout databázi {name} do jiné skupiny",
+  "groups.dropHere": "Pusťte databázi do této skupiny",
   "groups.edit": "Upravit skupinu",
   "groups.name": "Název skupiny",
   "groups.save": "Uložit skupinu",

@@ -34,6 +34,8 @@
   "connections.heading": "CONNECTIONS",
   "hierarchy.databaseNew": "New database",
   "groups.new": "New group",
+  "groups.dragDatabase": "Drag database {name} to another group",
+  "groups.dropHere": "Drop the database into this group",
   "groups.edit": "Edit group",
   "groups.name": "Group name",
   "groups.save": "Save group",

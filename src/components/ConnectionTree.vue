@@ -28,6 +28,52 @@ const emit = defineEmits([
 ]);
 const tree = computed(() => databaseFolders(props.folders, props.groups));
 const collapsed = ref(new Set());
+const draggedId = ref(''),
+  dropTarget = ref('');
+const draggedDatabase = computed(() =>
+  props.groups.find((database) => database.id === draggedId.value),
+);
+function canDrop(folder) {
+  return (
+    !props.moving &&
+    draggedDatabase.value &&
+    (draggedDatabase.value.groupId || null) !== folder.id
+  );
+}
+function startDrag(event, database) {
+  if (props.moving || !event.dataTransfer) return event.preventDefault();
+  draggedId.value = database.id;
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('application/x-sqldb-database', database.id);
+}
+function endDrag() {
+  draggedId.value = '';
+  dropTarget.value = '';
+}
+function dragOver(event, folder) {
+  if (!canDrop(folder)) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  dropTarget.value = folder.id || 'ungrouped';
+}
+function dragLeave(event) {
+  if (!event.currentTarget.contains(event.relatedTarget)) dropTarget.value = '';
+}
+function dropDatabase(event, folder) {
+  if (
+    !canDrop(folder) ||
+    event.dataTransfer?.getData('application/x-sqldb-database') !==
+      draggedId.value
+  )
+    return;
+  event.preventDefault();
+  const database = draggedDatabase.value;
+  const next = new Set(collapsed.value);
+  next.delete(`folder:${folder.id}`);
+  collapsed.value = next;
+  endDrag();
+  emit('move-database', { database, groupId: folder.id });
+}
 function toggle(id) {
   const next = new Set(collapsed.value);
   next.has(id) ? next.delete(id) : next.add(id);
@@ -46,11 +92,19 @@ function addDatabase(folder) {
       v-for="folder in tree"
       :key="folder.id || 'ungrouped'"
       class="database-folder"
+      :class="{
+        'is-drop-target':
+          dropTarget === (folder.id || 'ungrouped') && canDrop(folder),
+      }"
       :data-group-id="folder.id || 'ungrouped'"
+      @dragover="dragOver($event, folder)"
+      @dragleave="dragLeave"
+      @drop="dropDatabase($event, folder)"
     >
       <header class="database-folder-heading">
         <button
           class="database-folder-toggle"
+          :title="canDrop(folder) ? t('groups.dropHere') : ''"
           :aria-expanded="!collapsed.has('folder:' + folder.id)"
           @click="toggle('folder:' + folder.id)"
         >
@@ -130,6 +184,11 @@ function addDatabase(folder) {
           <header class="database-group-heading">
             <button
               class="database-group-toggle"
+              :class="{ 'is-dragging': draggedId === database.id }"
+              :draggable="!moving"
+              :title="t('groups.dragDatabase', { name: database.name })"
+              @dragstart="startDrag($event, database)"
+              @dragend="endDrag"
               :aria-expanded="!collapsed.has(database.id)"
               @click="toggle(database.id)"
             >
