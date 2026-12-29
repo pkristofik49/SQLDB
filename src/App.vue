@@ -40,7 +40,11 @@ import {
   createSchemaBrowser,
   schemaBrowserBusy,
 } from './explorer';
-import { statementAtCursor, statementsFromCursorLine } from './sql-statements';
+import {
+  omitOracleEditionClause,
+  statementAtCursor,
+  statementsFromCursorLine,
+} from './sql-statements';
 
 const connections = ref([]),
   catalog = ref([]),
@@ -98,10 +102,15 @@ const loadedObjectViews = ref(new Set()),
 const { definitionSettings, saveDefinitionSettings, optionsForDefinition } =
   useDefinitionSettings(active, selectedObject);
 let objectRequest = 0;
+const definitionText = computed(() => {
+  const sql = objectDetails.value?.definition ?? '';
+  return active.value?.type === 'oracle' &&
+    definitionSettings.value?.omitEditionClause
+    ? omitOracleEditionClause(sql)
+    : sql;
+});
 const definitionHtml = computed(() =>
-  highlightSql(
-    objectDetails.value?.definition || t('explorer.definitionUnavailable'),
-  ),
+  highlightSql(definitionText.value || t('explorer.definitionUnavailable')),
 );
 const editor = ref(null),
   rowLimit = ref(1000),
@@ -929,7 +938,7 @@ async function clearHistory() {
 }
 async function copyDefinition() {
   try {
-    await navigator.clipboard.writeText(objectDetails.value.definition);
+    await navigator.clipboard.writeText(definitionText.value);
     notify('explorer.copied');
   } catch {
     notify('explorer.copyUnavailable');

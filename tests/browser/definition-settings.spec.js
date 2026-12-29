@@ -102,7 +102,9 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
     if (body.type === 'VIEW' && body.view === 'definition')
       return route.fulfill({
         json: {
-          definition: 'CREATE VIEW V AS SELECT * FROM T',
+          definition:
+            'CREATE OR REPLACE FORCE NONEDITIONABLE VIEW V ' +
+            "AS SELECT 'EDITIONABLE' AS label FROM T",
           oracleCatalog: {
             fallback: false,
             fields: [
@@ -152,6 +154,9 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
     .check();
   const flag = (name) =>
     page.getByRole('checkbox', { name: new RegExp('^' + name + ' ') });
+  await expect(
+    page.getByRole('checkbox', { name: /NONEDITIONABLE/ }),
+  ).toHaveCount(0);
   await flag('CONSTRAINTS').uncheck();
   await expect(flag('CONSTRAINTS_AS_ALTER')).toBeDisabled();
   await expect(flag('REF_CONSTRAINTS')).toBeChecked();
@@ -230,16 +235,47 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
   await page.getByRole('button', { name: 'V', exact: true }).click();
   await expect(page.locator('.structure-table')).toBeVisible();
   await page.getByRole('button', { name: 'Definition', exact: true }).click();
-  await expect(page.locator('.definition-view pre')).toContainText(
-    'CREATE VIEW',
-  );
+  const preview = page.locator('.definition-view pre');
+  await expect(preview).toContainText('FORCE NONEDITIONABLE VIEW');
   expect(requests.at(-1).definitionOptions).toBeUndefined();
   await page.locator('.definition-settings summary').click();
   await expect(flag('FORCE')).toBeChecked();
   await expect(flag('CONSTRAINTS')).toHaveCount(0);
+  const omit = page.getByRole('checkbox', {
+    name: 'Omit EDITIONABLE and NONEDITIONABLE',
+  });
+  await expect(omit).not.toBeChecked();
+  await omit.check();
   await flag('NEW_FLAG').check();
   await page.getByRole('button', { name: 'Generate', exact: true }).click();
   await expect
     .poll(() => requests.at(-1).definitionOptions?.transforms)
     .toEqual({ NEW_FLAG: true });
+  expect(requests.at(-1).definitionOptions).not.toHaveProperty(
+    'omitEditionClause',
+  );
+  const expected =
+    'CREATE OR REPLACE FORCE VIEW V ' +
+    "AS SELECT 'EDITIONABLE' AS label FROM T";
+  await expect(preview).toHaveText(expected);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          window.copiedDDL = text;
+        },
+      },
+    });
+  });
+  await page.locator('.definition-view button').click();
+  expect(await page.evaluate(() => window.copiedDDL)).toBe(expected);
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('cs');
+  await expect(
+    page.getByRole('checkbox', {
+      name: 'Vynechat EDITIONABLE a NONEDITIONABLE',
+    }),
+  ).toBeChecked();
+  await page.getByRole('button', { name: 'Výchozí volby' }).click();
+  await page.getByRole('button', { name: 'Generovat', exact: true }).click();
+  await expect(preview).toContainText('FORCE NONEDITIONABLE VIEW');
 });

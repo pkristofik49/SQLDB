@@ -311,6 +311,12 @@ U tabulek můžete například vypnout `STORAGE` a ponechat `TABLESPACE`. Vypnut
 `CONSTRAINTS_AS_ALTER`. Pro skript s oddělovači zapněte `SQLTERMINATOR`. U
 balíčků lze zvolit specifikaci, tělo nebo obojí.
 
+Volba **Vynechat EDITIONABLE a NONEDITIONABLE** odstraní obě klíčová slova z
+hlaviček příkazů `CREATE` v náhledu i při kopírování DDL. SQLDB úpravu provádí v
+prohlížeči. Výchozí nastavení ponechá původní definici. Při spuštění upraveného
+skriptu pro nový objekt použije Oracle výchozí chování cílové databáze, které se
+může lišit od původního `NONEDITIONABLE`.
+
 Použité volby se ukládají do `localStorage` jako `sqldb-definition-options`. Pro
 Oracle se ke klíči přidává `:oracle:<id připojení>:<typ objektu>`. Zaškrtnutí
 volby samo nic nenačítá. **Generovat** obnoví pouze definici. **Výchozí volby**

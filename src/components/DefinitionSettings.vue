@@ -34,6 +34,23 @@ const catalog = computed(() =>
     : null,
 );
 const draft = ref({});
+const supportsEditionClause = computed(
+  () =>
+    catalog.value &&
+    [
+      'VIEW',
+      'FUNCTION',
+      'PROCEDURE',
+      'PACKAGE',
+      'PACKAGE BODY',
+      'TRIGGER',
+      'TYPE',
+      'TYPE BODY',
+      'SYNONYM',
+      'LIBRARY',
+      'SQL TRANSLATION PROFILE',
+    ].includes(props.objectType),
+);
 const values = ref({});
 const keys = computed(() => {
   const keys = definitionCapabilities(props.databaseType, props.objectType);
@@ -105,6 +122,19 @@ watch(
         </label>
       </fieldset>
       <p v-if="objectType === 'TABLE'">{{ t('definition.indexHint') }}</p>
+      <fieldset
+        v-if="supportsEditionClause"
+        :disabled="disabled"
+      >
+        <legend>{{ t('definition.output') }}</legend>
+        <label>
+          <input
+            v-model="draft.omitEditionClause"
+            type="checkbox"
+          />
+          <span>{{ t('definition.omitEditionClause') }}</span>
+        </label>
+      </fieldset>
       <OracleTransforms
         v-if="catalog"
         v-model="values"

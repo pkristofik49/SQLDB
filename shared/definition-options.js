@@ -4,6 +4,8 @@ export const defaultDefinitionOptions = Object.freeze({
   includeComments: false,
   includeConstraints: true,
   includeStorage: true,
+  // Applied locally to displayed and copied SQL, never sent to Oracle.
+  omitEditionClause: false,
 });
 
 function validTransforms(input) {

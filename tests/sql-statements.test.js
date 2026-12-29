@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
+  omitOracleEditionClause,
   splitSqlStatements,
   statementAtCursor,
   statementsFromCursorLine,
@@ -9,6 +10,43 @@ import {
 
 const parts = (sql, dialect) =>
   splitSqlStatements(sql, dialect).map((statement) => statement.sql);
+
+test('remove only edition clauses in Oracle CREATE headers', () => {
+  const body = [
+    'VIEW "EDITIONABLE" AS',
+    "SELECT 'CREATE EDITIONABLE VIEW v' AS NONEDITIONABLE,",
+    "q'[a''b CREATE NONEDITIONABLE VIEW other]' AS txt FROM dual;",
+    '-- CREATE NONEDITIONABLE VIEW test',
+    "COMMENT ON TABLE v IS 'NONEDITIONABLE';",
+  ].join('\n');
+  for (const prefix of [
+    'CREATE ',
+    'create or replace force ',
+    'CREATE OR REPLACE /* EDITIONABLE */ NO FORCE ',
+    'CREATE OR REPLACE NOFORCE\n  ',
+  ]) {
+    for (const clause of ['EDITIONABLE', 'noneditionable']) {
+      assert.equal(
+        omitOracleEditionClause(prefix + clause + '  ' + body),
+        prefix + body,
+      );
+    }
+    assert.equal(omitOracleEditionClause(prefix + body), prefix + body);
+  }
+});
+
+test('remove the edition clause from both package headers', () => {
+  const spec = 'PACKAGE p AS PROCEDURE run; END p;\n/\n';
+  const body = [
+    'PACKAGE BODY p AS',
+    'PROCEDURE run IS BEGIN',
+    "EXECUTE IMMEDIATE q'[CREATE EDITIONABLE VIEW x AS SELECT 1 FROM dual]';",
+    'END; END p;',
+  ].join('\n');
+  const prefix = 'CREATE OR REPLACE ';
+  const ddl = prefix + 'EDITIONABLE ' + spec + prefix + 'EDITIONABLE ' + body;
+  assert.equal(omitOracleEditionClause(ddl), prefix + spec + prefix + body);
+});
 
 test(
   'ordinary statements split on semicolons while ' +
