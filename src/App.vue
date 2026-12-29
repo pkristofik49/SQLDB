@@ -15,6 +15,7 @@ import OtherSchemas from './components/OtherSchemas.vue';
 import ProxyModal from './components/ProxyModal.vue';
 import DatabaseGroupModal from './components/DatabaseGroupModal.vue';
 import WorkspaceSplitter from './components/WorkspaceSplitter.vue';
+import PaneToggle from './components/PaneToggle.vue';
 import { useWorkspaceLayout } from './workspace-layout';
 import { connectionTree, databaseAddress } from './connection-tree';
 import SqlEditor from './components/SqlEditor.vue';
@@ -58,6 +59,8 @@ const {
   sidebarDefault,
   sidebarArea,
   sidebarUsable,
+  connectionsCollapsed,
+  explorerCollapsed,
   connectionsPercent,
   connectionsMin,
   connectionsMax,
@@ -91,6 +94,12 @@ const modalOpen = ref(false),
 const sidebarOpen = ref(window.innerWidth > 680),
   sideMode = ref('explorer'),
   objectSearch = ref('');
+const sidebarSplit = computed(
+  () =>
+    sideMode.value === 'explorer' &&
+    !connectionsCollapsed.value &&
+    !explorerCollapsed.value,
+);
 const resultView = ref('results'),
   historySearch = ref(''),
   showHistory = ref(false),
@@ -1162,10 +1171,14 @@ onBeforeUnmount(() => {
       >
         <section
           class="connections-pane"
+          :class="{
+            collapsed: sideMode === 'explorer' && connectionsCollapsed,
+            managing: sideMode === 'connections',
+          }"
           :style="
-            sideMode === 'explorer'
+            sidebarSplit
               ? { height: connectionsHeight + 'px', flex: '0 0 auto' }
-              : { maxHeight: '65%' }
+              : null
           "
         >
           <div class="sidebar-section-heading">
@@ -1184,6 +1197,12 @@ onBeforeUnmount(() => {
                 :size="16"
               />
             </button>
+            <PaneToggle
+              v-if="sideMode === 'explorer'"
+              v-model="connectionsCollapsed"
+              :expand-label="t('layout.expandConnections')"
+              :collapse-label="t('layout.collapseConnections')"
+            />
           </div>
           <div class="connection-create-actions">
             <button
@@ -1242,6 +1261,7 @@ onBeforeUnmount(() => {
         </section>
         <template v-if="sideMode === 'explorer'">
           <WorkspaceSplitter
+            v-if="sidebarSplit"
             v-model="connectionsPercent"
             class="connections-splitter"
             orientation="horizontal"
@@ -1254,7 +1274,10 @@ onBeforeUnmount(() => {
             :pixels-per-unit="sidebarUsable / 100"
             @change="saveLayout"
           />
-          <section class="explorer-pane">
+          <section
+            class="explorer-pane"
+            :class="{ collapsed: explorerCollapsed }"
+          >
             <div class="sidebar-section-heading explorer-heading">
               <span>{{ t('explorer.heading') }}</span><button
                 class="icon-button"
@@ -1269,6 +1292,11 @@ onBeforeUnmount(() => {
                   :class="{ spinning: exploring }"
                 />
               </button>
+              <PaneToggle
+                v-model="explorerCollapsed"
+                :expand-label="t('layout.expandExplorer')"
+                :collapse-label="t('layout.collapseExplorer')"
+              />
             </div>
             <label class="explorer-search"
               ><Icon

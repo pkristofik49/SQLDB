@@ -205,3 +205,57 @@ test('sidebar split persists and preserves navigation', async ({ page }) => {
     .toBeCloseTo(before, 0);
   await page.screenshot({ path: 'test-results/sidebar-split.png' });
 });
+
+test('sidebar panes collapse independently without losing the split', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const connections = page.locator('.connections-pane');
+  const explorer = page.locator('.explorer-pane');
+  const handle = page.locator('.connections-splitter');
+  const search = explorer.getByRole('textbox');
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await drag(page, handle, 0, 60);
+  const first = await size(connections);
+  const second = await size(explorer);
+  await search.fill('customers');
+  await button('Sbalit připojení').click();
+  await expect(button('Rozbalit připojení')).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expect(connections.locator('.connection-list')).toBeHidden();
+  await expect(handle).toBeHidden();
+  expect((await size(connections)).height).toBe(
+    (await size(connections.locator('.sidebar-section-heading'))).height,
+  );
+  expect((await size(explorer)).height).toBeGreaterThan(second.height);
+  await button('Sbalit průzkumník databáze').press('Enter');
+  await expect(search).toBeHidden();
+  await expect(button('Rozbalit průzkumník databáze')).toBeVisible();
+  expect((await size(explorer)).height).toBeLessThan(45);
+  await button('Rozbalit připojení').click();
+  expect((await size(connections)).height).toBeGreaterThan(first.height);
+  await button('Rozbalit průzkumník databáze').click();
+  await expect(search).toHaveValue('customers');
+  await expect(handle).toBeVisible();
+  expect((await size(connections)).height).toBe(first.height);
+  expect((await size(explorer)).height).toBe(second.height);
+  await button('Sbalit připojení').click();
+  await page.reload();
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await expect(button('Rozbalit připojení')).toBeVisible();
+  await button('Správa připojení').click();
+  await expect(button('Nová databáze')).toBeVisible();
+  await button('Databázový průzkumník').click();
+  await page.screenshot({ path: 'test-results/collapsed-connections.png' });
+  await page.getByRole('combobox', { name: 'Jazyk' }).selectOption('en');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button('Collapse database explorer').tap();
+  await button('Expand connections').tap();
+  await page.screenshot({ path: 'test-results/collapsed-explorer.png' });
+  await button('Expand database explorer').tap();
+  await expect(handle).toBeVisible();
+});
