@@ -164,6 +164,8 @@ test('F9 can continue after an error and keeps marks per tab', async ({
   await toggle.uncheck();
   await page.keyboard.press('F9');
   await expect(page.getByRole('cell', { name: '773' })).toBeVisible();
+  await expect(page.locator('.query-error')).toHaveCount(0);
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
   await expect(page.locator('.toast-message')).toContainText('chyb: 1');
   await expect(page.locator('.statement-mark.succeeded')).toHaveCount(2);
   await expect(page.locator('.statement-mark.failed')).toHaveAttribute(
@@ -188,6 +190,19 @@ test('F9 can continue after an error and keeps marks per tab', async ({
   await editor.press('F9');
   await expect(page.locator('.statement-mark.failed')).toHaveCount(1);
   expect(await editor.evaluate((el) => el.selectionStart)).toBe(5);
+});
+
+test('F9 shows a final error even when Stop on error is off', async ({
+  page,
+}) => {
+  const editor = await open(page);
+  await editor.fill('SELECT 781;\nSELECT missing FROM customers;');
+  await caret(editor, 0);
+  await page.getByRole('switch', { name: 'Zastavit při chybě' }).uncheck();
+  await editor.press('F9');
+  await expect(page.locator('.query-error')).toContainText('missing');
+  await expect(page.getByRole('cell', { name: '781' })).toBeVisible();
+  await expect(page.getByText('Dotaz dokončen')).not.toBeVisible();
 });
 
 test('F9 scrolls to the last success and clears skipped marks', async ({

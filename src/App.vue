@@ -769,7 +769,6 @@ async function executeStatements(statements, isScript = false) {
     failures = 0;
   for (const { line } of statements) delete target.marks[line];
   if (isScript) target.batchCursor = null;
-  target.error = '';
   target.result = null;
   error.value = '';
   resultView.value = 'results';
@@ -777,6 +776,7 @@ async function executeStatements(statements, isScript = false) {
   try {
     for (let index = 0; index < statements.length; index++) {
       if (!current()) return;
+      target.error = '';
       if (isScript)
         target.execution.progress = {
           current: index + 1,
