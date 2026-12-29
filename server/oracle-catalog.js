@@ -3,6 +3,7 @@ export async function listOracleObjects(records, schema) {
   const objects = [];
   for (let offset = 0; ; offset += pageSize) {
     // ROW_NUMBER also works with older databases supported by Thick mode.
+    // Array binds follow occurrence order, even with numeric placeholders.
     const page = await records(
       [
         'SELECT "schema", "name", "type" FROM (',
@@ -13,13 +14,15 @@ export async function listOracleObjects(records, schema) {
         '      FROM all_objects',
         (schema == null
           ? "      WHERE owner=SYS_CONTEXT('USERENV','CURRENT_SCHEMA') AND "
-          : '      WHERE owner=:3 AND ') + 'subobject_name IS NULL',
-        '    ) WHERE catalog_row > :1 AND catalog_row <= :2 ORDER BY ' +
-          'catalog_row',
+          : '      WHERE owner=:1 AND ') + 'subobject_name IS NULL',
+        (schema == null
+          ? '    ) WHERE catalog_row > :1 AND catalog_row <= :2'
+          : '    ) WHERE catalog_row > :2 AND catalog_row <= :3') +
+          ' ORDER BY catalog_row',
       ].join('\n'),
       schema == null
         ? [offset, offset + pageSize]
-        : [offset, offset + pageSize, schema],
+        : [schema, offset, offset + pageSize],
       pageSize,
     );
     objects.push(...page);

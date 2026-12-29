@@ -17,15 +17,26 @@ test('Oracle pages another schema with a bound owner', async () => {
   }));
   const binds = [];
   const result = await listOracleObjects(async (sql, values) => {
-    assert.ok(sql.includes('owner=:3'));
+    // Oracle SQL binds arrays in placeholder occurrence order, regardless
+    // of numeric placeholder names. Resolve them as the driver does.
+    const positions = [...sql.matchAll(/:(\d+)/g)].map((match) => match[1]);
+    const bound = Object.fromEntries(
+      positions.map((key, i) => [key, values[i]]),
+    );
+    const valueFor = (pattern) => bound[sql.match(pattern)[1]];
+    assert.equal(valueFor(/owner=:(\d+)/), owner);
+    const start = valueFor(/catalog_row > :(\d+)/);
+    const end = valueFor(/catalog_row <= :(\d+)/);
+    assert.equal(typeof start, 'number');
+    assert.equal(typeof end, 'number');
     assert.ok(!sql.includes(owner));
     binds.push(values);
-    return rows.slice(values[0], values[1]);
+    return rows.slice(start, end);
   }, owner);
   assert.equal(result.length, 2001);
   assert.deepEqual(binds, [
-    [0, 2000, owner],
-    [2000, 4000, owner],
+    [owner, 0, 2000],
+    [owner, 2000, 4000],
   ]);
 });
 

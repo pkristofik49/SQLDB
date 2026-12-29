@@ -59,8 +59,10 @@ async function oracle(context, { readOnly = true, count = 4001 } = {}) {
       assert.equal(options.autoCommit, !readOnly);
       const error = control.failSql?.(sql, binds);
       if (error) throw error;
-      if (sql.includes('catalog_row'))
-        return result(catalog.slice(binds[0], binds[1]));
+      if (sql.includes('catalog_row')) {
+        const bounds = sql.includes('owner=:1') ? binds.slice(1) : binds;
+        return result(catalog.slice(bounds[0], bounds[1]));
+      }
       if (sql.includes('all_objects')) return result([{ found: 1 }]);
       if (sql.includes('all_tab_columns'))
         return result([
@@ -169,7 +171,14 @@ test('other Oracle schemas keep grouped transactions', async (context) => {
     call.sql.includes('catalog_row'),
   );
   assert.equal(pages.length, 3);
-  assert.ok(pages.every((call) => call.binds[2] === 'REPORTS'));
+  assert.deepEqual(
+    pages.map((call) => call.binds),
+    [
+      ['REPORTS', 0, 2000],
+      ['REPORTS', 2000, 4000],
+      ['REPORTS', 4000, 6000],
+    ],
+  );
   assert.equal(control.active, false);
   assert.ok(events.some((event) => event.source === 'internal'));
 });
