@@ -279,7 +279,13 @@ test('multiple databases retain routing and restored bindings', async ({
       (item) =>
         item.method() === 'DELETE' && item.url().endsWith(`/sessions/${beta}`),
     );
-    await page.locator('.active-connection-badge').getByRole('button').click();
+    await page
+      .locator('.worksheet-binding')
+      .getByRole('button', {
+        name: 'Odpojit databázi',
+        exact: true,
+      })
+      .click();
     await removed;
     await expect(page.locator('.worksheet-binding')).toContainText('BETA');
     await expect(page.locator('.run-button')).toBeDisabled();

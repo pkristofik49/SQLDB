@@ -183,8 +183,6 @@ function isConnectionBusy(id) {
 const dbName = (type) =>
   ({ sqlite: 'SQLite', postgres: 'PostgreSQL', oracle: 'Oracle' })[type] ||
   type;
-const dbLetter = (type) =>
-  ({ sqlite: 'S', postgres: 'P', oracle: 'O' })[type] || 'D';
 const groupNames = computed(() =>
   Object.fromEntries(
     Object.entries(objectKinds).map(([type, kind]) => [type, t(kind.labelKey)]),
@@ -1536,54 +1534,8 @@ onBeforeUnmount(() => {
             </h1>
             <p>{{ objectSubtitle }}</p>
           </div>
-          <div
-            v-if="active"
-            class="active-connection-badge"
-          >
-            <span :class="['connection-icon', active.type]">{{
-              dbLetter(active.type)
-            }}</span>
-            <div>
-              <strong>{{ active.name }}</strong><small
-                ><span
-                  :class="sessionId ? 'live-dot' : 'disconnected-dot'"
-                ></span
-                >{{
-                  connecting
-                    ? t('common.connecting')
-                    : sessionId
-                      ? t('common.connected')
-                      : t('common.disconnected')
-                }}<span>·</span>{{ dbName(active.type) }}</small
-              >
-            </div>
-            <button
-              class="icon-button"
-              :disabled="busy || exploring || !!connecting"
-              :aria-label="
-                sessionId
-                  ? t('connections.disconnect')
-                  : t('connections.reconnect')
-              "
-              :title="
-                sessionId
-                  ? t('connections.disconnectShort')
-                  : t('connections.reconnectShort')
-              "
-              @click="
-                sessionId
-                  ? disconnect()
-                  : requestConnect(active, { tabId: tab.id })
-              "
-            >
-              <Icon
-                :name="sessionId ? 'Unplug' : 'Plug'"
-                :size="16"
-              />
-            </button>
-          </div>
           <button
-            v-else
+            v-if="!active"
             class="button secondary"
             :disabled="!!connecting"
             @click="
@@ -1842,6 +1794,19 @@ onBeforeUnmount(() => {
                 <span class="worksheet-state">{{
                   t(querySession ? 'common.connected' : 'common.disconnected')
                 }}</span>
+                <button
+                  v-if="querySession"
+                  class="icon-button worksheet-disconnect"
+                  :aria-label="t('connections.disconnect')"
+                  :title="t('connections.disconnectShort')"
+                  :disabled="busy || queryState?.exploring || !!connecting"
+                  @click="disconnect(tab.connectionId)"
+                >
+                  <Icon
+                    name="Unplug"
+                    :size="13"
+                  />
+                </button>
                 <button
                   v-if="!querySession"
                   class="button subtle compact"

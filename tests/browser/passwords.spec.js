@@ -175,7 +175,9 @@ test(
       await page
         .getByRole('button', { name: 'Odpojit databázi', exact: true })
         .click();
-      await expect(page.locator('.active-connection-badge')).toHaveCount(0);
+      await expect(page.locator('.worksheet-binding')).toContainText(
+        'Odpojeno',
+      );
       await page
         .locator('.connection-select')
         .filter({ hasText: name })
@@ -189,7 +191,9 @@ test(
       await page
         .getByRole('button', { name: 'Odpojit databázi', exact: true })
         .click();
-      await expect(page.locator('.active-connection-badge')).toHaveCount(0);
+      await expect(page.locator('.worksheet-binding')).toContainText(
+        'Odpojeno',
+      );
       rejectStored = true;
       await page
         .locator('.connection-select')

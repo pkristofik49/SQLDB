@@ -40,6 +40,12 @@
   white-space: nowrap;
   font-size: 9px;
 }
+.worksheet-binding .worksheet-disconnect {
+  width: 20px;
+  height: 16px;
+  padding: 0;
+  flex-shrink: 0;
+}
 .worksheet-binding label {
   display: flex;
   align-items: center;

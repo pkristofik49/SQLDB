@@ -791,47 +791,6 @@ h1 {
   color: var(--theme-ink-84938a, #84938a);
   letter-spacing: 0.05px;
 }
-.active-connection-badge {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  background: var(--theme-surface-171e1c, #171e1c);
-  border: 1px solid var(--theme-border-2c3b32, #2c3b32);
-  border-radius: 8px;
-  padding: 10px 11px 10px 12px;
-  min-width: 224px;
-  margin-top: 7px;
-}
-.active-connection-badge .connection-icon {
-  width: 32px;
-  height: 34px;
-  font-size: 16px;
-}
-.active-connection-badge > div {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  flex: 1;
-}
-.active-connection-badge strong {
-  font-size: 11px;
-  color: var(--theme-ink-cbd9ce, #cbd9ce);
-}
-.active-connection-badge small {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 9px;
-  color: var(--theme-ink-8c9f90, #8c9f90);
-}
-.active-connection-badge small > .live-dot {
-  width: 4px;
-  height: 4px;
-}
-.active-connection-badge .icon-button {
-  margin-left: 8px;
-}
 .panel {
   border: 1px solid var(--theme-border-303735, #303735);
   border-radius: 8px;
@@ -2251,22 +2210,6 @@ h1 {
   .page-heading p {
     font-size: 10px;
   }
-  .active-connection-badge {
-    min-width: 177px;
-    padding: 8px;
-    gap: 8px;
-  }
-  .active-connection-badge strong {
-    font-size: 10px;
-  }
-  .active-connection-badge small {
-    font-size: 8px;
-    gap: 4px;
-  }
-  .active-connection-badge .icon-button {
-    margin-left: 1px;
-    width: 21px;
-  }
   .editor-toolbar {
     padding: 8px 10px;
     min-height: 49px;
@@ -2484,29 +2427,6 @@ h1 {
     font-size: 6px;
     letter-spacing: 0.7px;
     margin-bottom: 9px;
-  }
-  .active-connection-badge {
-    min-width: 0;
-    padding: 7px;
-    gap: 6px;
-    margin-top: 3px;
-    max-width: 156px;
-  }
-  .active-connection-badge > .connection-icon {
-    display: none;
-  }
-  .active-connection-badge strong {
-    font-size: 9px;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    overflow: hidden;
-  }
-  .active-connection-badge small {
-    font-size: 7px;
-  }
-  .active-connection-badge .icon-button {
-    width: 19px;
-    height: 23px;
   }
   .panel {
     margin-left: 12px;
