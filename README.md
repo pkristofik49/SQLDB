@@ -343,6 +343,35 @@ Nastavení se ukládá pro každé připojení zvlášť, existující profily n
 používají Thin. Změna nevyžaduje úpravu hesla nebo účtu v databázi a aplikace
 při chybě přihlášení automaticky neopakuje pokus jiným režimem.
 
+Pro připojení přes **tnsnames.ora** vyberte v nastavení databáze **Způsob
+připojení Oracle → TNS alias**. Zadejte **Složku s tnsnames.ora** a klikněte na
+**Načíst aliasy**; alias lze vybrat z návrhů nebo zadat ručně. Přijímá se také
+cesta přímo k souboru `tnsnames.ora`. Jde o cestu na počítači, kde běží SQLDB
+server, nikoli o nahrávání souboru z prohlížeče.
+
+Pokud složku nevyplníte, použije se `TNS_ADMIN`. Není-li nastavený, aplikace
+hledá `network/admin/tnsnames.ora` u zvoleného klienta: v adresáři Instant
+Clienta, případně o úroveň nad `bin`, `lib` nebo `lib64` plného klienta. Při
+systémovém vyhledávání knihoven lze použít také `ORACLE_HOME/network/admin`. Pro
+jiné umístění zadejte složku výslovně. Bez nalezené složky lze alias zadáním
+ručně předat standardnímu vyhledávání Oracle Clienta v režimu Thick.
+
+V režimu Thick se nalezená konfigurace předává vybranému Oracle Clientovi při
+inicializaci přes `configDir`. Thin dostává `configDir` při připojení. Alias se
+předá jako celý `connectString`, bez doplňování serveru, portu, služby či TCPS;
+tyto údaje zůstávají v jeho definici. Detaily popisuje [dokumentace Oracle Net
+konfigurace][oracle-net-config]. Seznam aliasů načítá parser node-oracledb bez
+přihlašování do databáze.
+
+[oracle-net-config]:
+  https://node-oracledb.readthedocs.io/en/v6.10.0/user_guide/initialization.html#using-optional-oracle-configuration-files
+
+TNS nastavení je společné pro uživatele i proxy schémata databáze. Změna aliasu,
+složky nebo klienta ukončí příslušná spojení a odstraní hesla uložená pro
+původní cíl. Staré SQL záložky se nepřesměrují na nové připojení. Nastavení se
+ukládá jako alias a cesta, obsah souboru se nekopíruje do katalogu SQLDB;
+případná změna souboru se projeví při příštím načtení nebo připojení.
+
 Volitelné zabezpečení Oracle používá **TCPS** a vyžaduje odpovídající TLS port a
 konfiguraci důvěry databázového serveru. Není totožné s nativním síťovým
 šifrováním Oracle přes TCP; to vyžaduje režim Thick. Průzkumník načítá všechny

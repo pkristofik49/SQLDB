@@ -2,6 +2,8 @@
 import { t, messageText } from '../preferences';
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import Icon from './AppIcon.vue';
+import OracleTnsSettings from './OracleTnsSettings.vue';
+import { isOracleTns, oracleTnsIdentity } from '../../shared/oracle-settings';
 import { api } from '../api';
 const props = defineProps({
   profile: Object,
@@ -42,6 +44,9 @@ const form = ref({
   color: 'green',
   oracleMode: 'thin',
   oracleClientLibDir: '',
+  oracleConnectionType: 'basic',
+  oracleTnsAlias: '',
+  oracleConfigDir: '',
   ...props.database,
   ...(props.mode === 'user' ? { name: '', username: '' } : {}),
   ...props.profile,
@@ -54,8 +59,11 @@ const savedForTarget = computed(
     props.profile?.hasSavedPassword &&
     ['type', 'host', 'port', 'database', 'username', 'ssl'].every(
       (key) => form.value[key] === props.profile[key],
-    ),
+    ) &&
+    JSON.stringify(oracleTnsIdentity(form.value)) ===
+      JSON.stringify(oracleTnsIdentity(props.profile)),
 );
+const tns = computed(() => isOracleTns(form.value));
 watch(
   () => form.value.type,
   (type) => {
@@ -173,48 +181,6 @@ async function save() {
         </button>
       </div>
       <template v-if="form.type !== 'sqlite'">
-        <div
-          v-if="mode !== 'user'"
-          class="form-row host-row"
-        >
-          <label class="field"
-            >{{ t('connection.host')
-            }}<input
-              v-model="form.host"
-              required
-              placeholder="localhost" /></label
-          ><label class="field"
-            >{{ t('connection.port')
-            }}<input
-              v-model.number="form.port"
-              type="number"
-              min="1"
-              max="65535"
-              required
-          /></label>
-        </div>
-        <label
-          v-if="mode !== 'user'"
-          class="field"
-          >{{
-            form.type === 'oracle'
-              ? t('connection.service')
-              : t('connection.database')
-          }}<input
-            v-model="form.database"
-            required
-            :placeholder="form.type === 'oracle' ? 'FREEPDB1' : 'postgres'"
-        /></label>
-        <label
-          v-if="mode !== 'database'"
-          class="field"
-          >{{ t('connection.username')
-          }}<input
-            v-model="form.username"
-            autocomplete="username"
-            required
-            :placeholder="t('connection.usernamePlaceholder')"
-        /></label>
         <template v-if="form.type === 'oracle' && mode !== 'user'">
           <label class="field"
             >{{ t('connection.oracleMode')
@@ -241,9 +207,53 @@ async function save() {
           >
             {{ t('connection.thinHelp') }}
           </p>
+          <OracleTnsSettings v-model="form" />
         </template>
+        <div
+          v-if="mode !== 'user' && !tns"
+          class="form-row host-row"
+        >
+          <label class="field"
+            >{{ t('connection.host')
+            }}<input
+              v-model="form.host"
+              required
+              placeholder="localhost" /></label
+          ><label class="field"
+            >{{ t('connection.port')
+            }}<input
+              v-model.number="form.port"
+              type="number"
+              min="1"
+              max="65535"
+              required
+          /></label>
+        </div>
         <label
-          v-if="mode !== 'user'"
+          v-if="mode !== 'user' && !tns"
+          class="field"
+          >{{
+            form.type === 'oracle'
+              ? t('connection.service')
+              : t('connection.database')
+          }}<input
+            v-model="form.database"
+            required
+            :placeholder="form.type === 'oracle' ? 'FREEPDB1' : 'postgres'"
+        /></label>
+        <label
+          v-if="mode !== 'database'"
+          class="field"
+          >{{ t('connection.username')
+          }}<input
+            v-model="form.username"
+            autocomplete="username"
+            required
+            :placeholder="t('connection.usernamePlaceholder')"
+        /></label>
+
+        <label
+          v-if="mode !== 'user' && !tns"
           class="check-field"
           ><input
             v-model="form.ssl"

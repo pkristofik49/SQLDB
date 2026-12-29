@@ -12,7 +12,7 @@ import Icon from './components/AppIcon.vue';
 import ConnectionModal from './components/ConnectionModal.vue';
 import ConnectionTree from './components/ConnectionTree.vue';
 import ProxyModal from './components/ProxyModal.vue';
-import { connectionTree } from './connection-tree';
+import { connectionTree, databaseAddress } from './connection-tree';
 import SqlEditor from './components/SqlEditor.vue';
 import DataGrid from './components/DataGrid.vue';
 import QueryActivity from './components/QueryActivity.vue';
@@ -1769,9 +1769,7 @@ onBeforeUnmount(() => {
                           ? '[' + queryProfile.proxySchema + ']'
                           : '') +
                         '@' +
-                        queryProfile.host +
-                        '/' +
-                        queryProfile.database
+                        databaseAddress(queryProfile)
                   }}</span
                 >
                 <span class="worksheet-state">{{
@@ -2136,7 +2134,7 @@ onBeforeUnmount(() => {
       <h2 id="password-title">{{ t('connection.connectTitle') }}</h2>
       <p class="muted">
         {{ pendingConnection?.name }} · {{ pendingConnection?.username }}@{{
-          pendingConnection?.host
+          pendingConnection ? databaseAddress(pendingConnection) : ''
         }}
       </p>
       <p

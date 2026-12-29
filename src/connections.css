@@ -96,3 +96,6 @@
   border: 1px solid var(--line);
   border-radius: 6px;
 }
+.tns-source {
+  overflow-wrap: anywhere;
+}

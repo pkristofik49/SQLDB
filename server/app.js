@@ -1,5 +1,6 @@
 import { registerActivityHistory } from './activity-routes.js';
 import { registerHierarchy, closeRelated } from './hierarchy-routes.js';
+import { listOracleTnsAliases } from './oracle-tns.js';
 import { translate } from '../shared/i18n.js';
 import express from 'express';
 import { resolve } from 'node:path';
@@ -47,6 +48,9 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   );
   app.get('/api/connections', (req, res) => res.json(store.list()));
   registerHierarchy(app, store, sessions);
+  app.post('/api/oracle/tns-aliases', async (req, res) =>
+    res.json(await listOracleTnsAliases(req.body)),
+  );
   app.post('/api/connections', (req, res) =>
     res
       .status(201)

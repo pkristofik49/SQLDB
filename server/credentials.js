@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { translate } from '../shared/i18n.js';
+import { oracleTnsIdentity } from '../shared/oracle-settings.js';
 
 export function createCredentialVault(directory) {
   const filename = resolve(directory, 'credentials.key');
@@ -76,7 +77,9 @@ export function sameCredentialTarget(left, right) {
       'ssl',
       'proxySchema',
       'parentUserId',
-    ].every((key) => left[key] === right[key])
+    ].every((key) => left[key] === right[key]) &&
+    JSON.stringify(oracleTnsIdentity(left)) ===
+      JSON.stringify(oracleTnsIdentity(right))
   );
 }
 

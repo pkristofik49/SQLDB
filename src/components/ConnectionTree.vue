@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { t } from '../preferences';
 import Icon from './AppIcon.vue';
+import { databaseAddress } from '../connection-tree';
 defineProps({
   groups: Array,
   states: Map,
@@ -50,11 +51,7 @@ function toggle(id) {
           />
           <span
             ><strong>{{ database.name }}</strong
-            ><small>{{
-              database.type === 'sqlite'
-                ? database.filename
-                : `${database.host}:${database.port}/${database.database}`
-            }}</small></span
+            ><small>{{ databaseAddress(database) }}</small></span
           >
         </button>
         <div

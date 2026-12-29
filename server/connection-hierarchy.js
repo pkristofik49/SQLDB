@@ -10,15 +10,30 @@ const endpointKeys = [
   'ssl',
   'oracleMode',
   'oracleClientLibDir',
+  'oracleConnectionType',
+  'oracleTnsAlias',
+  'oracleConfigDir',
 ];
-export const endpoint = (profile) =>
-  Object.fromEntries(
+export const endpoint = (profile) => ({
+  ...(profile.type === 'oracle'
+    ? {
+        oracleMode: 'thin',
+        oracleClientLibDir: '',
+        oracleConnectionType: 'basic',
+        oracleTnsAlias: '',
+        oracleConfigDir: '',
+      }
+    : {}),
+  ...Object.fromEntries(
     endpointKeys
       .filter((key) => profile[key] !== undefined)
       .map((key) => [key, profile[key]]),
-  );
-const target = (profile) =>
-  JSON.stringify(endpointKeys.map((key) => profile[key] ?? ''));
+  ),
+});
+const target = (profile) => {
+  const values = endpoint(profile);
+  return JSON.stringify(endpointKeys.map((key) => values[key] ?? ''));
+};
 export function hierarchyError(key, status = 400) {
   return Object.assign(new Error(translate('cs', key)), { status });
 }

@@ -1,3 +1,5 @@
+import { isOracleTns } from '../shared/oracle-settings.js';
+
 export function connectionTree(catalog, connections) {
   const groups = new Map(
     catalog.map((item) => [item.id, { ...item, users: [] }]),
@@ -12,4 +14,10 @@ export function connectionTree(catalog, connections) {
     });
   }
   return [...groups.values()];
+}
+
+export function databaseAddress(profile) {
+  if (profile.type === 'sqlite') return profile.filename;
+  if (isOracleTns(profile)) return `TNS: ${profile.oracleTnsAlias}`;
+  return `${profile.host}:${profile.port}/${profile.database}`;
 }

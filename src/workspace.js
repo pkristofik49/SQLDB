@@ -1,3 +1,5 @@
+import { oracleTnsIdentity } from '../shared/oracle-settings.js';
+
 export function connectionTarget(profile) {
   return JSON.stringify([
     profile.type,
@@ -8,6 +10,7 @@ export function connectionTarget(profile) {
     profile.filename ?? '',
     !!profile.ssl,
     ...(profile.proxySchema ? [profile.proxySchema, profile.parentUserId] : []),
+    ...oracleTnsIdentity(profile),
   ]);
 }
 

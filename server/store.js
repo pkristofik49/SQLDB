@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createCredentialVault, sameCredentialTarget } from './credentials.js';
+import { validTnsAlias } from '../shared/oracle-settings.js';
 import {
   createConnectionHierarchy,
   endpoint,
@@ -320,8 +321,41 @@ export function validateProfile(input, id = randomUUID()) {
         throw new Error(translate('cs', 'error.oracleMode'));
       profile.oracleMode = input.oracleMode || 'thin';
       profile.oracleClientLibDir = text(input.oracleClientLibDir, 2000);
+      if (
+        input.oracleConnectionType !== undefined &&
+        !['basic', 'tns'].includes(input.oracleConnectionType)
+      )
+        throw new Error(translate('cs', 'error.oracleConnectionType'));
+      profile.oracleConnectionType = input.oracleConnectionType || 'basic';
+      profile.oracleTnsAlias = '';
+      profile.oracleConfigDir = '';
+      if (profile.oracleConnectionType === 'tns') {
+        const alias =
+          typeof input.oracleTnsAlias === 'string'
+            ? input.oracleTnsAlias.trim()
+            : '';
+        if (!validTnsAlias(alias))
+          throw new Error(translate('cs', 'error.oracleTnsAlias'));
+        if (
+          input.oracleConfigDir !== undefined &&
+          (typeof input.oracleConfigDir !== 'string' ||
+            input.oracleConfigDir.length > 2000 ||
+            input.oracleConfigDir.includes('\0'))
+        )
+          throw new Error(translate('cs', 'error.oracleConfigDir'));
+        profile.oracleTnsAlias = alias;
+        profile.oracleConfigDir = text(input.oracleConfigDir, 2000);
+        profile.host = '';
+        profile.database = '';
+        profile.port = 1521;
+        profile.ssl = false;
+      }
     }
-    if (!profile.host || !profile.database || !profile.username)
+    if (
+      ((!profile.host || !profile.database) &&
+        profile.oracleConnectionType !== 'tns') ||
+      !profile.username
+    )
       throw new Error(translate('cs', 'error.connectionFields'));
     if (
       !Number.isInteger(profile.port) ||
