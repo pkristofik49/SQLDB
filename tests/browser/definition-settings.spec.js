@@ -174,11 +174,23 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
   await expect(page.locator('.object-panel [role="alert"]')).toHaveText(
     'Metadata unavailable',
   );
+  const saved = () =>
+    page.evaluate(() =>
+      JSON.parse(
+        localStorage.getItem(
+          'sqldb-definition-options:oracle:oracle-ddl-options:TABLE',
+        ),
+      ),
+    );
+  expect(await saved()).toBeNull();
+  const failedOptions = requests.at(-1).definitionOptions;
   fail = false;
   await page.getByRole('button', { name: 'Zkusit znovu', exact: true }).click();
   await expect(page.locator('.definition-view pre')).toContainText(
     'COMMENT ON',
   );
+  expect(requests.at(-1).definitionOptions).toEqual(failedOptions);
+  expect((await saved()).transforms).toEqual(failedOptions.transforms);
   expect(requests.at(-1).definitionOptions).toEqual({
     includeIndexes: false,
     includeComments: true,

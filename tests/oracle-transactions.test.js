@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import oracledb from 'oracledb';
 import { connectAdapter } from '../server/adapters.js';
+import { createApp } from '../server/app.js';
 import { createActivityState } from '../server/query-activity.js';
 
 async function oracle(context, { readOnly = true, count = 4001 } = {}) {
@@ -158,6 +159,51 @@ const transactions = (calls) =>
     .map((call) => call.sql);
 const pair = ['SET TRANSACTION READ ONLY', 'ROLLBACK'];
 const table = { schema: 'APP', name: 'SAMPLE', type: 'TABLE' };
+
+test('Oracle DDL settings pass through HTTP to DBMS_METADATA', async (t) => {
+  const { adapter, calls } = await oracle(t);
+  const sessions = {
+    get: () => ({ profile: { type: 'oracle' } }),
+    call: (id, method, ...args) => adapter[method](...args),
+  };
+  const server = createApp({}, sessions, { serveStatic: false }).listen(
+    0,
+    '127.0.0.1',
+  );
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  async function generate(transforms) {
+    return fetch(base + '/api/sessions/test/details', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...table,
+        view: 'definition',
+        definitionOptions: {
+          includeIndexes: false,
+          includeComments: false,
+          transforms,
+        },
+      }),
+    });
+  }
+  for (const transforms of [{}, { PRETTY: false }, { STORAGE: false }]) {
+    calls.length = 0;
+    const response = await generate(transforms);
+    const data = await response.json();
+    assert.equal(response.status, 200, data.error);
+    assert.match(data.definition, /CREATE TABLE/);
+    const ddl = sqlCalls(calls).find((c) =>
+      c.sql.includes('DBMS_METADATA.OPEN'),
+    );
+    assert.equal(ddl.binds.param0, Object.keys(transforms)[0]);
+    if (ddl.binds.param0) assert.equal(ddl.binds.val0, 0);
+  }
+  calls.length = 0;
+  assert.equal((await generate({ PRETTY: 'false' })).status, 400);
+  assert.ok(!sqlCalls(calls).some((c) => c.sql.includes('DBMS_METADATA.OPEN')));
+});
 
 test('configured DDL shares a read-only operation', async (context) => {
   const { adapter, calls, events } = await oracle(context);

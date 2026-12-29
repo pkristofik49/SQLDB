@@ -35,14 +35,16 @@ export function useDefinitionSettings(active, selected) {
       localStorage.setItem(key.value, JSON.stringify(definitionSettings.value));
     } catch {}
   }
-  function optionsForDefinition(dialect, type) {
+  function optionsForDefinition(
+    dialect,
+    type,
+    value = definitionSettings.value,
+  ) {
     let keys = definitionCapabilities(dialect, type);
-    if (!definitionSettings.value || !keys.length) return undefined;
-    if (dialect === 'oracle' && definitionSettings.value.transforms)
+    if (!value || !keys.length) return undefined;
+    if (dialect === 'oracle' && value.transforms)
       keys = keys.filter(isOracleOption);
-    return Object.fromEntries(
-      keys.map((key) => [key, definitionSettings.value[key]]),
-    );
+    return Object.fromEntries(keys.map((key) => [key, value[key]]));
   }
   return { definitionSettings, saveDefinitionSettings, optionsForDefinition };
 }

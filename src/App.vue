@@ -860,12 +860,17 @@ async function loadObjectView(view) {
               definitionOptions: optionsForDefinition(
                 state.profile.type,
                 object.type,
+                objectDetails.value.pendingOptions,
               ),
             }
           : {}),
       },
     });
     if (current()) {
+      if (view === 'definition' && objectDetails.value.pendingOptions) {
+        saveDefinitionSettings(objectDetails.value.pendingOptions);
+        delete objectDetails.value.pendingOptions;
+      }
       objectDetails.value = { ...objectDetails.value, ...data };
       loadedObjectViews.value = new Set([...loadedObjectViews.value, view]);
     }
@@ -886,7 +891,8 @@ async function regenerateDefinition(options) {
     connecting.value
   )
     return;
-  saveDefinitionSettings(options);
+  // Keep failed choices available for retry only on this object.
+  objectDetails.value.pendingOptions = options;
   const views = new Set(loadedObjectViews.value);
   views.delete('definition');
   loadedObjectViews.value = views;
@@ -1752,7 +1758,7 @@ onBeforeUnmount(() => {
           </header>
           <DefinitionSettings
             v-if="objectView === 'definition'"
-            :model-value="definitionSettings"
+            :model-value="objectDetails.pendingOptions ?? definitionSettings"
             :catalog="objectDetails?.oracleCatalog"
             :database-type="active.type"
             :object-type="selectedObject.type"
