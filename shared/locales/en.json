@@ -398,6 +398,7 @@
   "explorer.indexUnique": "Unique",
   "explorer.indexPrimaryKey": "Primary key",
   "explorer.key": "Key",
+  "explorer.columnPosition": "Position",
   "explorer.indexColumns": "Columns / expressions",
   "explorer.openRelatedDefinition": "Open definition of {name}",
   "explorer.implicitIndex": "Automatic index",

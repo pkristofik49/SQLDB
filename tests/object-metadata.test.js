@@ -95,6 +95,7 @@ test(
         ? [
             {
               name: 'NAME',
+              position: 2,
               type: 'VARCHAR2',
               char_used: 'C',
               char_length: 100,
@@ -120,6 +121,8 @@ test(
     const result = await oracleStructure(records, object);
     assert.equal(result.comment, 'Comment of the view');
     assert.equal(result.columns[0].type, 'VARCHAR2(100 CHAR)');
+    assert.equal(result.columns[0].position, 2);
+    assert.match(calls[0].sql, /c.column_id AS "position"/);
     assert.equal(result.columns[0].comment, 'Name\nwith detail');
     assert.equal(result.columns[0].defaultValue, "'default'");
     assert.equal(result.columns[1].primaryKey, true);
@@ -159,6 +162,7 @@ test(
         ? [
             {
               name: 'name',
+              position: 3,
               type: 'character varying(100)',
               nullable: true,
               primarykey: false,
@@ -169,6 +173,8 @@ test(
         : [{ comment: 'View comment' }];
     }, object);
     assert.equal(result.columns[0].type, 'character varying(100)');
+    assert.equal(result.columns[0].position, 3);
+    assert.match(calls[0].sql, /a.attnum AS position/);
     assert.equal(result.columns[0].comment, 'Column comment');
     assert.equal(result.comment, 'View comment');
     assert.match(calls[0].sql, /format_type\(a.atttypid,a.atttypmod\)/);

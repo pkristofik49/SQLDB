@@ -36,6 +36,7 @@ test(
           columns: [
             {
               name: 'ID',
+              position: 1,
               type: 'NUMBER(12,2)',
               nullable: false,
               primaryKey: true,
@@ -44,6 +45,7 @@ test(
             },
             {
               name: 'NAME',
+              position: 3,
               type: 'VARCHAR2(100 CHAR)',
               nullable: true,
               defaultValue: null,
@@ -51,6 +53,7 @@ test(
             },
             {
               name: 'CODE',
+              position: 4,
               type: 'VARCHAR2(100 BYTE)',
               nullable: true,
               comment: null,
@@ -73,6 +76,11 @@ test(
       .getByRole('button', { name: 'T_STRUCTURE', exact: true })
       .click();
     await expect(page.locator('.object-comment p')).toHaveText(comment);
+    await expect(page.locator('td.structure-position')).toHaveText([
+      '1',
+      '3',
+      '4',
+    ]);
     await expect(
       page.getByRole('columnheader', { name: 'Komentář sloupce', exact: true }),
     ).toBeVisible();

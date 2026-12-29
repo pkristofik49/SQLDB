@@ -1470,7 +1470,8 @@ h1 {
 .key-icon {
   color: var(--theme-ink-d6b775, #d6b775);
 }
-.structure-table .structure-key {
+.structure-table .structure-key,
+.structure-table .structure-position {
   width: 48px;
   padding-left: 10px;
   padding-right: 10px;

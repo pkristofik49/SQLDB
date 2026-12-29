@@ -42,7 +42,8 @@ export async function oracleStructure(records, object) {
   const binds = [object.schema, object.name];
   const rows = await records(
     [
-      'SELECT c.column_name AS "name", c.data_type AS "type", ' +
+      'SELECT c.column_id AS "position",',
+      '    c.column_name AS "name", c.data_type AS "type", ' +
         'c.data_length, c.char_length, c.char_used,',
       '    c.data_precision, c.data_scale, c.nullable, ' +
         'c.data_default AS "defaultValue", cm.comments AS ' +
@@ -67,6 +68,7 @@ export async function oracleStructure(records, object) {
   );
   return {
     columns: rows.map((c) => ({
+      position: c.position,
       name: c.name,
       type: formatOracleType(c),
       nullable: c.nullable === 'Y',
@@ -86,7 +88,8 @@ export async function postgresStructure(
   const binds = [object.schema, object.name];
   const rows = await records(
     [
-      'SELECT a.attname AS name, format_type(a.atttypid,a.atttypmod) ' +
+      'SELECT a.attnum AS position, a.attname AS name, ' +
+        'format_type(a.atttypid,a.atttypmod) ' +
         'AS type, NOT a.attnotnull AS nullable,',
       '    EXISTS(SELECT 1 FROM pg_index i WHERE i.indrelid=c.oid ' +
         'AND i.indisprimary AND a.attnum=ANY(i.indkey)) AS ' +
@@ -117,6 +120,7 @@ export async function postgresStructure(
     : [];
   return {
     columns: rows.map((c) => ({
+      position: c.position,
       name: c.name,
       type: c.type,
       nullable: c.nullable,

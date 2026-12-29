@@ -27,6 +27,12 @@ defineProps({
         <thead>
           <tr>
             <th
+              class="structure-position"
+              scope="col"
+            >
+              {{ t('explorer.columnPosition') }}
+            </th>
+            <th
               class="structure-key"
               scope="col"
             >
@@ -41,9 +47,12 @@ defineProps({
         </thead>
         <tbody>
           <tr
-            v-for="column in columns"
+            v-for="(column, index) in columns"
             :key="column.name"
           >
+            <td class="structure-position">
+              {{ column.position ?? index + 1 }}
+            </td>
             <td class="structure-key">
               <span
                 v-if="column.primaryKey"

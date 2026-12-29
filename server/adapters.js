@@ -390,6 +390,7 @@ export async function connectAdapter(profile, password, onActivity) {
           columns = (
             await records('SELECT * FROM pragma_table_xinfo(?)', [object.name])
           ).map((c) => ({
+            position: c.cid + 1,
             name: c.name,
             type: c.type,
             nullable: !c.notnull && !c.pk,

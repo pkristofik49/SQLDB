@@ -163,6 +163,10 @@ test(
     );
     assert.equal(details.data.columns.length, 5);
     assert.equal(details.data.columns[0].primaryKey, true);
+    assert.deepEqual(
+      details.data.columns.map((c) => c.position),
+      details.data.columns.map((_, index) => index + 1),
+    );
     assert.equal(details.data.columns[0].nullable, false);
     assert.equal(details.data.definition, undefined);
     const definition = await request(`/sessions/${sessionId}/details`, 'POST', {
