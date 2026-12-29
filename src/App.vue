@@ -94,6 +94,8 @@ const modalOpen = ref(false),
   movingDatabase = ref(false),
   editProfile = ref(null),
   runDialog = ref(null),
+  runYes = ref(null),
+  runNo = ref(null),
   runConnectionId = ref(''),
   passwordDialog = ref(null),
   password = ref(''),
@@ -527,6 +529,10 @@ async function removeConnection(profile) {
   } catch (e) {
     error.value = e.message;
   }
+}
+function toggleRunAnswer(event) {
+  const other = event.target === runYes.value ? runNo.value : runYes.value;
+  other.focus();
 }
 async function showDialog(dialog) {
   await nextTick();
@@ -2510,7 +2516,11 @@ onBeforeUnmount(() => {
           class="field"
         >
           {{ t('editor.assignConnection') }}
-          <select v-model="runConnectionId">
+          <select
+            v-model="runConnectionId"
+            autofocus
+            @change="nextTick(() => runYes.focus())"
+          >
             <option
               value=""
               disabled
@@ -2527,17 +2537,23 @@ onBeforeUnmount(() => {
             </option>
           </select>
         </label>
-        <footer class="modal-footer">
+        <footer
+          class="modal-footer"
+          @keydown.left.prevent="toggleRunAnswer"
+          @keydown.right.prevent="toggleRunAnswer"
+        >
           <button
+            ref="runNo"
             class="button secondary"
             value="no"
-            autofocus
           >
             {{ t('common.no') }}
           </button>
           <button
+            ref="runYes"
             class="button primary"
             value="yes"
+            :autofocus="!!tab.connectionId"
             :disabled="!runProfile || isQueryBusy(runProfile.id)"
           >
             <Icon

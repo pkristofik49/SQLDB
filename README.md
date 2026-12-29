@@ -580,8 +580,9 @@ ukončit její spojení. Záložky ze starší verze bez vazby vyžadují výslo
 připojení.
 
 Při spuštění SQL v odpojené záložce se editor zeptá, zda se má připojit a
-spustit SQL. Volba **Ne** nebo klávesa Esc zachová původní stav. Po volbě
-**Ano** se případně zobrazí výzva k zadání hesla. Po úspěšném připojení se
+spustit SQL. Výchozí volbou je **Ano**. Šipkami vlevo a vpravo přepnete odpověď
+a klávesou Enter ji potvrdíte. Volba **Ne** nebo Esc zachová původní stav. Po
+volbě **Ano** se případně zobrazí výzva k zadání hesla. Po úspěšném připojení se
 provede původní výběr, příkaz pod kurzorem (`F8`) nebo sada od aktuálního řádku
 (`F9`). U záložky bez přiřazené databáze nejprve vyberte spojení v potvrzovacím
 okně.

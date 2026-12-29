@@ -294,8 +294,15 @@ test('disconnected runs require consent and preserve the SQL range', async ({
   );
   await editor.press('F9');
   await expect(dialog).toContainText('Demo');
+  await expect(yes).toBeFocused();
   await dialog.screenshot({ path: 'test-results/run-dialog.png' });
-  await dialog.getByRole('button', { name: 'Ne', exact: true }).click();
+  const no = dialog.getByRole('button', { name: 'Ne', exact: true });
+  await page.keyboard.press('ArrowLeft');
+  await expect(no).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(yes).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
   await expect(editor).toHaveValue(sql);
   expect(await editor.evaluate((el) => el.selectionStart)).toBe(
@@ -305,7 +312,8 @@ test('disconnected runs require consent and preserve the SQL range', async ({
   await expect(page.locator('.worksheet-binding')).toContainText('Odpojeno');
   expect(sent).toEqual([]);
   await editor.press('F9');
-  await yes.click();
+  await expect(yes).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('cell', { name: '813' })).toBeVisible();
   expect(sent.splice(0)).toEqual(['connect', 'SELECT 812;', 'SELECT 813;']);
   await disconnect.click();
@@ -370,8 +378,10 @@ test('a worksheet without a database asks for a saved profile', async ({
   const dialog = page.getByRole('dialog');
   const yes = dialog.getByRole('button', { name: 'Ano' });
   await expect(yes).toBeDisabled();
+  await expect(dialog.getByRole('combobox')).toBeFocused();
   await dialog.getByRole('combobox').selectOption('demo-sqlite');
-  await yes.click();
+  await expect(yes).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('cell', { name: '821' })).toBeVisible();
   await expect(page.locator('.worksheet-binding')).toContainText('Demo');
 });
