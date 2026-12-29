@@ -1,28 +1,86 @@
 import oracledb from 'oracledb';
 import { translate } from '../shared/i18n.js';
+import {
+  metadataType,
+  legacyTransforms,
+  oracleCatalog,
+  validateTransforms,
+} from '../shared/oracle-transforms.js';
+
+export function createOracleCatalog(records) {
+  const cache = new Map();
+  return async (type) => {
+    if (!cache.has(type)) {
+      let rows;
+      try {
+        rows = await records(
+          [
+            'SELECT param, datatype, default_val, description',
+            'FROM dbms_metadata_transform_params',
+            "WHERE transform='DDL' AND object_type=:1 ORDER BY param",
+          ].join('\n'),
+          [metadataType(type)],
+        );
+      } catch (error) {
+        if (![904, 942, 1031].includes(error.errorNum)) throw error;
+      }
+      cache.set(type, oracleCatalog(type, rows));
+    }
+    return cache.get(type);
+  };
+}
+
+export function checkedTransforms(catalog, values, dependent = false) {
+  const transforms = dependent
+    ? Object.fromEntries(
+        catalog.fields
+          .filter(({ name }) => Object.hasOwn(values, name))
+          .map(({ name }) => [name, values[name]]),
+      )
+    : values;
+  if (!validateTransforms(catalog.fields, transforms))
+    throw new Error(translate('cs', 'error.invalidDefinitionOptions'));
+  return transforms;
+}
+
+function transformCalls(values, parameters) {
+  const keys = Object.keys(values).sort();
+  if (keys.includes('INHERIT'))
+    keys.unshift(...keys.splice(keys.indexOf('INHERIT'), 1));
+  return keys
+    .map((name, i) => {
+      const value = values[name];
+      const boolean = typeof value === 'boolean';
+      parameters['param' + i] = name;
+      parameters['val' + i] = boolean ? Number(value) : value;
+      const bind = ':val' + i;
+      const expression = boolean
+        ? bind + ' = 1'
+        : typeof value === 'number'
+          ? 'CAST(' + bind + ' AS NUMBER)'
+          : 'CAST(' + bind + ' AS VARCHAR2(2000 CHAR))';
+      return (
+        '  DBMS_METADATA.SET_TRANSFORM_PARAM(tr, :param' +
+        i +
+        ', ' +
+        expression +
+        ');'
+      );
+    })
+    .join('\n');
+}
 
 // Request-local handles avoid leaking transforms into subsequent SQL calls.
-export const oracleDefinitionSql = `DECLARE
+const oracleDefinitionSql = (calls) => `DECLARE
   h NUMBER;
   tr NUMBER;
   object_kind VARCHAR2(128) := :object_type;
-  constraints_enabled BOOLEAN := :constraints_flag = 1;
 BEGIN
   h := DBMS_METADATA.OPEN(object_kind);
   DBMS_METADATA.SET_FILTER(h, 'NAME', :object_name);
   DBMS_METADATA.SET_FILTER(h, 'SCHEMA', :object_schema);
   tr := DBMS_METADATA.ADD_TRANSFORM(h, 'DDL');
-  DBMS_METADATA.SET_TRANSFORM_PARAM(tr, 'EMIT_SCHEMA', :schema_flag = 1);
-  DBMS_METADATA.SET_TRANSFORM_PARAM(tr, 'SQLTERMINATOR', TRUE);
-  IF object_kind = 'TABLE' THEN
-    DBMS_METADATA.SET_TRANSFORM_PARAM(tr, 'CONSTRAINTS', constraints_enabled);
-    DBMS_METADATA.SET_TRANSFORM_PARAM(tr, 'REF_CONSTRAINTS',
-      constraints_enabled);
-  END IF;
-  IF object_kind IN ('TABLE', 'INDEX', 'MATERIALIZED_VIEW') THEN
-    DBMS_METADATA.SET_TRANSFORM_PARAM(tr, 'SEGMENT_ATTRIBUTES',
-      :storage_flag = 1);
-  END IF;
+${calls}
   :ddl := DBMS_METADATA.FETCH_CLOB(h);
   DBMS_METADATA.CLOSE(h);
   h := NULL;
@@ -38,16 +96,16 @@ END;`;
 
 export async function oracleDefinition(db, activity, object, options) {
   const parameters = {
-    object_type: object.type.replaceAll(' ', '_'),
+    object_type: metadataType(object.type),
     object_name: object.name,
     object_schema: object.schema,
-    schema_flag: Number(options.includeSchema),
-    constraints_flag: Number(options.includeConstraints),
-    storage_flag: Number(options.includeStorage),
   };
-  return activity.run(oracleDefinitionSql, parameters, async () => {
+  const transforms =
+    options.transforms ?? legacyTransforms(object.type, options);
+  const sql = oracleDefinitionSql(transformCalls(transforms, parameters));
+  return activity.run(sql, parameters, async () => {
     const result = await db.execute(
-      oracleDefinitionSql,
+      sql,
       {
         ...parameters,
         ddl: { dir: oracledb.BIND_OUT, type: oracledb.CLOB },

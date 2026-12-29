@@ -10,7 +10,12 @@ import { createQueryObserver } from './query-activity.js';
 import { oracleStructure, postgresStructure } from './object-metadata.js';
 import { tableTriggers, tableIndexes } from './table-objects.js';
 import { generateDefinition } from './definition-generator.js';
-import { oracleDefinition } from './oracle-definition.js';
+import {
+  oracleDefinition,
+  createOracleCatalog,
+  checkedTransforms,
+} from './oracle-definition.js';
+import { metadataType } from '../shared/oracle-transforms.js';
 import { normalizeDefinitionOptions } from '../shared/definition-options.js';
 
 const quote = (value) => `"${value.replaceAll('"', '""')}"`;
@@ -359,6 +364,7 @@ export async function connectAdapter(profile, password, onActivity) {
     return listOracleObjects(records, schema);
   }
 
+  const getOracleCatalog = createOracleCatalog(records);
   async function details(
     object,
     view = ['TABLE', 'VIEW', 'MATERIALIZED VIEW'].includes(object.type)
@@ -378,23 +384,42 @@ export async function connectAdapter(profile, password, onActivity) {
               o.type === object.type,
           );
     if (!exists) throw new Error(translate('cs', 'error.objectGone'));
+    const metadata = {};
+    if (profile.type === 'oracle' && view === 'definition')
+      metadata.oracleCatalog = await getOracleCatalog(object.type);
     if (view === 'definition' && definitionOptions != null) {
       const options = normalizeDefinitionOptions(definitionOptions);
+      if (options.transforms) {
+        checkedTransforms(metadata.oracleCatalog, options.transforms);
+        options.includeSchema = options.transforms.EMIT_SCHEMA ?? true;
+      }
       const unchangedSource =
         profile.type === 'oracle' &&
+        !options.transforms &&
         !['TABLE', 'VIEW', 'MATERIALIZED VIEW', 'INDEX'].includes(
           object.type,
         ) &&
         options.includeSchema;
       if (!unchangedSource)
         return {
+          ...metadata,
           definition: await generateDefinition(
             records,
             profile.type,
             object,
             options,
-            (target, settings) =>
-              oracleDefinition(db, activity, target, settings),
+            async (target, settings) => {
+              if (settings.transforms && target.type !== object.type) {
+                const catalog = await getOracleCatalog(target.type);
+                const transforms = checkedTransforms(
+                  catalog,
+                  settings.transforms,
+                  true,
+                );
+                settings = { ...settings, transforms };
+              }
+              return oracleDefinition(db, activity, target, settings);
+            },
           ),
         };
     }
@@ -518,7 +543,7 @@ export async function connectAdapter(profile, password, onActivity) {
               'SELECT DBMS_METADATA.GET_DDL(:1, :2, :3) AS ' +
                 '"definition" FROM ' +
                 'dual',
-              [object.type.replaceAll(' ', '_'), object.name, object.schema],
+              [metadataType(object.type), object.name, object.schema],
             )
           )[0]?.definition || '';
       } catch {
@@ -535,7 +560,7 @@ export async function connectAdapter(profile, password, onActivity) {
             .join('') || '-- Definice není pro tohoto uživatele dostupná.';
       }
     }
-    return { definition };
+    return { ...metadata, definition };
   }
   return {
     execute,

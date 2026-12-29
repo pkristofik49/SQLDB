@@ -300,10 +300,22 @@ něj nejsou dostupné. PostgreSQL nabízí volby pro tabulky a pohledy; jeho
 základní rekonstrukce tabulky nezahrnuje všechny speciální vlastnosti například
 partitioning nebo identity sloupce.
 
-Použité volby se ukládají do `localStorage` jako `sqldb-definition-options`.
-Zaškrtnutí volby samo nic nenačítá; **Generovat** obnoví pouze definici.
-**Výchozí volby** připraví původní hodnoty, které opět použijete tlačítkem
-Generovat. Vygenerované SQL se zobrazuje a kopíruje, nespouští se.
+Oracle načte při první definici každého typu objektu v daném připojení seznam
+parametrů DDL z `DBMS_METADATA_TRANSFORM_PARAMS`. Nabídka a výchozí hodnoty se
+proto mohou lišit podle verze Oracle. Pokud katalog chybí nebo k němu uživatel
+nemá přístup, zobrazí se náhradní seznam s upozorněním.
+
+U tabulek můžete například vypnout `STORAGE` a ponechat `TABLESPACE`. Vypnutí
+`SEGMENT_ATTRIBUTES` vyřadí obě volby. Cizí klíče řídí samostatný parametr
+`REF_CONSTRAINTS`. Pro samostatné příkazy `ALTER TABLE` zapněte `CONSTRAINTS` a
+`CONSTRAINTS_AS_ALTER`. Pro skript s oddělovači zapněte `SQLTERMINATOR`. U
+balíčků lze zvolit specifikaci, tělo nebo obojí.
+
+Použité volby se ukládají do `localStorage` jako `sqldb-definition-options`. Pro
+Oracle se ke klíči přidává `:oracle:<id připojení>:<typ objektu>`. Zaškrtnutí
+volby samo nic nenačítá. **Generovat** obnoví pouze definici. **Výchozí volby**
+připraví původní hodnoty, které opět použijete tlačítkem Generovat. Vygenerované
+SQL se zobrazuje a kopíruje, nespouští se.
 
 Oracle používá samostatné transformační handly balíčku
 [`DBMS_METADATA`](https://docs.oracle.com/en/database/oracle/oracle-database/19/arpls/DBMS_METADATA.html).

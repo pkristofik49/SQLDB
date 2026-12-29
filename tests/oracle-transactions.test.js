@@ -64,6 +64,8 @@ async function oracle(context, { readOnly = true, count = 4001 } = {}) {
         return result(catalog.slice(bounds[0], bounds[1]));
       }
       if (sql.includes('all_objects')) return result([{ found: 1 }]);
+      if (sql.includes('dbms_metadata_transform_params'))
+        return result(control.params?.[binds[0]] ?? []);
       if (sql.includes('all_tab_columns'))
         return result([
           {
@@ -169,8 +171,69 @@ test('configured DDL shares a read-only operation', async (context) => {
   const ddl = sqlCalls(calls).find((call) =>
     call.sql.includes('DBMS_METADATA.OPEN'),
   );
-  assert.equal(ddl.binds.schema_flag, 0);
+  assert.equal(ddl.binds.param1, 'EMIT_SCHEMA');
+  assert.equal(ddl.binds.val1, 0);
   assert.ok(events.every((event) => event.source === 'internal'));
+});
+
+test('Oracle loads typed DDL transforms once per type', async (context) => {
+  const { adapter, calls, control } = await oracle(context);
+  control.params = {
+    TABLE: [
+      { param: 'EXTRA', datatype: 'BOOLEAN', default_val: 'Y' },
+      { param: 'PCTSPACE', datatype: 'NUMBER', default_val: '100' },
+      { param: 'COLLATION_CLAUSE', datatype: 'TEXT', default_val: 'NEVER' },
+      { param: 'DEFAULT', datatype: 'BOOLEAN', default_val: null },
+    ],
+    INDEX: [{ param: 'PCTSPACE', datatype: 'NUMBER', default_val: null }],
+  };
+  const result = await adapter.details(table, 'definition');
+  const { fields, fallback } = result.oracleCatalog;
+  assert.equal(fallback, false);
+  assert.equal(fields.find((f) => f.name === 'EXTRA').value, true);
+  assert.equal(fields.find((f) => f.name === 'PCTSPACE').value, 100);
+  assert.ok(!fields.some((f) => ['DEFAULT', 'OID'].includes(f.name)));
+  const options = {
+    includeIndexes: true,
+    includeComments: true,
+    transforms: {
+      EXTRA: false,
+      PCTSPACE: 125,
+      COLLATION_CLAUSE: 'ALWAYS',
+      EMIT_SCHEMA: false,
+      INHERIT: true,
+    },
+  };
+  const { definition } = await adapter.details(table, 'definition', options);
+  assert.match(definition, /COMMENT ON TABLE "SAMPLE" IS 'Table comment'$/);
+  const queries = sqlCalls(calls);
+  assert.deepEqual(
+    queries
+      .filter((c) => c.sql.includes('dbms_metadata_transform_params'))
+      .map((c) => c.binds[0]),
+    ['TABLE', 'INDEX'],
+  );
+  const [main, index] = queries.filter((c) =>
+    c.sql.includes('DBMS_METADATA.OPEN'),
+  );
+  assert.equal(main.binds.param0, 'INHERIT');
+  assert.equal(main.binds.val1, 'ALWAYS');
+  assert.equal(main.binds.val3, 0);
+  assert.equal(main.binds.val4, 125);
+  assert.doesNotMatch(main.sql, /ALWAYS|EXTRA/);
+  assert.equal(index.binds.object_type, 'INDEX');
+  assert.equal(index.binds.param2, 'PCTSPACE');
+  assert.equal(index.binds.param3, undefined);
+  calls.length = 0;
+  for (const transforms of [
+    { EXTRA: 'TRUE' },
+    { PCTSPACE: '100' },
+    { COLLATION_CLAUSE: 'OTHER' },
+    { UNKNOWN: true },
+    { OID: true },
+  ])
+    await assert.rejects(adapter.details(table, 'definition', { transforms }));
+  assert.ok(!sqlCalls(calls).some((c) => c.sql.includes('DBMS_METADATA.OPEN')));
 });
 
 test('other Oracle schemas keep grouped transactions', async (context) => {
@@ -330,7 +393,7 @@ test(
       ['structure', 3],
       ['indexes', 3],
       ['triggers', 2],
-      ['definition', 2],
+      ['definition', 3],
     ]) {
       calls.length = 0;
       const data = await adapter.details(table, view);

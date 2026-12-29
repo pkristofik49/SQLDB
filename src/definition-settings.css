@@ -7,8 +7,22 @@
   font-size: 11px;
 }
 .definition-settings summary {
+  position: sticky;
+  top: -10px;
+  background: var(--panel);
+  margin: -10px 0;
+  padding: 10px 0;
+  z-index: 1;
   cursor: pointer;
   color: var(--green);
+}
+.definition-settings[open] summary {
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--line);
+}
+.definition-settings:has(.oracle-transforms) {
+  max-height: 60%;
+  scroll-padding: 42px 0 52px;
 }
 .definition-settings fieldset {
   display: flex;
@@ -38,7 +52,48 @@
   accent-color: var(--green);
 }
 .definition-settings-actions {
+  position: sticky;
+  bottom: -10px;
+  padding: 8px 0;
+  background: var(--panel);
   display: flex;
   gap: 10px;
   margin-top: 10px;
+}
+.definition-settings .oracle-transforms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+  gap: 0 22px;
+}
+.oracle-transforms p {
+  grid-column: 1 / -1;
+}
+.oracle-transforms label {
+  justify-content: space-between;
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.oracle-transforms label:has(:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.oracle-transforms code {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 3px;
+  color: var(--green);
+}
+.oracle-transforms input[type='checkbox'] {
+  flex: none;
+}
+.oracle-transforms select,
+.oracle-transforms input:not([type='checkbox']) {
+  min-width: 0;
+  width: 120px;
+  max-width: 47%;
+  flex: none;
+  padding: 4px;
+  font-size: 11px;
 }

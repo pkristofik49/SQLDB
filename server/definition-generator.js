@@ -8,7 +8,7 @@ import {
   omitSchema,
 } from './definition-sql.js';
 
-async function comments(records, dialect, object, includeSchema) {
+async function comments(records, dialect, object, options) {
   const oracle = dialect === 'oracle';
   const binds = [object.schema, object.name];
   const rows = oracle
@@ -36,7 +36,11 @@ async function comments(records, dialect, object, includeSchema) {
         binds,
         Infinity,
       );
-  const name = qualifiedName(object, includeSchema);
+  const name = qualifiedName(object, options.includeSchema);
+  const end =
+    oracle && options.transforms && !options.transforms.SQLTERMINATOR
+      ? ''
+      : ';';
   return rows
     .filter((row) => row.comment != null)
     .map(
@@ -45,7 +49,7 @@ async function comments(records, dialect, object, includeSchema) {
           row.name == null
             ? `${oracle ? 'TABLE' : object.type} ${name}`
             : `COLUMN ${name}.${quote(row.name)}`
-        } IS ${quoteLiteral(row.comment)};`,
+        } IS ${quoteLiteral(row.comment)}${end}`,
     );
 }
 
@@ -163,9 +167,7 @@ export async function generateDefinition(
     options.includeComments &&
     ['TABLE', 'VIEW', 'MATERIALIZED VIEW'].includes(object.type)
   )
-    parts.push(
-      ...(await comments(records, dialect, object, options.includeSchema)),
-    );
+    parts.push(...(await comments(records, dialect, object, options)));
   const definition = parts.join('\n\n');
   if (!definition)
     throw new Error(translate('cs', 'error.definitionMetadataUnavailable'));

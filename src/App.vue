@@ -96,7 +96,7 @@ const resultView = ref('results'),
 const loadedObjectViews = ref(new Set()),
   objectLoadError = ref('');
 const { definitionSettings, saveDefinitionSettings, optionsForDefinition } =
-  useDefinitionSettings();
+  useDefinitionSettings(active, selectedObject);
 let objectRequest = 0;
 const definitionHtml = computed(() =>
   highlightSql(
@@ -1753,6 +1753,7 @@ onBeforeUnmount(() => {
           <DefinitionSettings
             v-if="objectView === 'definition'"
             :model-value="definitionSettings"
+            :catalog="objectDetails?.oracleCatalog"
             :database-type="active.type"
             :object-type="selectedObject.type"
             :disabled="exploring || databaseBusy || !!connecting"

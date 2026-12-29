@@ -21,6 +21,9 @@ test('definition options reject unexpected values', () => {
     [],
     false,
     { includeSchema: 'false' },
+    { transforms: [] },
+    { transforms: { PRETTY: {} } },
+    { transforms: { 'X;': true } },
     { sql: 'DROP TABLE example' },
   ])
     assert.throws(() => normalizeDefinitionOptions(value));
@@ -68,9 +71,19 @@ test('Oracle DDL flags and LOB cleanup', async () => {
   );
   assert.match(ddl, /CREATE TABLE/);
   assert.equal(destroyed, true);
-  assert.equal(calls[0].binds.schema_flag, 0);
-  assert.equal(calls[0].binds.constraints_flag, 0);
-  assert.equal(calls[0].binds.storage_flag, 0);
+  const { binds } = calls[0];
+  assert.deepEqual(
+    Object.fromEntries(
+      [0, 1, 2, 3, 4].map((i) => [binds['param' + i], binds['val' + i]]),
+    ),
+    {
+      EMIT_SCHEMA: 0,
+      CONSTRAINTS: 0,
+      REF_CONSTRAINTS: 0,
+      SEGMENT_ATTRIBUTES: 0,
+      SQLTERMINATOR: 1,
+    },
+  );
   assert.equal(calls[0].options.autoCommit, false);
   assert.doesNotMatch(calls[0].sql, /SESSION_TRANSFORM|Owner'/);
   for (const [, name] of calls[0].sql.matchAll(/:(\w+)/g))

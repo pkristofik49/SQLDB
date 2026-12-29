@@ -87,13 +87,36 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
     route.fulfill({ json: { sessionId: 'oracle-ddl-options', profile } }),
   );
   await page.route('**/api/sessions/oracle-ddl-options/objects', (route) =>
-    route.fulfill({ json: [{ schema: 'APP', name: 'T', type: 'TABLE' }] }),
+    route.fulfill({
+      json: [
+        { schema: 'APP', name: 'T', type: 'TABLE' },
+        { schema: 'APP', name: 'V', type: 'VIEW' },
+      ],
+    }),
   );
   const requests = [];
   let fail = false;
   await page.route('**/api/sessions/oracle-ddl-options/details', (route) => {
     const body = route.request().postDataJSON();
     requests.push(body);
+    if (body.type === 'VIEW' && body.view === 'definition')
+      return route.fulfill({
+        json: {
+          definition: 'CREATE VIEW V AS SELECT * FROM T',
+          oracleCatalog: {
+            fallback: false,
+            fields: [
+              { name: 'FORCE', kind: 'BOOLEAN', value: true },
+              {
+                name: 'NEW_FLAG',
+                kind: 'BOOLEAN',
+                value: false,
+                description: 'From Oracle catalog',
+              },
+            ],
+          },
+        },
+      });
     if (fail)
       return route.fulfill({
         status: 500,
@@ -127,18 +150,24 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
       exact: true,
     })
     .check();
+  const flag = (name) =>
+    page.getByRole('checkbox', { name: new RegExp('^' + name + ' ') });
+  await flag('CONSTRAINTS').uncheck();
+  await expect(flag('CONSTRAINTS_AS_ALTER')).toBeDisabled();
+  await expect(flag('REF_CONSTRAINTS')).toBeChecked();
+  await flag('STORAGE').uncheck();
+  await flag('SEGMENT_ATTRIBUTES').uncheck();
+  await expect(flag('STORAGE')).toBeDisabled();
+  await expect(flag('TABLESPACE')).toBeDisabled();
+  await flag('SIZE_BYTE_KEYWORD').check();
+  await flag('SQLTERMINATOR').check();
+  await page.getByRole('spinbutton', { name: 'PCTSPACE' }).fill('140');
   await page
-    .getByRole('checkbox', {
-      name: 'Omezení (PK, UNIQUE, CHECK, FK)',
-      exact: true,
-    })
-    .uncheck();
+    .getByRole('combobox', { name: 'LOB_STORAGE' })
+    .selectOption('SECUREFILE');
   await page
-    .getByRole('checkbox', {
-      name: 'Fyzické atributy a tablespace',
-      exact: true,
-    })
-    .uncheck();
+    .getByRole('combobox', { name: 'COLLATION_CLAUSE' })
+    .selectOption('NEVER');
   expect(requests).toHaveLength(2);
   fail = true;
   await page.getByRole('button', { name: 'Generovat', exact: true }).click();
@@ -151,11 +180,54 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
     'COMMENT ON',
   );
   expect(requests.at(-1).definitionOptions).toEqual({
-    includeSchema: false,
     includeIndexes: false,
     includeComments: true,
-    includeConstraints: false,
-    includeStorage: false,
+    transforms: {
+      EMIT_SCHEMA: false,
+      CONSTRAINTS: false,
+      SEGMENT_ATTRIBUTES: false,
+      SIZE_BYTE_KEYWORD: true,
+      SQLTERMINATOR: true,
+      COLLATION_CLAUSE: 'NEVER',
+      PCTSPACE: 140,
+      LOB_STORAGE: 'SECUREFILE',
+    },
   });
   await page.screenshot({ path: 'test-results/definition-options-oracle.png' });
+  await page.getByRole('button', { name: 'Výchozí volby' }).click();
+  await expect(flag('CONSTRAINTS')).toBeChecked();
+  await expect(flag('SQLTERMINATOR')).not.toBeChecked();
+  await expect(flag('STORAGE')).toBeEnabled();
+  await expect(page.getByRole('spinbutton', { name: 'PCTSPACE' })).toHaveValue(
+    '',
+  );
+  await page.getByRole('combobox', { name: 'Jazyk' }).selectOption('en');
+  await expect(
+    page.getByRole('checkbox', { name: 'Foreign keys' }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Hide sidebar' }).click();
+  expect(
+    await page
+      .locator('.definition-settings')
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('button', { name: 'Show sidebar' }).click();
+  await page.getByRole('button', { name: 'Views 1', exact: true }).click();
+  await page.getByRole('button', { name: 'V', exact: true }).click();
+  await expect(page.locator('.structure-table')).toBeVisible();
+  await page.getByRole('button', { name: 'Definition', exact: true }).click();
+  await expect(page.locator('.definition-view pre')).toContainText(
+    'CREATE VIEW',
+  );
+  expect(requests.at(-1).definitionOptions).toBeUndefined();
+  await page.locator('.definition-settings summary').click();
+  await expect(flag('FORCE')).toBeChecked();
+  await expect(flag('CONSTRAINTS')).toHaveCount(0);
+  await flag('NEW_FLAG').check();
+  await page.getByRole('button', { name: 'Generate', exact: true }).click();
+  await expect
+    .poll(() => requests.at(-1).definitionOptions?.transforms)
+    .toEqual({ NEW_FLAG: true });
 });

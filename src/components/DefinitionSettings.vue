@@ -1,12 +1,21 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { t } from '../preferences';
+import { isOracleOption } from '../definition-settings';
+import OracleTransforms from './OracleTransforms.vue';
+import {
+  oracleCatalog,
+  disabledTransform,
+  legacyTransforms,
+  validateTransforms,
+} from '../../shared/oracle-transforms';
 import {
   defaultDefinitionOptions,
   definitionCapabilities,
 } from '../../shared/definition-options';
 const props = defineProps({
   modelValue: Object,
+  catalog: Object,
   databaseType: String,
   objectType: String,
   disabled: Boolean,
@@ -19,25 +28,70 @@ const labels = {
   includeConstraints: 'definition.includeConstraints',
   includeStorage: 'definition.includeStorage',
 };
-const draft = ref({ ...defaultDefinitionOptions, ...props.modelValue });
-const keys = computed(() =>
-  definitionCapabilities(props.databaseType, props.objectType),
+const catalog = computed(() =>
+  props.databaseType === 'oracle'
+    ? (props.catalog ?? oracleCatalog(props.objectType))
+    : null,
 );
+const draft = ref({});
+const values = ref({});
+const keys = computed(() => {
+  const keys = definitionCapabilities(props.databaseType, props.objectType);
+  return catalog.value
+    ? keys.filter((key) => key !== 'transforms' && isOracleOption(key))
+    : keys;
+});
+function reset(model) {
+  draft.value = { ...defaultDefinitionOptions, ...model };
+  if (!catalog.value) return;
+  const saved =
+    model?.transforms ??
+    (model ? legacyTransforms(props.objectType, draft.value) : {});
+  values.value = Object.fromEntries(
+    catalog.value.fields.map(({ name, value }) => [name, saved[name] ?? value]),
+  );
+}
+const overrides = computed(() => {
+  const result = {};
+  for (const field of catalog.value?.fields ?? []) {
+    const value = values.value[field.name];
+    if (
+      value != null &&
+      value !== '' &&
+      value !== field.value &&
+      !disabledTransform(field.name, values.value)
+    )
+      result[field.name] = value;
+  }
+  return result;
+});
+const valid = computed(
+  () =>
+    !catalog.value || validateTransforms(catalog.value.fields, overrides.value),
+);
+function apply() {
+  if (props.disabled || !valid.value) return;
+  const options = { ...draft.value };
+  if (catalog.value) options.transforms = overrides.value;
+  emit('apply', options);
+}
 watch(
-  () => [props.modelValue, props.databaseType, props.objectType],
-  () => {
-    draft.value = { ...defaultDefinitionOptions, ...props.modelValue };
-  },
+  () => [props.modelValue, props.databaseType, props.objectType, catalog.value],
+  () => reset(props.modelValue),
+  { immediate: true },
 );
 </script>
 <template>
   <details
-    v-if="keys.length"
+    v-if="keys.length || catalog"
     class="definition-settings"
   >
     <summary>{{ t('definition.settings') }}</summary>
-    <form @submit.prevent="emit('apply', { ...draft })">
-      <fieldset :disabled="disabled">
+    <form @submit.prevent="apply">
+      <fieldset
+        v-if="keys.length"
+        :disabled="disabled"
+      >
         <legend>{{ t('definition.include') }}</legend>
         <label
           v-for="key in keys"
@@ -51,11 +105,23 @@ watch(
         </label>
       </fieldset>
       <p v-if="objectType === 'TABLE'">{{ t('definition.indexHint') }}</p>
+      <OracleTransforms
+        v-if="catalog"
+        v-model="values"
+        :catalog="catalog"
+        :disabled="disabled"
+      />
+      <p
+        v-if="!valid"
+        role="alert"
+      >
+        {{ t('definition.invalidTransforms') }}
+      </p>
       <div class="definition-settings-actions">
         <button
           type="submit"
           class="button secondary compact"
-          :disabled="disabled"
+          :disabled="disabled || !valid"
         >
           {{ t('definition.generate') }}
         </button>
@@ -63,7 +129,7 @@ watch(
           type="button"
           class="button subtle compact"
           :disabled="disabled"
-          @click="draft = { ...defaultDefinitionOptions }"
+          @click="reset(null)"
         >
           {{ t('definition.reset') }}
         </button>

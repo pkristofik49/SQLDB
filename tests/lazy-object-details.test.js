@@ -96,6 +96,8 @@ test(
       async execute(sql) {
         statements.push(sql);
         if (sql.includes('all_objects')) return result({ found: 1 });
+        if (sql.includes('dbms_metadata_transform_params'))
+          throw Object.assign(new Error('ORA-00942'), { errorNum: 942 });
         if (sql.includes('all_tab_columns'))
           return result({
             name: 'TITLE',
@@ -142,6 +144,7 @@ test(
       statements.length = 0;
       const definition = await adapter.details(object, 'definition');
       assert.match(definition.definition, /CREATE TABLE/);
+      assert.equal(definition.oracleCatalog.fallback, true);
       assert.ok(statements.some((sql) => sql.includes('DBMS_METADATA')));
       assert.ok(
         !statements.some((sql) =>

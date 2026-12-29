@@ -6,15 +6,31 @@ export const defaultDefinitionOptions = Object.freeze({
   includeStorage: true,
 });
 
+function validTransforms(input) {
+  return (
+    input &&
+    typeof input === 'object' &&
+    !Array.isArray(input) &&
+    Object.entries(input).every(
+      ([name, value]) =>
+        /^[A-Z][A-Z0-9_]{0,127}$/.test(name) &&
+        (typeof value === 'boolean' ||
+          Number.isFinite(value) ||
+          (typeof value === 'string' && value.length <= 2000)),
+    )
+  );
+}
+
 export function normalizeDefinitionOptions(value) {
   if (
     !value ||
     typeof value !== 'object' ||
     Array.isArray(value) ||
-    Object.entries(value).some(
-      ([key, enabled]) =>
-        !Object.hasOwn(defaultDefinitionOptions, key) ||
-        typeof enabled !== 'boolean',
+    Object.entries(value).some(([key, enabled]) =>
+      key === 'transforms'
+        ? !validTransforms(enabled)
+        : !Object.hasOwn(defaultDefinitionOptions, key) ||
+          typeof enabled !== 'boolean',
     )
   )
     throw new Error('Invalid definition options');
@@ -36,25 +52,7 @@ export function definitionCapabilities(dialect, type) {
       : [];
   }
   if (dialect !== 'oracle') return [];
-  if (
-    ![
-      'TABLE',
-      'VIEW',
-      'MATERIALIZED VIEW',
-      'INDEX',
-      'SEQUENCE',
-      'SYNONYM',
-      'TRIGGER',
-      'PACKAGE',
-      'PACKAGE BODY',
-      'PROCEDURE',
-      'FUNCTION',
-      'TYPE',
-      'TYPE BODY',
-    ].includes(type)
-  )
-    return [];
-  const keys = ['includeSchema'];
+  const keys = ['includeSchema', 'transforms'];
   if (type === 'TABLE') keys.push('includeIndexes', 'includeConstraints');
   if (['TABLE', 'VIEW'].includes(type)) keys.push('includeComments');
   if (['TABLE', 'INDEX', 'MATERIALIZED VIEW'].includes(type))
