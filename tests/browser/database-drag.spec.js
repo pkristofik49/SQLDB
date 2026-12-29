@@ -47,6 +47,10 @@ test('database drag keeps its live session', async ({ page }) => {
     await expect(
       second.locator(`[data-database-id="${databaseId}"]`),
     ).toHaveCount(1);
+    await expect(source.locator('.database-icon')).toHaveAttribute(
+      'data-type',
+      'sqlite',
+    );
     await expect(second.locator('.database-folder-toggle')).toHaveAttribute(
       'aria-expanded',
       'true',

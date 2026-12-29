@@ -37,6 +37,9 @@ test('projects save accounts and open their connections', async ({ page }) => {
     await dialog.getByLabel('Název patche').fill('patch_100');
     const search = dialog.getByRole('searchbox');
     await search.fill(name);
+    await expect(
+      dialog.locator('.project-database .database-icon'),
+    ).toHaveAttribute('data-type', 'oracle');
     const group = dialog.getByRole('checkbox', { name: /Všechna/ });
     await group.check();
     await dialog.getByLabel('OTHER', { exact: true }).uncheck();
@@ -58,6 +61,12 @@ test('projects save accounts and open their connections', async ({ page }) => {
     );
     await expect(pane.getByRole('link')).toHaveAttribute('href', jira);
     await expect(pane).toContainText('patch_100');
+    await expect(
+      pane.locator('.database-icon[data-type="oracle"]'),
+    ).toHaveCount(2);
+    await expect(
+      pane.locator('.database-icon[data-type="sqlite"]'),
+    ).toHaveCount(1);
     await pane.getByText('GATEWAY[SALES]', { exact: false }).click();
     await expect(dialog.locator('input[type="password"]')).toBeVisible();
     await expect(dialog).toContainText('GATEWAY[SALES]');

@@ -2,7 +2,12 @@
 import { ref, computed } from 'vue';
 import { t } from '../preferences';
 import Icon from './AppIcon.vue';
-import { databaseAddress, databaseFolders } from '../connection-tree';
+import DatabaseIcon from './DatabaseIcon.vue';
+import {
+  databaseAddress,
+  databaseFolders,
+  databaseNames,
+} from '../connection-tree';
 const props = defineProps({
   groups: Array,
   states: Map,
@@ -198,9 +203,9 @@ function addDatabase(folder) {
                 "
                 :size="12"
               />
-              <Icon
-                name="Database"
-                :size="15"
+              <DatabaseIcon
+                :type="database.type"
+                :size="18"
               />
               <span
                 ><strong>{{ database.name }}</strong
@@ -333,14 +338,8 @@ function addDatabase(folder) {
                       user.hierarchical ? user.userLabel : user.name
                     }}</strong>
                     <small
-                      >{{
-                        {
-                          oracle: 'Oracle',
-                          postgres: 'PostgreSQL',
-                          sqlite: 'SQLite',
-                        }[user.type]
-                      }}
-                      · {{ user.username || t('common.localDatabase') }}</small
+                      >{{ databaseNames[user.type] }} ·
+                      {{ user.username || t('common.localDatabase') }}</small
                     ></span
                   >
                   <Icon

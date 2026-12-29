@@ -2,6 +2,8 @@
 import { t, messageText } from '../preferences';
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import Icon from './AppIcon.vue';
+import DatabaseIcon from './DatabaseIcon.vue';
+import { databaseNames } from '../connection-tree';
 import OracleTnsSettings from './OracleTnsSettings.vue';
 import { isOracleTns, oracleTnsIdentity } from '../../shared/oracle-settings';
 import { api } from '../api';
@@ -181,19 +183,21 @@ async function save() {
         class="database-options"
       >
         <button
-          v-for="db in [
-            { id: 'postgres', label: 'PostgreSQL', mark: 'P' },
-            { id: 'oracle', label: 'Oracle', mark: 'O' },
-            { id: 'sqlite', label: 'SQLite', mark: 'S' },
-          ]"
-          :key="db.id"
+          v-for="(label, type) in databaseNames"
+          :key="type"
           type="button"
-          :class="['database-option', db.id, { selected: form.type === db.id }]"
-          @click="form.type = db.id"
+          :class="['database-option', type, { selected: form.type === type }]"
+          :aria-pressed="form.type === type"
+          @click="form.type = type"
         >
-          <span class="db-mark">{{ db.mark }}</span>{{ db.label
-          }}<span
-            v-if="form.type === db.id"
+          <DatabaseIcon
+            :type="type"
+            :size="28"
+            aria-hidden="true"
+          />
+          {{ label }}
+          <span
+            v-if="form.type === type"
             class="option-check"
             ><Icon
               name="CircleCheck"

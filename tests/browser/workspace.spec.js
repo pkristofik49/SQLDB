@@ -1,5 +1,54 @@
 import { test, expect } from './fixtures';
 
+test('database icons match the engine across both themes', async ({ page }) => {
+  const demo = (await (await page.request.get('/api/connections')).json()).find(
+    (item) => item.id === 'demo-sqlite',
+  );
+  const catalog = [
+    { id: 'pg', type: 'postgres', name: 'Reports', port: 5432 },
+    { id: 'ora', type: 'oracle', name: 'Sales', port: 1521 },
+    { ...demo, id: demo.databaseId },
+  ];
+  await page.route('**/api/databases', (route) =>
+    route.fulfill({
+      json: catalog.map((db) => ({
+        host: 'localhost',
+        database: 'test',
+        ...db,
+      })),
+    }),
+  );
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const tab = page.locator('.query-tab.active .database-icon');
+  await expect(tab).toHaveAttribute('data-type', 'sqlite');
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light') await page.locator('.theme-toggle').click();
+    const colors = new Set();
+    for (const { id, type } of catalog) {
+      const group = page.locator(`[data-database-id="${id}"]`);
+      const icon = group.locator('.database-group-toggle .database-icon');
+      await expect(icon).toHaveAttribute('data-type', type);
+      const color = await icon.evaluate((el) => getComputedStyle(el).color);
+      colors.add(color);
+      if (type === 'sqlite') await expect(tab).toHaveCSS('color', color);
+    }
+    expect(colors.size).toBe(3);
+    await page
+      .getByRole('button', { name: 'Nové připojení', exact: true })
+      .click();
+    const options = page.locator('.database-options');
+    for (const { type } of catalog) {
+      await expect(options.locator(`.${type} .database-icon`)).toHaveAttribute(
+        'data-type',
+        type,
+      );
+    }
+    await options.screenshot({ path: `test-results/icons-${theme}.png` });
+    await page.keyboard.press('Escape');
+  }
+});
+
 test(
   'actual SQLite query, filtering, CSV, explorer, ' +
     'SQL errors and ' +

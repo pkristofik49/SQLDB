@@ -9,6 +9,7 @@ import {
   nextTick,
 } from 'vue';
 import Icon from './components/AppIcon.vue';
+import DatabaseIcon from './components/DatabaseIcon.vue';
 import ConnectionModal from './components/ConnectionModal.vue';
 import ConnectionTree from './components/ConnectionTree.vue';
 import OtherSchemas from './components/OtherSchemas.vue';
@@ -19,7 +20,11 @@ import PaneToggle from './components/PaneToggle.vue';
 import SidebarPanes from './components/SidebarPanes.vue';
 import ProjectsPane from './components/ProjectsPane.vue';
 import { useWorkspaceLayout } from './workspace-layout';
-import { connectionTree, databaseAddress } from './connection-tree';
+import {
+  connectionTree,
+  databaseAddress,
+  databaseNames,
+} from './connection-tree';
 import SqlEditor from './components/SqlEditor.vue';
 import DataGrid from './components/DataGrid.vue';
 import QueryActivity from './components/QueryActivity.vue';
@@ -263,9 +268,6 @@ function isConnectionBusy(id) {
     )
   );
 }
-const dbName = (type) =>
-  ({ sqlite: 'SQLite', postgres: 'PostgreSQL', oracle: 'Oracle' })[type] ||
-  type;
 const groupNames = computed(() =>
   Object.fromEntries(
     Object.entries(objectKinds).map(([type, kind]) => [type, t(kind.labelKey)]),
@@ -2042,7 +2044,13 @@ onBeforeUnmount(() => {
                   :title="item.connectionName || t('editor.unassigned')"
                   @click="selectTab(item.id)"
                 >
+                  <DatabaseIcon
+                    v-if="item.databaseType"
+                    :type="item.databaseType"
+                    aria-hidden="true"
+                  />
                   <Icon
+                    v-else
                     name="FileCode2"
                     :size="14"
                   />{{ t('editor.tab', { number: item.id }) }}
@@ -2089,7 +2097,7 @@ onBeforeUnmount(() => {
               </button>
               <div class="spacer"></div>
               <span class="editor-dialect">{{
-                dbName(tab.databaseType) || 'SQL'
+                databaseNames[tab.databaseType] || 'SQL'
               }}</span>
             </div>
             <div class="worksheet-binding">
@@ -2459,7 +2467,7 @@ onBeforeUnmount(() => {
           ><span>{{
             active && sessionId
               ? t('status.objectCount', {
-                  database: dbName(active.type),
+                  database: databaseNames[active.type],
                   count: objects.length,
                 })
               : t('status.chooseConnection')
@@ -2507,6 +2515,7 @@ onBeforeUnmount(() => {
         v-if="tab.connectionId"
         class="run-target"
       >
+        <DatabaseIcon :type="runProfile?.type" />
         <strong>{{ runProfile?.name }}</strong><br />
         {{ runProfile && databaseAddress(runProfile) }}
       </p>

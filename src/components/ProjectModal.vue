@@ -3,6 +3,8 @@ import { ref, computed, onMounted } from 'vue';
 import { t, messageText } from '../preferences';
 import { api } from '../api';
 import Icon from './AppIcon.vue';
+import DatabaseIcon from './DatabaseIcon.vue';
+import { databaseNames } from '../connection-tree';
 import DirectoryPicker from './DirectoryPicker.vue';
 
 const props = defineProps({ project: Object, databases: Array });
@@ -210,12 +212,12 @@ async function submit(remove = false) {
                 :aria-label="t('projects.selectAll', { name: db.name })"
                 @change="selectDatabase(db, $event.target.checked)"
               />
-              <Icon
-                name="Database"
-                :size="14"
+              <DatabaseIcon
+                :type="db.type"
+                aria-hidden="true"
               />
               <strong>{{ db.name }}</strong>
-              <small>{{ db.type }}</small>
+              <small>{{ databaseNames[db.type] }}</small>
             </label>
             <label
               v-for="account in db.accounts"

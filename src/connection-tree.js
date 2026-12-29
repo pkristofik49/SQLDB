@@ -1,5 +1,11 @@
 import { isOracleTns } from '../shared/oracle-settings.js';
 
+export const databaseNames = {
+  postgres: 'PostgreSQL',
+  oracle: 'Oracle',
+  sqlite: 'SQLite',
+};
+
 export function connectionTree(catalog, connections) {
   const groups = new Map(
     catalog.map((item) => [item.id, { ...item, users: [] }]),

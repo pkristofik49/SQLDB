@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue';
 import { t, messageText } from '../preferences';
 import { api } from '../api';
 import Icon from './AppIcon.vue';
+import DatabaseIcon from './DatabaseIcon.vue';
 import PaneToggle from './PaneToggle.vue';
 import ProjectModal from './ProjectModal.vue';
 import '../projects.css';
@@ -223,10 +224,7 @@ function removed(id) {
             :title="profile.name"
             @click="emit('connect', profile)"
           >
-            <Icon
-              name="Database"
-              :size="13"
-            />
+            <DatabaseIcon :type="profile.type" />
             <span>{{ profile.name }}</span>
           </button>
           <button

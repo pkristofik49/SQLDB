@@ -878,7 +878,7 @@ h1 {
 .query-tab.active > button:first-child {
   color: var(--theme-ink-c0d8c6, #c0d8c6);
 }
-.query-tab > button:first-child > svg {
+.query-tab > button:first-child > svg:not(.database-icon) {
   color: var(--theme-ink-83ab90, #83ab90);
 }
 .unsaved-dot {
@@ -1894,20 +1894,6 @@ h1 {
   border-color: var(--theme-border-a1ceab, #a1ceab);
   color: var(--theme-ink-c9e6d0, #c9e6d0);
 }
-.db-mark {
-  font-size: 1.5rem;
-  font-weight: 500;
-  color: var(--theme-ink-bad7c3, #bad7c3);
-}
-.database-option.postgres .db-mark {
-  color: var(--theme-ink-8fb4d0, #8fb4d0);
-}
-.database-option.oracle .db-mark {
-  color: var(--theme-ink-d39c85, #d39c85);
-}
-.database-option.sqlite .db-mark {
-  color: var(--theme-ink-a4d5b3, #a4d5b3);
-}
 .option-check {
   position: absolute;
   right: 6px;
@@ -2046,6 +2032,7 @@ h1 {
   overflow-wrap: anywhere;
 }
 .run-target strong {
+  margin-left: 6px;
   color: var(--green);
 }
 .help-modal {
