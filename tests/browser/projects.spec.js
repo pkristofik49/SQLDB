@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { mkdirSync, mkdtempSync, rmdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -92,7 +92,6 @@ test('project folder selection, opening and detaching', async ({ page }) => {
   const name = 'Folder ' + Date.now();
   const parent = mkdtempSync(join(tmpdir(), 'SQLDB '));
   const folder = join(parent, 'Složka & SQL');
-  mkdirSync(folder);
   const pane = page.locator('.projects-pane');
   const button = (name) => page.getByRole('button', { name, exact: true });
   const field = page.getByLabel('Místní složka');
@@ -108,15 +107,34 @@ test('project folder selection, opening and detaching', async ({ page }) => {
     await field.fill('');
     await button('Vybrat složku').click();
     const picker = page.getByRole('dialog', { name: 'Vybrat složku' });
-    const location = picker.getByRole('textbox');
+    const location = picker.getByLabel('Úplná cesta ke složce');
     await expect(picker).toBeVisible();
     await expect(button('Vybrat tuto složku')).toBeEnabled();
     await expect(location).not.toHaveValue('');
     await location.fill(parent);
     await button('Přejít').click();
     await expect(location).toHaveValue(parent);
+    await button('Nová složka').click();
+    const newName = picker.getByRole('textbox', { name: 'Název nové složky' });
+    await expect(newName).toBeFocused();
+    await expect(button('Vytvořit')).toBeDisabled();
+    await newName.fill('Složka & SQL');
+    await newName.press('Enter');
+    await expect(location).toHaveValue(folder);
+    await expect(button('Vybrat tuto složku')).toBeFocused();
+    expect(existsSync(folder)).toBe(true);
+    await button('O úroveň výš').click();
     await expect(button('Složka & SQL')).toBeVisible();
     await page.screenshot({ path: 'test-results/directory-picker.png' });
+    await button('Nová složka').click();
+    await newName.fill('Složka & SQL');
+    await button('Vytvořit').click();
+    await expect(picker.getByRole('alert')).toContainText('již existuje');
+    await expect(location).toHaveValue(parent);
+    await page.screenshot({ path: 'test-results/directory-duplicate.png' });
+    await page.keyboard.press('Escape');
+    await expect(newName).toBeHidden();
+    await expect(picker).toBeVisible();
     await button('Složka & SQL').click();
     await expect(location).toHaveValue(folder);
     await expect(picker).toContainText('žádné podsložky');
@@ -164,7 +182,7 @@ test('project folder selection, opening and detaching', async ({ page }) => {
   } finally {
     if (projectId)
       await page.request.delete('/api/projects/' + projectId, { data: {} });
-    rmdirSync(folder);
+    if (existsSync(folder)) rmdirSync(folder);
     rmdirSync(parent);
   }
 });
@@ -190,6 +208,9 @@ test('Choose folder opens immediately even if loading stalls', async ({
     await page.getByRole('button', { name: 'Choose folder' }).click();
     const picker = page.getByRole('dialog', { name: 'Choose folder' });
     await expect(picker).toBeVisible();
+    await expect(
+      picker.getByRole('button', { name: 'New folder' }),
+    ).toBeDisabled();
     await expect(picker.getByRole('status')).toContainText('Loading');
     await page.clock.fastForward(11000);
     await expect(picker.getByRole('alert')).toContainText('too long');

@@ -1,7 +1,11 @@
 import { registerActivityHistory } from './activity-routes.js';
 import { registerHierarchy, closeRelated } from './hierarchy-routes.js';
 import { listOracleTnsAliases } from './oracle-tns.js';
-import { listDirectories, openDirectory } from './project-directory.js';
+import {
+  createDirectory,
+  listDirectories,
+  openDirectory,
+} from './project-directory.js';
 import { translate } from '../shared/i18n.js';
 import {
   normalizeDefinitionOptions,
@@ -56,6 +60,9 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   app.get('/api/projects', (req, res) => res.json(store.listProjects()));
   app.post('/api/projects/directories', async (req, res) =>
     res.json(await listDirectories(req.body?.path)),
+  );
+  app.post('/api/projects/directories/create', async (req, res) =>
+    res.status(201).json(await createDirectory(req.body?.path, req.body?.name)),
   );
   app.post('/api/projects/:id/open-directory', async (req, res) => {
     await openDirectory(store.projectDirectory(req.params.id));

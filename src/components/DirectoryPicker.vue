@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { t, locale, messageText } from '../preferences';
 import { api } from '../api';
 import Icon from './AppIcon.vue';
@@ -11,6 +11,17 @@ const path = ref(props.initial || '');
 const current = ref(null);
 const loading = ref(false);
 const error = ref('');
+const adding = ref(false);
+const saving = ref(false);
+const folderName = ref('');
+const folderError = ref('');
+const nameInput = ref(null);
+const newButton = ref(null);
+const selectButton = ref(null);
+const ready = computed(
+  () =>
+    !loading.value && !error.value && path.value === current.value?.directory,
+);
 const folders = computed(() => {
   const sort = new Intl.Collator(locale.value, {
     numeric: true,
@@ -21,29 +32,67 @@ const folders = computed(() => {
   );
 });
 let request;
-async function browse(target) {
-  if (loading.value) return;
+async function postDirectory(url, body, timeoutMessage) {
   const controller = new AbortController();
   request = controller;
   const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    return await api(url, { method: 'POST', body, signal: controller.signal });
+  } catch (cause) {
+    if (controller.signal.aborted) throw new Error(t(timeoutMessage));
+    throw cause;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function browse(target) {
+  if (loading.value || adding.value) return;
   loading.value = true;
   path.value = target;
   error.value = '';
   try {
-    const result = await api('/projects/directories', {
-      method: 'POST',
-      body: { path: target },
-      signal: controller.signal,
-    });
+    const result = await postDirectory(
+      '/projects/directories',
+      { path: target },
+      'projects.directoryTimeout',
+    );
     current.value = result;
     path.value = result.directory;
   } catch (cause) {
-    error.value = controller.signal.aborted
-      ? t('projects.directoryTimeout')
-      : cause.message;
+    error.value = cause.message;
   } finally {
-    clearTimeout(timer);
     loading.value = false;
+  }
+}
+function startFolder() {
+  folderName.value = '';
+  folderError.value = '';
+  adding.value = true;
+  nextTick(() => nameInput.value?.focus());
+}
+function cancelFolder() {
+  if (saving.value) return;
+  adding.value = false;
+  nextTick(() => newButton.value?.focus());
+}
+async function createFolder() {
+  if (!ready.value || saving.value || !folderName.value.trim()) return;
+  saving.value = true;
+  folderError.value = '';
+  try {
+    const { directory } = await postDirectory(
+      '/projects/directories/create',
+      { path: current.value.directory, name: folderName.value.trim() },
+      'projects.folderTimeout',
+    );
+    adding.value = false;
+    saving.value = false;
+    await browse(directory);
+    nextTick(() => selectButton.value?.focus());
+  } catch (cause) {
+    folderError.value = cause.message;
+    saving.value = false;
+    nextTick(() => nameInput.value?.select());
   }
 }
 onMounted(() => {
@@ -58,13 +107,14 @@ onBeforeUnmount(() => request?.abort());
     ref="dialog"
     class="modal directory-picker"
     aria-labelledby="directory-title"
-    @cancel.prevent="emit('close')"
+    @cancel.prevent="adding ? cancelFolder() : emit('close')"
   >
     <header class="modal-heading">
       <h2 id="directory-title">{{ t('projects.pickDirectory') }}</h2>
       <button
         class="icon-button"
         :aria-label="t('common.close')"
+        :disabled="saving"
         @click="emit('close')"
       >
         <Icon name="X" />
@@ -75,18 +125,18 @@ onBeforeUnmount(() => request?.abort());
         v-model="path"
         :placeholder="t('projects.directoryPath')"
         :aria-label="t('projects.directoryPath')"
-        :readonly="loading"
+        :readonly="loading || adding"
         spellcheck="false"
         maxlength="4096"
       />
       <button
         class="button secondary"
-        :disabled="loading"
+        :disabled="loading || adding"
       >
         {{ t('projects.go') }}
       </button>
     </form>
-    <nav>
+    <nav v-if="!adding">
       <button
         class="button compact"
         :disabled="loading"
@@ -118,9 +168,66 @@ onBeforeUnmount(() => request?.abort());
       >
         {{ current.root }}
       </button>
+      <button
+        ref="newButton"
+        class="button secondary compact new-folder"
+        :disabled="!ready"
+        @click="startFolder"
+      >
+        <Icon
+          name="Plus"
+          :size="14"
+        />
+        {{ t('projects.newFolder') }}
+      </button>
     </nav>
+    <div v-else>
+      <form
+        class="new-folder-form"
+        @submit.prevent="createFolder"
+      >
+        <input
+          ref="nameInput"
+          v-model="folderName"
+          :placeholder="t('projects.folderName')"
+          :aria-label="t('projects.folderName')"
+          :disabled="saving"
+          maxlength="255"
+          autocomplete="off"
+          required
+          @input="folderError = ''"
+        />
+        <button
+          class="button primary"
+          :disabled="saving || !folderName.trim()"
+        >
+          {{ t('projects.createFolder') }}
+        </button>
+        <button
+          type="button"
+          class="icon-button"
+          :aria-label="t('projects.cancelFolder')"
+          :title="t('projects.cancelFolder')"
+          :disabled="saving"
+          @click="cancelFolder"
+        >
+          <Icon
+            name="X"
+            :size="15"
+          />
+        </button>
+      </form>
+      <p
+        v-if="folderError"
+        role="alert"
+        class="error-message"
+      >
+        {{ messageText(folderError) }}
+      </p>
+    </div>
     <div
       class="directory-entries"
+      :class="{ 'adding-folder': adding }"
       :key="current?.directory"
     >
       <div
@@ -147,6 +254,7 @@ onBeforeUnmount(() => request?.abort());
         <button
           v-for="folder in folders"
           :key="folder.path"
+          :disabled="adding"
           @click="browse(folder.path)"
         >
           <Icon
@@ -164,13 +272,15 @@ onBeforeUnmount(() => request?.abort());
     <footer class="modal-footer">
       <button
         class="button secondary"
+        :disabled="saving"
         @click="emit('close')"
       >
         {{ t('common.cancel') }}
       </button>
       <button
+        ref="selectButton"
         class="button primary"
-        :disabled="loading || !!error || path !== current?.directory"
+        :disabled="adding || !ready"
         @click="emit('select', current.directory)"
       >
         {{ t('projects.selectDirectory') }}
@@ -201,6 +311,15 @@ nav,
 footer {
   flex-wrap: wrap;
 }
+.new-folder {
+  margin-left: auto;
+}
+.new-folder-form {
+  align-items: center;
+}
+.new-folder-form + .error-message {
+  margin: 0 0 12px;
+}
 .directory-entries {
   height: clamp(120px, 45dvh, 360px);
   background: var(--bg);
@@ -208,6 +327,9 @@ footer {
   border-radius: 6px;
   overflow: auto;
   padding: 5px;
+}
+.directory-entries.adding-folder {
+  height: clamp(90px, 30dvh, 280px);
 }
 .directory-entries button {
   width: 100%;
@@ -224,7 +346,7 @@ footer {
 .directory-entries :deep(svg) {
   color: var(--green);
 }
-.directory-entries button:hover,
+.directory-entries button:hover:enabled,
 nav button:hover:enabled {
   background: var(--theme-surface-223327, #223327);
 }

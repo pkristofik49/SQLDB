@@ -5,7 +5,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStore } from '../server/store.js';
-import { listDirectories } from '../server/project-directory.js';
+import {
+  createDirectory,
+  listDirectories,
+} from '../server/project-directory.js';
 
 function fixture(context) {
   const directory = mkdtempSync(join(tmpdir(), 'sqldb-projects-'));
@@ -99,6 +102,26 @@ test('existing projects migrate without losing their metadata', (context) => {
   } finally {
     store.close();
   }
+});
+
+test('create a single new folder without overwriting entries', async (ctx) => {
+  const { directory } = fixture(ctx);
+  const name = 'Příprava SQL & patch';
+  const child = join(directory, name);
+  assert.deepEqual(await createDirectory(directory, name), {
+    directory: child,
+  });
+  assert.deepEqual((await listDirectories(child)).folders, []);
+  for (const existing of [name, 'sqldb.sqlite']) {
+    await assert.rejects(createDirectory(directory, existing), { status: 409 });
+  }
+  for (const invalid of ['', ' ', null, '.', '..', 'a/b', 'a\\b', '../bad']) {
+    await assert.rejects(createDirectory(directory, invalid), { status: 400 });
+  }
+  await assert.rejects(createDirectory('relative', name));
+  assert.deepEqual((await listDirectories(directory)).folders, [
+    { name, path: child },
+  ]);
 });
 
 test('folder picker returns immediate directories only', async (context) => {

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
-import { readdir } from 'node:fs/promises';
+import { mkdir, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, normalize, parse } from 'node:path';
 import { hierarchyError } from './connection-hierarchy.js';
@@ -55,6 +55,36 @@ export async function listDirectories(path = '') {
     .filter((entry) => entry.isDirectory())
     .map(({ name }) => ({ name, path: join(directory, name) }));
   return { directory, root, parent: dirname(directory), folders };
+}
+
+export async function createDirectory(parent, name) {
+  const base = localPath(parent);
+  const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
+  if (
+    typeof name !== 'string' ||
+    !name.trim() ||
+    name.length > 255 ||
+    /[\\/\x00-\x1f]/.test(name) ||
+    name === '.' ||
+    name === '..' ||
+    name.trim() !== name ||
+    (windows && (/[<>:"|?*]|[.]$/.test(name) || reserved.test(name)))
+  )
+    throw hierarchyError('projects.invalidFolderName');
+
+  const directory = localPath(join(base, name));
+  try {
+    await mkdir(directory);
+  } catch (error) {
+    if (error.code === 'EEXIST')
+      throw hierarchyError('projects.folderExists', 409);
+    if (['EACCES', 'EPERM', 'EROFS'].includes(error.code))
+      throw hierarchyError('projects.folderDenied', 403);
+    if (['EINVAL', 'ENAMETOOLONG'].includes(error.code))
+      throw hierarchyError('projects.invalidFolderName');
+    throw hierarchyError('projects.folderFailed');
+  }
+  return { directory };
 }
 
 export function openDirectory(directory) {

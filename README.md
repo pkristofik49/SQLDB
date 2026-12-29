@@ -45,7 +45,9 @@ portu 3001. Na Windows lze použít také `./start.ps1 -Dev`.
   kde běží SQLDB. Kliknutím na cestu v projektu otevřete správce souborů. SQLDB
   ukládá jen cestu. Odpojení složky ani smazání projektu nemění soubory. Výběr
   složky probíhá přímo v SQLDB. Vždy načte jen seznam podsložek otevřeného
-  adresáře. Na jiný disk přejdete zadáním cesty do pole nahoře.
+  adresáře. Na jiný disk přejdete zadáním cesty do pole nahoře. Tlačítkem **Nová
+  složka** můžete v otevřeném adresáři vytvořit podsložku. Po potvrzení vznikne
+  na disku a zůstane tam i při zrušení výběru.
 - Vytváření, úpravy a odstranění uložených připojení. Volitelné šifrované
   uložení hesla a automatické použití při dalším připojení.
 - PostgreSQL, Oracle v režimech Thin / Thick a SQLite přes vestavěný
