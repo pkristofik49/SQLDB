@@ -259,3 +259,32 @@ test('sidebar panes collapse independently without losing the split', async ({
   await button('Expand database explorer').tap();
   await expect(handle).toBeVisible();
 });
+
+test('empty projects pane below explorer remembers its state', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const pane = page.locator('.projects-pane');
+  const content = pane.locator('.projects-content');
+  const explorer = page.locator('.explorer-pane');
+  const button = (name) => pane.getByRole('button', { name });
+  await expect(pane).toHaveAccessibleName('PROJEKTY');
+  await expect(content).toBeHidden();
+  const before = await size(explorer);
+  expect((await size(pane)).y).toBeCloseTo(before.y + before.height, 0);
+  await button('Rozbalit projekty').click();
+  await expect(content).toBeVisible();
+  await expect(content).toBeEmpty();
+  await page.reload();
+  await expect(button('Sbalit projekty')).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await page.getByRole('combobox', { name: 'Jazyk' }).selectOption('en');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(pane).toHaveAccessibleName('PROJECTS');
+  await expect(pane).toBeInViewport({ ratio: 1 });
+  await button('Collapse projects').tap();
+  await expect(content).toBeHidden();
+});

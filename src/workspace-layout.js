@@ -26,7 +26,11 @@ export function useWorkspaceLayout() {
     sidebarHeight = ref(600);
   const connectionsCollapsed = ref(saved?.connectionsCollapsed === true);
   const explorerCollapsed = ref(saved?.explorerCollapsed === true);
-  watch([connectionsCollapsed, explorerCollapsed], saveLayout);
+  const projectsCollapsed = ref(saved?.projectsCollapsed !== false);
+  watch(
+    [connectionsCollapsed, explorerCollapsed, projectsCollapsed],
+    saveLayout,
+  );
   const sidebarUsable = computed(() => Math.max(1, sidebarHeight.value - 10));
   const connectionsMin = computed(
     () =>
@@ -110,6 +114,7 @@ export function useWorkspaceLayout() {
           connectionsRatio: preferredConnections.value,
           connectionsCollapsed: connectionsCollapsed.value,
           explorerCollapsed: explorerCollapsed.value,
+          projectsCollapsed: projectsCollapsed.value,
         }),
       );
     } catch {}
@@ -151,6 +156,7 @@ export function useWorkspaceLayout() {
     sidebarUsable,
     connectionsCollapsed,
     explorerCollapsed,
+    projectsCollapsed,
     connectionsPercent,
     connectionsMin,
     connectionsMax,

@@ -30,14 +30,23 @@
   flex: 0 1 auto;
   max-height: 65%;
 }
+.sidebar-panes.compact,
+.projects-pane,
 .sidebar-panes > .collapsed {
   flex: 0 0 auto;
 }
 .sidebar-panes > .collapsed > :not(.sidebar-section-heading) {
   display: none;
 }
-.connections-pane + .explorer-pane {
+.connections-pane + .explorer-pane,
+.projects-pane {
   border-top: 1px solid var(--line);
+}
+.projects-content {
+  height: min(10dvh, 90px);
+}
+.sidebar-bottom {
+  margin-top: auto;
 }
 .connections-pane .hierarchical-connections {
   flex: 1 1 auto;

@@ -61,6 +61,7 @@ const {
   sidebarUsable,
   connectionsCollapsed,
   explorerCollapsed,
+  projectsCollapsed,
   connectionsPercent,
   connectionsMin,
   connectionsMax,
@@ -1168,6 +1169,12 @@ onBeforeUnmount(() => {
       <div
         ref="sidebarArea"
         class="sidebar-panes"
+        :class="{
+          compact:
+            sideMode === 'explorer' &&
+            connectionsCollapsed &&
+            explorerCollapsed,
+        }"
       >
         <section
           class="connections-pane"
@@ -1450,6 +1457,24 @@ onBeforeUnmount(() => {
           >
         </div>
       </div>
+      <section
+        v-if="sideMode === 'explorer'"
+        class="projects-pane"
+        aria-labelledby="projects-heading"
+      >
+        <div class="sidebar-section-heading">
+          <span id="projects-heading">{{ t('projects.heading') }}</span>
+          <PaneToggle
+            v-model="projectsCollapsed"
+            :expand-label="t('layout.expandProjects')"
+            :collapse-label="t('layout.collapseProjects')"
+          />
+        </div>
+        <div
+          v-show="!projectsCollapsed"
+          class="projects-content"
+        ></div>
+      </section>
       <div class="sidebar-bottom">
         <span class="local-dot"></span><span>{{ t('nav.localWorkspace') }}</span
         ><span class="version">v1.0</span>
