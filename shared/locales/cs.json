@@ -397,6 +397,7 @@
   "explorer.indexType": "Typ indexu",
   "explorer.indexUnique": "Jedinečný",
   "explorer.indexPrimaryKey": "Primární klíč",
+  "explorer.key": "Klíč",
   "explorer.indexColumns": "Sloupce / výrazy",
   "explorer.openRelatedDefinition": "Otevřít definici {name}",
   "explorer.implicitIndex": "Automatický index",

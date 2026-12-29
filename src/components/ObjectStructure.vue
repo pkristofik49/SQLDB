@@ -26,6 +26,12 @@ defineProps({
       <table class="result-table structure-table">
         <thead>
           <tr>
+            <th
+              class="structure-key"
+              scope="col"
+            >
+              {{ t('explorer.key') }}
+            </th>
             <th>{{ t('explorer.column') }}</th>
             <th>{{ t('explorer.dataType') }}</th>
             <th>{{ t('explorer.nullable') }}</th>
@@ -38,14 +44,21 @@ defineProps({
             v-for="column in columns"
             :key="column.name"
           >
-            <td>
-              <Icon
+            <td class="structure-key">
+              <span
                 v-if="column.primaryKey"
-                name="KeyRound"
-                :size="13"
-                class="key-icon"
-              />{{ column.name }}
+                role="img"
+                :aria-label="t('explorer.indexPrimaryKey')"
+                :title="t('explorer.indexPrimaryKey')"
+              >
+                <Icon
+                  name="KeyRound"
+                  :size="13"
+                  class="key-icon"
+                />
+              </span>
             </td>
+            <td>{{ column.name }}</td>
             <td class="type-value">{{ column.type }}</td>
             <td>
               <span
