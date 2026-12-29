@@ -17,6 +17,7 @@
   --muted: var(--theme-ink-7f8a8b, #7f8a8b);
   --green: var(--theme-accent-a4e7bd, #a4e7bd);
   --mono: 'IBM Plex Mono', Consolas, monospace;
+  --sql-font-size: 14px;
   color-scheme: dark;
 }
 * {
@@ -961,12 +962,17 @@ h1 {
   position: relative;
   padding-bottom: 27px;
 }
+.line-numbers,
+.code-highlight,
+.code-input,
+.definition-view pre {
+  font: var(--sql-font-size) / 1.5 var(--mono);
+}
 .line-numbers {
   width: 52px;
-  padding: 18px 14px 0 0;
+  padding: 18px 14px 18px 0;
   flex-shrink: 0;
   text-align: right;
-  font: 11px/23px var(--mono);
   color: var(--theme-ink-4d6353, #4d6353);
   overflow: hidden;
   user-select: none;
@@ -985,7 +991,6 @@ h1 {
   margin: 0;
   border: 0;
   padding: 18px 22px 18px 6px;
-  font: 11px/23px var(--mono);
   tab-size: 2;
   white-space: pre;
   letter-spacing: 0;
@@ -1505,12 +1510,13 @@ h1 {
   border: 1px solid var(--theme-border-3e5745, #3e5745);
 }
 .definition-view pre {
-  font-size: 11px;
-  line-height: 2;
   color: var(--theme-ink-b3d2bc, #b3d2bc);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   padding-top: 5px;
+}
+.definition-view code {
+  font: inherit;
 }
 .query-error {
   display: flex;
@@ -2148,6 +2154,9 @@ h1 {
   }
 }
 @media (max-width: 900px) {
+  :root {
+    --sql-font-size: 13px;
+  }
   .activity-bar {
     width: 49px;
   }
@@ -2248,13 +2257,9 @@ h1 {
     font-size: 9px;
     padding-right: 0;
   }
-  .code-highlight,
-  .code-input {
-    font-size: 10px;
-  }
   .line-numbers {
-    font-size: 10px;
-    width: 42px;
+    width: 46px;
+    padding-right: 10px;
   }
   .editor-body {
     height: 248px;
