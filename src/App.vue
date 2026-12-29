@@ -21,6 +21,8 @@ import SqlEditor from './components/SqlEditor.vue';
 import DataGrid from './components/DataGrid.vue';
 import QueryActivity from './components/QueryActivity.vue';
 import ObjectStructure from './components/ObjectStructure.vue';
+import DefinitionSettings from './components/DefinitionSettings.vue';
+import { useDefinitionSettings } from './definition-settings';
 import TableObjects from './components/TableObjects.vue';
 import { api } from './api';
 import {
@@ -93,6 +95,8 @@ const resultView = ref('results'),
   objectView = ref('structure');
 const loadedObjectViews = ref(new Set()),
   objectLoadError = ref('');
+const { definitionSettings, saveDefinitionSettings, optionsForDefinition } =
+  useDefinitionSettings();
 let objectRequest = 0;
 const definitionHtml = computed(() =>
   highlightSql(
@@ -848,7 +852,18 @@ async function loadObjectView(view) {
   try {
     const data = await api(`/sessions/${session}/details`, {
       method: 'POST',
-      body: { ...object, view },
+      body: {
+        ...object,
+        view,
+        ...(view === 'definition'
+          ? {
+              definitionOptions: optionsForDefinition(
+                state.profile.type,
+                object.type,
+              ),
+            }
+          : {}),
+      },
     });
     if (current()) {
       objectDetails.value = { ...objectDetails.value, ...data };
@@ -862,6 +877,20 @@ async function loadObjectView(view) {
   } finally {
     state.exploring = false;
   }
+}
+async function regenerateDefinition(options) {
+  if (
+    !selectedObject.value ||
+    exploring.value ||
+    databaseBusy.value ||
+    connecting.value
+  )
+    return;
+  saveDefinitionSettings(options);
+  const views = new Set(loadedObjectViews.value);
+  views.delete('definition');
+  loadedObjectViews.value = views;
+  await loadObjectView('definition');
 }
 async function previewObject(object = selectedObject.value) {
   if (
@@ -1721,6 +1750,14 @@ onBeforeUnmount(() => {
               />
             </button>
           </header>
+          <DefinitionSettings
+            v-if="objectView === 'definition'"
+            :model-value="definitionSettings"
+            :database-type="active.type"
+            :object-type="selectedObject.type"
+            :disabled="exploring || databaseBusy || !!connecting"
+            @apply="regenerateDefinition"
+          />
           <div
             v-if="exploring"
             class="result-empty"

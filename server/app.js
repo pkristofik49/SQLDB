@@ -2,6 +2,10 @@ import { registerActivityHistory } from './activity-routes.js';
 import { registerHierarchy, closeRelated } from './hierarchy-routes.js';
 import { listOracleTnsAliases } from './oracle-tns.js';
 import { translate } from '../shared/i18n.js';
+import {
+  normalizeDefinitionOptions,
+  definitionCapabilities,
+} from '../shared/definition-options.js';
 import express from 'express';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
@@ -175,12 +179,36 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
       return res
         .status(400)
         .json({ error: translate('cs', 'error.invalidObjectView') });
+    let options;
+    if (object.definitionOptions !== undefined) {
+      try {
+        options = normalizeDefinitionOptions(object.definitionOptions);
+        const session = sessions.get(req.params.id);
+        const supported = session
+          ? definitionCapabilities(session.profile.type, object.type)
+          : [];
+        if (
+          object.view !== 'definition' ||
+          (session &&
+            (!supported.length ||
+              Object.keys(object.definitionOptions).some(
+                (key) => !supported.includes(key),
+              )))
+        )
+          throw new Error('Unsupported definition options');
+      } catch {
+        return res.status(400).json({
+          error: translate('cs', 'error.invalidDefinitionOptions'),
+        });
+      }
+    }
     res.json(
       await sessions.call(
         req.params.id,
         'details',
         { schema: object.schema, name: object.name, type: object.type },
         object.view,
+        options,
       ),
     );
   });

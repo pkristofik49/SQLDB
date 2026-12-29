@@ -118,6 +118,39 @@ test('row limit and duplicated column names preserve data', async () => {
   assert.deepEqual(result.data.rows[0], [1, 1]);
 });
 
+test('definition options validate before execution', async () => {
+  const body = {
+    schema: 'main',
+    name: 'orders',
+    type: 'TABLE',
+    view: 'definition',
+  };
+  for (const definitionOptions of [
+    null,
+    [],
+    { includeIndexes: 'yes' },
+    { sql: 'DELETE FROM orders' },
+  ]) {
+    const invalid = await request(`/sessions/${sessionId}/details`, 'POST', {
+      ...body,
+      definitionOptions,
+    });
+    assert.equal(invalid.status, 400);
+  }
+  const valid = await request(`/sessions/${sessionId}/details`, 'POST', {
+    ...body,
+    definitionOptions: { includeIndexes: true },
+  });
+  assert.equal(valid.status, 200);
+  assert.match(valid.data.definition, /CREATE INDEX idx_orders_customer/);
+  const invalidView = await request(`/sessions/${sessionId}/details`, 'POST', {
+    ...body,
+    view: 'structure',
+    definitionOptions: {},
+  });
+  assert.equal(invalidView.status, 400);
+});
+
 test('schema API validates names and sessions', async () => {
   const result = await request(`/sessions/${sessionId}/schemas`);
   assert.equal(result.status, 200);

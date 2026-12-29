@@ -277,6 +277,39 @@ seznam; restart serveru paměťovou historii vymaže. Interní SQL se tímto
 sledováním nepřidává do trvalé historie uživatelských příkazů. Nejde o trasování
 skrytých operací uvnitř databázového serveru nebo Oracle Clientu.
 
+## Řazení struktury a nastavení definice
+
+Ve **Struktuře** kliknutí na hlavičku seřadí sloupce podle zvolené hodnoty.
+Další kliknutí obrátí směr, který ukazuje šipka. Pořadí se řadí číselně a
+zůstává skutečným pořadím sloupce v databázi. Řazení probíhá lokálně bez dalších
+SQL dotazů; při otevření jiného objektu se obnoví pořadí databáze.
+
+Na záložce **Definice** rozbalte **Nastavení definice**, zvolte parametry a
+klikněte na **Generovat**. Podle databáze a typu objektu jsou dostupné volby:
+
+- název schématu u vytvářeného objektu;
+- samostatné indexy tabulky;
+- komentáře tabulky/view a sloupců jako příkazy `COMMENT ON`;
+- omezení tabulky (primární a unikátní klíče, CHECK a cizí klíče);
+- fyzické atributy a tablespace v Oracle.
+
+Indexy potřebné pro primární a unikátní klíče patří k omezením. Volba
+samostatných indexů je nepřidává podruhé. Pro definici bez těchto klíčů a jejich
+indexů vypněte také omezení. SQLite nabízí samostatné indexy, ostatní volby pro
+něj nejsou dostupné. PostgreSQL nabízí volby pro tabulky a pohledy; jeho
+základní rekonstrukce tabulky nezahrnuje všechny speciální vlastnosti například
+partitioning nebo identity sloupce.
+
+Použité volby se ukládají do `localStorage` jako `sqldb-definition-options`.
+Zaškrtnutí volby samo nic nenačítá; **Generovat** obnoví pouze definici.
+**Výchozí volby** připraví původní hodnoty, které opět použijete tlačítkem
+Generovat. Vygenerované SQL se zobrazuje a kopíruje, nespouští se.
+
+Oracle používá samostatné transformační handly balíčku
+[`DBMS_METADATA`](https://docs.oracle.com/en/database/oracle/oracle-database/19/arpls/DBMS_METADATA.html).
+Nastavení tak neovlivní další operace v session. Načítání včetně interního
+PL/SQL pro metadata se zobrazuje v aktivitě a funguje v režimu pouze pro čtení.
+
 ## Export výsledků
 
 Vedle filtru výsledků vyberte **CSV, JSON, XML nebo Excel (.xlsx)** a klikněte

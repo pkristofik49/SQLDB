@@ -109,6 +109,8 @@ async function oracle(context, { readOnly = true, count = 4001 } = {}) {
             event: 'INSERT',
           },
         ]);
+      if (sql.includes('DBMS_METADATA.OPEN'))
+        return { outBinds: { ddl: 'CREATE TABLE sample(id NUMBER);' } };
       if (sql.includes('DBMS_METADATA'))
         return result([
           { definition: 'CREATE TABLE sample(title VARCHAR2(100 CHAR));' },
@@ -154,6 +156,22 @@ const transactions = (calls) =>
     .map((call) => call.sql);
 const pair = ['SET TRANSACTION READ ONLY', 'ROLLBACK'];
 const table = { schema: 'APP', name: 'SAMPLE', type: 'TABLE' };
+
+test('configured DDL shares a read-only operation', async (context) => {
+  const { adapter, calls, events } = await oracle(context);
+  const result = await adapter.details(table, 'definition', {
+    includeSchema: false,
+    includeConstraints: false,
+    includeStorage: false,
+  });
+  assert.match(result.definition, /CREATE TABLE/);
+  assert.deepEqual(transactions(calls), pair);
+  const ddl = sqlCalls(calls).find((call) =>
+    call.sql.includes('DBMS_METADATA.OPEN'),
+  );
+  assert.equal(ddl.binds.schema_flag, 0);
+  assert.ok(events.every((event) => event.source === 'internal'));
+});
 
 test('other Oracle schemas keep grouped transactions', async (context) => {
   const { adapter, calls, control, events } = await oracle(context);

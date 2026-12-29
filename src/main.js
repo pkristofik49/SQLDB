@@ -21,3 +21,4 @@ createApp(App).mount('#app');
 import './workspace.css';
 import './connections.css';
 import './splitters.css';
+import './definition-settings.css';

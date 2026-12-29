@@ -9,6 +9,9 @@ import { listOracleObjects, oracleObjectExists } from './oracle-catalog.js';
 import { createQueryObserver } from './query-activity.js';
 import { oracleStructure, postgresStructure } from './object-metadata.js';
 import { tableTriggers, tableIndexes } from './table-objects.js';
+import { generateDefinition } from './definition-generator.js';
+import { oracleDefinition } from './oracle-definition.js';
+import { normalizeDefinitionOptions } from '../shared/definition-options.js';
 
 const quote = (value) => `"${value.replaceAll('"', '""')}"`;
 const scalar = (value) => {
@@ -361,6 +364,7 @@ export async function connectAdapter(profile, password, onActivity) {
     view = ['TABLE', 'VIEW', 'MATERIALIZED VIEW'].includes(object.type)
       ? 'structure'
       : 'definition',
+    definitionOptions,
   ) {
     if (['triggers', 'indexes'].includes(view) && object.type !== 'TABLE')
       throw new Error(translate('cs', 'error.invalidObjectView'));
@@ -374,6 +378,26 @@ export async function connectAdapter(profile, password, onActivity) {
               o.type === object.type,
           );
     if (!exists) throw new Error(translate('cs', 'error.objectGone'));
+    if (view === 'definition' && definitionOptions != null) {
+      const options = normalizeDefinitionOptions(definitionOptions);
+      const unchangedSource =
+        profile.type === 'oracle' &&
+        !['TABLE', 'VIEW', 'MATERIALIZED VIEW', 'INDEX'].includes(
+          object.type,
+        ) &&
+        options.includeSchema;
+      if (!unchangedSource)
+        return {
+          definition: await generateDefinition(
+            records,
+            profile.type,
+            object,
+            options,
+            (target, settings) =>
+              oracleDefinition(db, activity, target, settings),
+          ),
+        };
+    }
     if (view === 'triggers')
       return { triggers: await tableTriggers(records, profile.type, object) };
     if (view === 'indexes')
