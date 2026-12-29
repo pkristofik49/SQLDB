@@ -321,6 +321,14 @@ PWA.
   nepodporovaných řídicích znacích se zobrazí chyba; hodnoty se tiše nezkracují.
   Pro taková data lze zvolit JSON nebo XML.
 
+## Rozměry pracovní plochy
+
+Šířku panelu připojení měníte tažením jeho pravého okraje. Poměr výšky SQL
+editoru a výsledků upravíte tažením vodorovného oddělovače mezi nimi. Oddělovače
+podporují také dotykové ovládání a šipky na klávesnici po zaměření tabulátorem.
+Dvojklik obnoví výchozí rozměr. Nastavení se pamatuje v tomto prohlížeči v
+`localStorage` pod klíčem `sqldb-layout`.
+
 ## Jazyk a vzhled
 
 V horní liště je volba **Čeština / English** a tlačítko se sluncem nebo měsícem

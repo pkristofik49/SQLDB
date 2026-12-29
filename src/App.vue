@@ -13,6 +13,8 @@ import ConnectionModal from './components/ConnectionModal.vue';
 import ConnectionTree from './components/ConnectionTree.vue';
 import ProxyModal from './components/ProxyModal.vue';
 import DatabaseGroupModal from './components/DatabaseGroupModal.vue';
+import WorkspaceSplitter from './components/WorkspaceSplitter.vue';
+import { useWorkspaceLayout } from './workspace-layout';
 import { connectionTree, databaseAddress } from './connection-tree';
 import SqlEditor from './components/SqlEditor.vue';
 import DataGrid from './components/DataGrid.vue';
@@ -37,6 +39,19 @@ const connections = ref([]),
   folders = ref([]),
   active = ref(null),
   history = ref([]);
+const {
+  sidebarWidth,
+  sidebarMin,
+  sidebarMax,
+  sidebarDefault,
+  editorPercent,
+  editorMin,
+  editorMax,
+  editorHeight,
+  usableHeight,
+  queryArea,
+  saveLayout,
+} = useWorkspaceLayout();
 const initializing = ref(true),
   connecting = ref(''),
   error = ref(''),
@@ -1050,6 +1065,7 @@ onBeforeUnmount(() => {
     <aside
       v-show="sidebarOpen"
       class="sidebar"
+      :style="{ width: sidebarWidth + 'px' }"
     >
       <header class="sidebar-brand">
         <span>SQL<span>DB</span><sup>WORKSPACE</sup></span
@@ -1294,6 +1310,16 @@ onBeforeUnmount(() => {
         <span class="local-dot"></span><span>{{ t('nav.localWorkspace') }}</span
         ><span class="version">v1.0</span>
       </div>
+      <WorkspaceSplitter
+        v-model="sidebarWidth"
+        class="sidebar-splitter"
+        orientation="vertical"
+        :label="t('layout.sidebarResize')"
+        :min="sidebarMin"
+        :max="sidebarMax"
+        :reset-value="sidebarDefault"
+        @change="saveLayout"
+      />
     </aside>
 
     <main class="main-workspace">
@@ -1702,8 +1728,15 @@ onBeforeUnmount(() => {
           </div>
         </section>
 
-        <template v-else>
-          <section class="editor-panel panel">
+        <div
+          v-else
+          ref="queryArea"
+          class="query-workspace"
+        >
+          <section
+            class="editor-panel panel"
+            :style="{ height: editorHeight + 'px' }"
+          >
             <div
               class="query-tabs"
               role="tablist"
@@ -1936,6 +1969,19 @@ onBeforeUnmount(() => {
               @run-script="runScript"
             />
           </section>
+          <WorkspaceSplitter
+            v-model="editorPercent"
+            class="editor-splitter"
+            orientation="horizontal"
+            :label="t('layout.editorResize')"
+            unit="%"
+            :step="2"
+            :min="editorMin"
+            :max="editorMax"
+            :reset-value="50"
+            :pixels-per-unit="usableHeight / 100"
+            @change="saveLayout"
+          />
           <section class="results-panel panel">
             <header class="panel-tabs">
               <button
@@ -2073,7 +2119,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </section>
-        </template>
+        </div>
       </template>
       <div
         v-for="state in databaseStates"

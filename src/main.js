@@ -20,3 +20,4 @@ registerSW({
 createApp(App).mount('#app');
 import './workspace.css';
 import './connections.css';
+import './splitters.css';
