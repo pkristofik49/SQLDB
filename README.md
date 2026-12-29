@@ -388,6 +388,11 @@ pro **světlý / tmavý režim**. Změny jsou okamžité a nevyžadují nové da
 připojení. Volby se ukládají do `localStorage` jako `sqldb-locale` a
 `sqldb-theme` a fungují i offline. Výchozí nastavení je čeština a tmavý vzhled.
 
+V nabídce **Zvýraznění syntaxe SQL** s ikonou palety můžete vybrat **Výchozí
+světlé** nebo **Výchozí tmavé** nezávisle na vzhledu aplikace. Barvy včetně
+pozadí se změní v SQL editoru, definicích i aktivitě databáze. Volba **Podle
+režimu** zachovává původní chování. Výběr se ukládá do `sqldb-syntax-theme`.
+
 Texty aplikace jsou v samostatných souborech **`shared/locales/cs.json`** a
 **`shared/locales/en.json`** se shodnými klíči. Překlady podporují parametry
 jako `{name}` a `{count}`. Společná logika je v `shared/i18n.js`, předvolby

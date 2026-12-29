@@ -18,6 +18,12 @@
   --green: var(--theme-accent-a4e7bd, #a4e7bd);
   --mono: 'IBM Plex Mono', Consolas, monospace;
   --sql-font-size: 14px;
+  --sql-scheme: dark;
+  --sql-background: #111a15;
+  --sql-editor-background: #111a15;
+  --sql-gutter: #698775;
+  --sql-caret: #c5ecd0;
+  --sql-selection: #8fcaa335;
   --sql-text: #e3eaf2;
   --sql-keyword: #cb9cff;
   --sql-function: #ffd166;
@@ -964,7 +970,8 @@ h1 {
   max-height: 440px;
   resize: vertical;
   overflow: hidden;
-  background: var(--theme-surface-111a15, #111a15);
+  color-scheme: var(--sql-scheme);
+  background: var(--sql-editor-background);
   display: flex;
   position: relative;
   padding-bottom: 27px;
@@ -980,10 +987,10 @@ h1 {
   padding: 18px 14px 18px 0;
   flex-shrink: 0;
   text-align: right;
-  color: var(--theme-ink-4d6353, #4d6353);
+  color: var(--sql-gutter);
   overflow: hidden;
   user-select: none;
-  background: var(--theme-surface-111a15, #111a15);
+  background: var(--sql-editor-background);
 }
 .code-container {
   position: relative;
@@ -1020,11 +1027,11 @@ h1 {
   resize: none;
   background: transparent;
   color: transparent;
-  caret-color: var(--theme-ink-c5ecd0, #c5ecd0);
+  caret-color: var(--sql-caret);
   -webkit-text-fill-color: transparent;
 }
 .code-input::selection {
-  background: var(--theme-surface-8fcaa335, #8fcaa335);
+  background: var(--sql-selection);
 }
 .syntax-keyword {
   color: var(--sql-keyword);
@@ -1512,7 +1519,8 @@ h1 {
   position: relative;
   flex: 1;
   padding: 25px;
-  background: var(--theme-surface-111a15, #111a15);
+  color-scheme: var(--sql-scheme);
+  background: var(--sql-background);
 }
 .definition-view > .button {
   position: sticky;

@@ -2,6 +2,7 @@
 import {
   Sun,
   Moon,
+  Palette,
   Languages,
   Database,
   Plus,
@@ -57,6 +58,7 @@ defineProps({ name: String, size: { type: Number, default: 18 } });
 const icons = {
   Sun,
   Moon,
+  Palette,
   Languages,
   Database,
   Plus,

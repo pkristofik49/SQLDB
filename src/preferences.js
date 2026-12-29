@@ -11,6 +11,9 @@ function read(key, fallback, allowed) {
 }
 export const locale = ref(read('sqldb-locale', 'cs', ['cs', 'en']));
 export const theme = ref(read('sqldb-theme', 'dark', ['dark', 'light']));
+export const syntaxTheme = ref(
+  read('sqldb-syntax-theme', 'auto', ['auto', 'light', 'dark']),
+);
 export const t = (key, params) => translate(locale.value, key, params);
 export const messageText = (value) => translateMessage(locale.value, value);
 watch(
@@ -23,6 +26,17 @@ watch(
       ?.setAttribute('content', t('app.description'));
     try {
       localStorage.setItem('sqldb-locale', value);
+    } catch {}
+  },
+  { immediate: true, flush: 'sync' },
+);
+watch(
+  [syntaxTheme, theme],
+  ([palette, mode]) => {
+    document.documentElement.dataset.syntax =
+      palette === 'auto' ? mode : palette;
+    try {
+      localStorage.setItem('sqldb-syntax-theme', palette);
     } catch {}
   },
   { immediate: true, flush: 'sync' },

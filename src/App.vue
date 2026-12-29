@@ -1,5 +1,5 @@
 <script setup>
-import { t, locale, theme, messageText } from './preferences';
+import { t, locale, theme, syntaxTheme, messageText } from './preferences';
 import {
   ref,
   computed,
@@ -1476,8 +1476,26 @@ onBeforeUnmount(() => {
               >
                 <option value="cs">{{ t('settings.czechName') }}</option>
                 <option value="en">{{ t('settings.englishName') }}</option>
-              </select></label
-            ><button
+              </select>
+            </label>
+            <label
+              class="syntax-control"
+              :title="t('settings.syntax')"
+            >
+              <Icon
+                name="Palette"
+                :size="16"
+              />
+              <select
+                v-model="syntaxTheme"
+                :aria-label="t('settings.syntax')"
+              >
+                <option value="auto">{{ t('settings.syntaxAuto') }}</option>
+                <option value="light">{{ t('settings.syntaxLight') }}</option>
+                <option value="dark">{{ t('settings.syntaxDark') }}</option>
+              </select>
+            </label>
+            <button
               class="icon-button theme-toggle"
               :aria-label="
                 t(theme === 'dark' ? 'settings.light' : 'settings.dark')

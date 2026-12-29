@@ -1,5 +1,57 @@
 import { test, expect } from './fixtures';
 
+test('SQL palette is independent of the app theme', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const menu = page.getByRole('combobox', { name: 'Zvýraznění syntaxe SQL' });
+  const toggle = page.locator('.theme-toggle');
+  const editor = page.locator('.code-input');
+  const palette = () =>
+    page.evaluate(() => {
+      const style = (selector) =>
+        getComputedStyle(document.querySelector(selector));
+      return {
+        keyword: style('.code-highlight .syntax-keyword').color,
+        background: style('.editor-body').backgroundColor,
+        text: style('.code-highlight').color,
+        gutter: style('.line-numbers').color,
+        caret: style('.code-input').caretColor,
+      };
+    });
+  const sql = 'SELECT 17 AS example;';
+  await editor.fill(sql);
+  await expect(menu).toHaveValue('auto');
+  const dark = await palette();
+  await menu.selectOption('light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  const light = await palette();
+  expect(light.keyword).not.toBe(dark.keyword);
+  expect(light.background).not.toBe(dark.background);
+  await toggle.click();
+  expect(await palette()).toEqual(light);
+  await menu.selectOption('dark');
+  expect(await palette()).toEqual(dark);
+  await expect(editor).toHaveValue(sql);
+  await page.reload();
+  await expect(menu).toHaveValue('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(editor).toHaveValue(sql);
+  expect(await palette()).toEqual(dark);
+  await page.getByRole('button', { name: 'customers', exact: true }).click();
+  await expect(page.locator('.structure-table')).toBeVisible();
+  await page.getByRole('button', { name: 'Definice', exact: true }).click();
+  const definition = page.locator('.definition-view .syntax-keyword').first();
+  await expect(definition).toHaveCSS('color', dark.keyword);
+  await expect(
+    page.locator('.query-activity-sql .syntax-keyword').first(),
+  ).toHaveCSS('color', dark.keyword);
+  await page.screenshot({ path: 'test-results/light-with-dark-sql.png' });
+  await menu.selectOption('auto');
+  await expect(definition).toHaveCSS('color', light.keyword);
+  await toggle.click();
+  await expect(definition).toHaveCSS('color', dark.keyword);
+});
+
 test('SQL token colors differ in both themes', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
@@ -195,7 +247,13 @@ test(
     await expect(page.locator('.offline-banner')).toContainText(
       'You are offline.',
     );
+    const syntax = page.getByRole('combobox', {
+      name: 'SQL syntax highlighting',
+    });
+    await expect(syntax).toBeInViewport();
+    await syntax.selectOption('light');
     await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-syntax', 'light');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page
       .getByRole('combobox', { name: 'Language', exact: true })

@@ -49,6 +49,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.query-activity-sql code,
+.activity-entry-sql code {
+  color: var(--sql-text);
+  background: var(--sql-inline-background, transparent);
+  padding-inline: var(--sql-inline-padding, 0);
+  border-radius: 3px;
+}
 .query-activity-sql:disabled {
   opacity: 1;
   cursor: default;
@@ -320,6 +327,11 @@
   overflow: auto;
   max-height: 48dvh;
   font: 11px/1.9 var(--mono);
+}
+.activity-detail-code {
+  color-scheme: var(--sql-scheme);
+  color: var(--sql-text);
+  background: var(--sql-background);
 }
 .query-activity-modal h3 {
   margin-top: 20px;

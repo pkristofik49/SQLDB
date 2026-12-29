@@ -6,18 +6,23 @@
   padding-right: 12px;
   border-right: 1px solid var(--line);
 }
-.language-control {
+.language-control,
+.syntax-control {
   display: flex;
   align-items: center;
   gap: 6px;
   color: var(--muted);
 }
-.language-control select {
+.language-control select,
+.syntax-control select {
   font-size: 10px;
   padding: 5px 6px;
   max-width: 95px;
   background: var(--panel);
   border-color: var(--line);
+}
+.syntax-control select {
+  max-width: 124px;
 }
 .theme-toggle {
   color: var(--muted);
@@ -89,6 +94,23 @@
   font-size: 9px;
 }
 @media (max-width: 900px) {
+  .syntax-control {
+    position: relative;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 5px;
+  }
+  .syntax-control select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+  .syntax-control:focus-within {
+    outline: 2px solid var(--green);
+  }
   .topbar-right {
     gap: 9px;
   }
@@ -132,9 +154,25 @@
 :root[data-theme='light'] .panel {
   background: #fff;
 }
-:root[data-theme='light'] .editor-body,
-:root[data-theme='light'] .line-numbers {
-  background: #fbfdfb;
+:root[data-syntax='light'] {
+  --sql-scheme: light;
+  --sql-background: #f5f7f6;
+  --sql-editor-background: #fbfdfb;
+  --sql-gutter: #617767;
+  --sql-caret: #1e472a;
+  --sql-selection: #3e5f4935;
+  --sql-text: #222b38;
+  --sql-keyword: #183fc4;
+  --sql-function: #984100;
+  --sql-type: #006d65;
+  --sql-string: #a51f49;
+  --sql-number: #7728ac;
+  --sql-comment: #52695e;
+}
+:root[data-theme='light'][data-syntax='dark'],
+:root[data-theme='dark'][data-syntax='light'] {
+  --sql-inline-background: var(--sql-background);
+  --sql-inline-padding: 5px;
 }
 :root[data-theme='light'] .table-scroll {
   background: #fff;
@@ -290,16 +328,6 @@
   --theme-ink-91ac98: #445548;
   --theme-ink-dfa878: #6a4424;
   --theme-surface-111a15: #f5f7f6;
-  --theme-ink-4d6353: #617767;
-  --sql-text: #222b38;
-  --sql-keyword: #183fc4;
-  --sql-function: #984100;
-  --sql-type: #006d65;
-  --sql-string: #a51f49;
-  --sql-number: #7728ac;
-  --sql-comment: #52695e;
-  --theme-ink-c5ecd0: #1e472a;
-  --theme-surface-8fcaa335: #3e5f4935;
   --theme-ink-637c6c: #596a5f;
   --theme-surface-121c16: #f4f7f5;
   --theme-border-223026: #d2dad4;
