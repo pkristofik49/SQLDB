@@ -1,5 +1,47 @@
 import { test, expect } from './fixtures';
 
+test('SQL token colors differ in both themes', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const sql = [
+    'PROCEDURE REMOVE(num_log IN NUMBER) ;',
+    'FUNCTION get_label(p_id IN NUMBER) RETURN VARCHAR2 IS',
+    'BEGIN',
+    "  RETURN UPPER('Log') || (p_id + 42); -- Example",
+    'END;',
+  ].join('\n');
+  const editor = page.locator('.code-input');
+  const code = page.locator('.code-highlight');
+  await editor.fill(sql);
+  await expect(code.locator('.syntax-function').first()).toHaveText('REMOVE');
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light') await page.locator('.theme-toggle').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await page.evaluate(() => document.fonts.ready);
+    const palette = await code.evaluate((el) => {
+      const colors = [getComputedStyle(el).color];
+      for (const kind of [
+        'keyword',
+        'function',
+        'type',
+        'string',
+        'number',
+        'comment',
+      ])
+        colors.push(
+          getComputedStyle(el.querySelector('.syntax-' + kind)).color,
+        );
+      return colors;
+    });
+    expect(new Set(palette).size).toBe(palette.length);
+    await expect(editor).toHaveValue(sql);
+    await expect(code).toHaveText(sql);
+    await page.locator('.editor-body').screenshot({
+      path: 'test-results/sql-colors-' + theme + '.png',
+    });
+  }
+});
+
 test(
   'language and theme switch instantly, persist ' +
     'and preserve SQL ' +

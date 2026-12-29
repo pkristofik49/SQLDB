@@ -18,11 +18,16 @@ const keywords = new Set(
     'RESTRICT_REFERENCES AUTONOMOUS_TRANSACTION RECORD VARRAY ' +
     'ARRAY SUBTYPE OBJECT UNDER MEMBER STATIC MAP CONSTRUCTOR ' +
     'OVERRIDING FINAL INSTANTIABLE NOTFOUND FOUND ISOPEN ROWCOUNT ' +
-    'ROWTYPE NUMBER NUMERIC DECIMAL INTEGER INT PLS_INTEGER ' +
+    'ROWTYPE'
+  ).split(/\s+/),
+);
+const types = new Set(
+  (
+    'NUMBER NUMERIC DECIMAL INTEGER INT PLS_INTEGER ' +
     'BINARY_INTEGER SIMPLE_INTEGER FLOAT BINARY_FLOAT ' +
     'BINARY_DOUBLE VARCHAR VARCHAR2 NVARCHAR2 CHAR NCHAR BOOLEAN ' +
     'DATE TIMESTAMP INTERVAL CLOB NCLOB BLOB RAW LONG NATURAL ' +
-    'POSITIVE'
+    'POSITIVE SMALLINT BIGINT REAL TEXT BYTEA BOOL TIMESTAMPTZ UUID'
   ).split(/\s+/),
 );
 const functions = new Set(
@@ -56,10 +61,25 @@ export function highlightSql(source = '') {
     number = /(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?[fFdD]?/y;
   const alternative = /(?:nq|q)'/iy,
     space = /\s+/y,
+    qualifier = /\s*\./y,
     dollar = /\$(?:[A-Za-z_]\w*)?\$/y;
   function match(expression, index) {
     expression.lastIndex = index;
     return expression.exec(text)?.[0];
+  }
+  // Keep the declaration context across whitespace, comments and schema dots.
+  let routineName = false;
+  function identifierStyle(upper, end) {
+    if (routineName) {
+      if (match(qualifier, end)) return '';
+      routineName = false;
+      return 'function';
+    }
+    if (upper === 'PROCEDURE' || upper === 'FUNCTION') routineName = true;
+    if (keywords.has(upper)) return 'keyword';
+    if (types.has(upper)) return 'type';
+    if (functions.has(upper)) return 'function';
+    return '';
   }
   for (let i = 0; i < text.length;) {
     const start = i,
@@ -118,25 +138,25 @@ export function highlightSql(source = '') {
           }
           i++;
         }
-        style = 'string';
+        style =
+          char === '"' && routineName ? identifierStyle(null, i) : 'string';
       } else {
         const identifier = match(word, i),
           numeric = !identifier && match(number, i),
           whitespace = !identifier && !numeric && match(space, i);
         if (identifier) {
           i += identifier.length;
-          const upper = identifier.toUpperCase();
-          style = keywords.has(upper)
-            ? 'keyword'
-            : functions.has(upper)
-              ? 'function'
-              : '';
+          style = identifierStyle(identifier.toUpperCase(), i);
         } else if (numeric) {
           i += numeric.length;
           style = 'number';
-        } else i += whitespace?.length || 1;
+        } else {
+          if (!whitespace && char !== '.') routineName = false;
+          i += whitespace?.length || 1;
+        }
       }
     }
+    if (style === 'number' || style === 'string') routineName = false;
     const safe = escapeHtml(text.slice(start, i));
     parts.push(style ? `<span class="syntax-${style}">${safe}</span>` : safe);
   }

@@ -18,6 +18,13 @@
   --green: var(--theme-accent-a4e7bd, #a4e7bd);
   --mono: 'IBM Plex Mono', Consolas, monospace;
   --sql-font-size: 14px;
+  --sql-text: #e3eaf2;
+  --sql-keyword: #cb9cff;
+  --sql-function: #ffd166;
+  --sql-type: #46e1d0;
+  --sql-string: #ace582;
+  --sql-number: #ff9a80;
+  --sql-comment: #91a69f;
   color-scheme: dark;
 }
 * {
@@ -1001,7 +1008,7 @@ h1 {
 }
 .code-highlight {
   pointer-events: none;
-  color: var(--theme-ink-d0dfce, #d0dfce);
+  color: var(--sql-text);
   scrollbar-width: none;
 }
 .code-highlight::-webkit-scrollbar {
@@ -1020,20 +1027,25 @@ h1 {
   background: var(--theme-surface-8fcaa335, #8fcaa335);
 }
 .syntax-keyword {
-  color: var(--theme-ink-a6dcb4, #a6dcb4);
+  color: var(--sql-keyword);
+  font-weight: 600;
+}
+.syntax-type {
+  color: var(--sql-type);
 }
 .syntax-comment {
-  color: var(--theme-ink-5f7c66, #5f7c66);
+  color: var(--sql-comment);
   font-style: italic;
 }
 .syntax-string {
-  color: var(--theme-ink-d6b888, #d6b888);
+  color: var(--sql-string);
 }
 .syntax-number {
-  color: var(--theme-ink-d2ae88, #d2ae88);
+  color: var(--sql-number);
 }
 .syntax-function {
-  color: var(--theme-ink-8fbdce, #8fbdce);
+  color: var(--sql-function);
+  font-weight: 500;
 }
 .editor-cursor {
   position: absolute;
@@ -1510,7 +1522,7 @@ h1 {
   border: 1px solid var(--theme-border-3e5745, #3e5745);
 }
 .definition-view pre {
-  color: var(--theme-ink-b3d2bc, #b3d2bc);
+  color: var(--sql-text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   padding-top: 5px;

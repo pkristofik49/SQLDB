@@ -34,8 +34,6 @@ END example;\n/`;
       'PACKAGE',
       'BODY',
       'PROCEDURE',
-      'NUMBER',
-      'VARCHAR2',
       'LOOP',
       'IF',
       'EXCEPTION',
@@ -44,6 +42,8 @@ END example;\n/`;
       assert.ok(
         html.includes(`<span class="syntax-keyword">${keyword}</span>`),
       );
+    for (const type of ['NUMBER', 'VARCHAR2'])
+      assert.ok(html.includes(`<span class="syntax-type">${type}</span>`));
     assert.ok(html.includes('<span class="syntax-function">PUT_LINE</span>'));
     assert.ok(
       html.includes('<span class="syntax-comment">-- Read a name</span>'),
@@ -51,6 +51,28 @@ END example;\n/`;
     assert.ok(html.includes('<span class="syntax-number">100</span>'));
   },
 );
+
+test('routine names stand out from keywords, types and parameters', () => {
+  const sql = 'PROCEDURE REMOVE(num_log IN NUMBER) ;';
+  assert.equal(
+    highlightSql(sql),
+    [
+      '<span class="syntax-keyword">PROCEDURE</span> ',
+      '<span class="syntax-function">REMOVE</span>(num_log ',
+      '<span class="syntax-keyword">IN</span> ',
+      '<span class="syntax-type">NUMBER</span>) ;',
+    ].join(''),
+  );
+  const header = 'function /* note */ "APP" . "Get<item>" return varchar2';
+  const html = highlightSql(header);
+  assert.equal(plain(html), header);
+  assert.match(html, /syntax-function">&quot;Get&lt;item&gt;&quot;<\/span>/);
+  assert.match(html, /syntax-type">varchar2<\/span>/);
+  assert.doesNotMatch(
+    highlightSql("SELECT 'PROCEDURE REMOVE'; -- FUNCTION x"),
+    /syntax-function/,
+  );
+});
 
 test(
   'Oracle alternative quotes keep apostrophes, ' +
