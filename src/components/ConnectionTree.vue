@@ -1,17 +1,19 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { t } from '../preferences';
 import Icon from './AppIcon.vue';
-import { databaseAddress } from '../connection-tree';
-defineProps({
+import { databaseAddress, databaseFolders } from '../connection-tree';
+const props = defineProps({
   groups: Array,
   states: Map,
   activeId: String,
   connecting: String,
   manage: Boolean,
   busy: Function,
+  folders: { type: Array, default: () => [] },
+  moving: Boolean,
 });
-defineEmits([
+const emit = defineEmits([
   'connect',
   'edit-database',
   'add-user',
@@ -19,40 +21,53 @@ defineEmits([
   'remove-database',
   'remove-user',
   'add-proxies',
+  'edit-folder',
+  'remove-folder',
+  'add-database',
+  'move-database',
 ]);
+const tree = computed(() => databaseFolders(props.folders, props.groups));
 const collapsed = ref(new Set());
 function toggle(id) {
   const next = new Set(collapsed.value);
   next.has(id) ? next.delete(id) : next.add(id);
   collapsed.value = next;
 }
+function addDatabase(folder) {
+  const next = new Set(collapsed.value);
+  next.delete(`folder:${folder.id}`);
+  collapsed.value = next;
+  emit('add-database', folder.id);
+}
 </script>
 <template>
   <div class="connection-list hierarchical-connections">
     <section
-      v-for="database in groups"
-      :key="database.id"
-      class="database-group"
-      :data-database-id="database.id"
+      v-for="folder in tree"
+      :key="folder.id || 'ungrouped'"
+      class="database-folder"
+      :data-group-id="folder.id || 'ungrouped'"
     >
-      <header class="database-group-heading">
+      <header class="database-folder-heading">
         <button
-          class="database-group-toggle"
-          :aria-expanded="!collapsed.has(database.id)"
-          @click="toggle(database.id)"
+          class="database-folder-toggle"
+          :aria-expanded="!collapsed.has('folder:' + folder.id)"
+          @click="toggle('folder:' + folder.id)"
         >
           <Icon
-            :name="collapsed.has(database.id) ? 'ChevronRight' : 'ChevronDown'"
+            :name="
+              collapsed.has('folder:' + folder.id)
+                ? 'ChevronRight'
+                : 'ChevronDown'
+            "
             :size="12"
           />
           <Icon
-            name="Database"
+            name="FolderOpen"
             :size="15"
           />
-          <span
-            ><strong>{{ database.name }}</strong
-            ><small>{{ databaseAddress(database) }}</small></span
-          >
+          <strong>{{ folder.name || t('groups.ungrouped') }}</strong>
+          <span class="small-count">{{ folder.databases.length }}</span>
         </button>
         <div
           v-if="manage"
@@ -60,128 +75,104 @@ function toggle(id) {
         >
           <button
             class="icon-button"
-            :title="t('hierarchy.userNew')"
-            :aria-label="t('hierarchy.addUserTo', { name: database.name })"
-            :disabled="!!connecting"
-            @click="$emit('add-user', database)"
+            :aria-label="
+              t('groups.addDatabaseTo', {
+                name: folder.name || t('groups.ungrouped'),
+              })
+            "
+            @click="addDatabase(folder)"
           >
             <Icon
               name="Plus"
               :size="13"
             />
           </button>
-          <button
-            class="icon-button"
-            :aria-label="t('hierarchy.editDatabase', { name: database.name })"
-            :disabled="!!connecting || database.users.some((u) => busy(u.id))"
-            @click="$emit('edit-database', database)"
-          >
-            <Icon
-              name="Pencil"
-              :size="13"
-            />
-          </button>
-          <button
-            class="icon-button danger-hover"
-            :aria-label="t('hierarchy.removeDatabase', { name: database.name })"
-            :disabled="!!connecting || database.users.some((u) => busy(u.id))"
-            @click="$emit('remove-database', database)"
-          >
-            <Icon
-              name="Trash2"
-              :size="13"
-            />
-          </button>
-        </div>
-      </header>
-      <div
-        v-if="!collapsed.has(database.id)"
-        class="database-users"
-      >
-        <p
-          v-if="!database.users.length"
-          class="hierarchy-empty"
-        >
-          {{ t('hierarchy.noUsers') }}
-        </p>
-        <div
-          v-for="user in database.users"
-          :key="user.id"
-        >
-          <div
-            class="connection-item"
-            :class="{
-              selected: activeId === user.id && states.get(user.id)?.sessionId,
-            }"
-          >
+          <template v-if="folder.id">
             <button
-              v-if="user.proxies.length"
-              class="icon-button user-proxy-toggle"
-              :aria-expanded="!collapsed.has(user.id)"
-              :aria-label="t('hierarchy.proxyToggle', { name: user.username })"
-              @click="toggle(user.id)"
+              class="icon-button"
+              :aria-label="t('groups.editNamed', { name: folder.name })"
+              @click="$emit('edit-folder', folder)"
             >
               <Icon
-                :name="collapsed.has(user.id) ? 'ChevronRight' : 'ChevronDown'"
-                :size="11"
+                name="Pencil"
+                :size="13"
               />
             </button>
             <button
-              class="connection-select"
-              :disabled="!!connecting"
-              :title="user.name"
-              @click="$emit('connect', user)"
+              class="icon-button danger-hover"
+              :aria-label="t('groups.removeNamed', { name: folder.name })"
+              @click="$emit('remove-folder', folder)"
             >
               <Icon
-                name="KeyRound"
-                :size="15"
-              />
-              <span class="connection-label"
-                ><strong>{{
-                  user.hierarchical ? user.userLabel : user.name
-                }}</strong>
-                <small
-                  >{{
-                    {
-                      oracle: 'Oracle',
-                      postgres: 'PostgreSQL',
-                      sqlite: 'SQLite',
-                    }[user.type]
-                  }}
-                  · {{ user.username || t('common.localDatabase') }}</small
-                ></span
-              >
-              <Icon
-                v-if="connecting === user.id"
-                name="LoaderCircle"
-                class="spinning"
+                name="Trash2"
                 :size="13"
               />
+            </button>
+          </template>
+        </div>
+      </header>
+      <div
+        v-if="!collapsed.has('folder:' + folder.id)"
+        class="folder-databases"
+      >
+        <p
+          v-if="!folder.databases.length"
+          class="hierarchy-empty"
+        >
+          {{ t('groups.empty') }}
+        </p>
+        <section
+          v-for="database in folder.databases"
+          :key="database.id"
+          class="database-group"
+          :data-database-id="database.id"
+        >
+          <header class="database-group-heading">
+            <button
+              class="database-group-toggle"
+              :aria-expanded="!collapsed.has(database.id)"
+              @click="toggle(database.id)"
+            >
+              <Icon
+                :name="
+                  collapsed.has(database.id) ? 'ChevronRight' : 'ChevronDown'
+                "
+                :size="12"
+              />
+              <Icon
+                name="Database"
+                :size="15"
+              />
               <span
-                v-else-if="states.get(user.id)?.sessionId"
-                class="live-dot"
-              ></span>
+                ><strong>{{ database.name }}</strong
+                ><small>{{ databaseAddress(database) }}</small></span
+              >
             </button>
             <div
               v-if="manage"
               class="hierarchy-actions"
             >
               <button
-                v-if="database.type === 'oracle'"
                 class="icon-button"
-                :aria-label="t('hierarchy.addProxies', { name: user.username })"
-                @click="$emit('add-proxies', user)"
+                :title="t('hierarchy.userNew')"
+                :aria-label="t('hierarchy.addUserTo', { name: database.name })"
+                :disabled="!!connecting"
+                @click="$emit('add-user', database)"
               >
                 <Icon
-                  name="ListTree"
+                  name="Plus"
                   :size="13"
                 />
               </button>
               <button
                 class="icon-button"
-                :disabled="busy(user.id)"
-                :aria-label="t('connections.editNamed', { name: user.name })"
-                @click="$emit('edit-user', { database, user })"
+                :aria-label="
+                  t('hierarchy.editDatabase', { name: database.name })
+                "
+                :disabled="
+                  !!connecting || database.users.some((u) => busy(u.id))
+                "
+                @click="$emit('edit-database', database)"
               >
                 <Icon
                   name="Pencil"
@@ -190,9 +181,13 @@ function toggle(id) {
               </button>
               <button
                 class="icon-button danger-hover"
-                :disabled="busy(user.id)"
-                :aria-label="t('connections.removeNamed', { name: user.name })"
-                @click="$emit('remove-user', user)"
+                :aria-label="
+                  t('hierarchy.removeDatabase', { name: database.name })
+                "
+                :disabled="
+                  !!connecting || database.users.some((u) => busy(u.id))
+                "
+                @click="$emit('remove-database', database)"
               >
                 <Icon
                   name="Trash2"
@@ -200,62 +195,210 @@ function toggle(id) {
                 />
               </button>
             </div>
-          </div>
-          <div
-            v-if="user.proxies.length && !collapsed.has(user.id)"
-            class="proxy-connections"
+          </header>
+          <label
+            v-if="manage"
+            class="database-group-assignment"
           >
-            <div
-              v-for="proxy in user.proxies"
-              :key="proxy.id"
-              class="connection-item"
-              :class="{
-                selected:
-                  activeId === proxy.id && states.get(proxy.id)?.sessionId,
-              }"
+            <span>{{ t('groups.database') }}</span>
+            <select
+              :value="database.groupId || ''"
+              :disabled="moving"
+              :aria-label="t('groups.assignDatabase', { name: database.name })"
+              @change="
+                $emit('move-database', {
+                  database,
+                  groupId: $event.target.value,
+                })
+              "
             >
-              <button
-                class="connection-select"
-                :disabled="!!connecting"
-                :title="proxy.name"
-                @click="$emit('connect', proxy)"
+              <option value="">{{ t('groups.ungrouped') }}</option>
+              <option
+                v-for="item in folders"
+                :key="item.id"
+                :value="item.id"
               >
-                <Icon
-                  name="Layers"
-                  :size="14"
-                />
-                <span class="connection-label"
-                  ><strong>{{ proxy.proxySchema }}</strong
-                  ><small>{{
-                    t('hierarchy.through', { name: user.username })
-                  }}</small></span
+                {{ item.name }}
+              </option>
+            </select>
+          </label>
+          <div
+            v-if="!collapsed.has(database.id)"
+            class="database-users"
+          >
+            <p
+              v-if="!database.users.length"
+              class="hierarchy-empty"
+            >
+              {{ t('hierarchy.noUsers') }}
+            </p>
+            <div
+              v-for="user in database.users"
+              :key="user.id"
+            >
+              <div
+                class="connection-item"
+                :class="{
+                  selected:
+                    activeId === user.id && states.get(user.id)?.sessionId,
+                }"
+              >
+                <button
+                  v-if="user.proxies.length"
+                  class="icon-button user-proxy-toggle"
+                  :aria-expanded="!collapsed.has(user.id)"
+                  :aria-label="
+                    t('hierarchy.proxyToggle', { name: user.username })
+                  "
+                  @click="toggle(user.id)"
                 >
-                <Icon
-                  v-if="connecting === proxy.id"
-                  name="LoaderCircle"
-                  class="spinning"
-                  :size="13"
-                />
-                <span
-                  v-else-if="states.get(proxy.id)?.sessionId"
-                  class="live-dot"
-                ></span>
-              </button>
-              <button
-                v-if="manage"
-                class="icon-button danger-hover"
-                :disabled="busy(proxy.id)"
-                :aria-label="t('connections.removeNamed', { name: proxy.name })"
-                @click="$emit('remove-user', proxy)"
+                  <Icon
+                    :name="
+                      collapsed.has(user.id) ? 'ChevronRight' : 'ChevronDown'
+                    "
+                    :size="11"
+                  />
+                </button>
+                <button
+                  class="connection-select"
+                  :disabled="!!connecting"
+                  :title="user.name"
+                  @click="$emit('connect', user)"
+                >
+                  <Icon
+                    name="KeyRound"
+                    :size="15"
+                  />
+                  <span class="connection-label"
+                    ><strong>{{
+                      user.hierarchical ? user.userLabel : user.name
+                    }}</strong>
+                    <small
+                      >{{
+                        {
+                          oracle: 'Oracle',
+                          postgres: 'PostgreSQL',
+                          sqlite: 'SQLite',
+                        }[user.type]
+                      }}
+                      · {{ user.username || t('common.localDatabase') }}</small
+                    ></span
+                  >
+                  <Icon
+                    v-if="connecting === user.id"
+                    name="LoaderCircle"
+                    class="spinning"
+                    :size="13"
+                  />
+                  <span
+                    v-else-if="states.get(user.id)?.sessionId"
+                    class="live-dot"
+                  ></span>
+                </button>
+                <div
+                  v-if="manage"
+                  class="hierarchy-actions"
+                >
+                  <button
+                    v-if="database.type === 'oracle'"
+                    class="icon-button"
+                    :aria-label="
+                      t('hierarchy.addProxies', { name: user.username })
+                    "
+                    @click="$emit('add-proxies', user)"
+                  >
+                    <Icon
+                      name="ListTree"
+                      :size="13"
+                    />
+                  </button>
+                  <button
+                    class="icon-button"
+                    :disabled="busy(user.id)"
+                    :aria-label="
+                      t('connections.editNamed', { name: user.name })
+                    "
+                    @click="$emit('edit-user', { database, user })"
+                  >
+                    <Icon
+                      name="Pencil"
+                      :size="13"
+                    />
+                  </button>
+                  <button
+                    class="icon-button danger-hover"
+                    :disabled="busy(user.id)"
+                    :aria-label="
+                      t('connections.removeNamed', { name: user.name })
+                    "
+                    @click="$emit('remove-user', user)"
+                  >
+                    <Icon
+                      name="Trash2"
+                      :size="13"
+                    />
+                  </button>
+                </div>
+              </div>
+              <div
+                v-if="user.proxies.length && !collapsed.has(user.id)"
+                class="proxy-connections"
               >
-                <Icon
-                  name="Trash2"
-                  :size="13"
-                />
-              </button>
+                <div
+                  v-for="proxy in user.proxies"
+                  :key="proxy.id"
+                  class="connection-item"
+                  :class="{
+                    selected:
+                      activeId === proxy.id && states.get(proxy.id)?.sessionId,
+                  }"
+                >
+                  <button
+                    class="connection-select"
+                    :disabled="!!connecting"
+                    :title="proxy.name"
+                    @click="$emit('connect', proxy)"
+                  >
+                    <Icon
+                      name="Layers"
+                      :size="14"
+                    />
+                    <span class="connection-label"
+                      ><strong>{{ proxy.proxySchema }}</strong
+                      ><small>{{
+                        t('hierarchy.through', { name: user.username })
+                      }}</small></span
+                    >
+                    <Icon
+                      v-if="connecting === proxy.id"
+                      name="LoaderCircle"
+                      class="spinning"
+                      :size="13"
+                    />
+                    <span
+                      v-else-if="states.get(proxy.id)?.sessionId"
+                      class="live-dot"
+                    ></span>
+                  </button>
+                  <button
+                    v-if="manage"
+                    class="icon-button danger-hover"
+                    :disabled="busy(proxy.id)"
+                    :aria-label="
+                      t('connections.removeNamed', { name: proxy.name })
+                    "
+                    @click="$emit('remove-user', proxy)"
+                  >
+                    <Icon
+                      name="Trash2"
+                      :size="13"
+                    />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
       </div>
     </section>
   </div>

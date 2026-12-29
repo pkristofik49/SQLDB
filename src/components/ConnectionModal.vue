@@ -9,6 +9,8 @@ const props = defineProps({
   profile: Object,
   database: Object,
   mode: { type: String, default: 'connection' },
+  folders: { type: Array, default: () => [] },
+  defaultGroupId: { type: String, default: null },
 });
 const emit = defineEmits(['close', 'saved']);
 const labels = computed(() =>
@@ -47,6 +49,7 @@ const form = ref({
   oracleConnectionType: 'basic',
   oracleTnsAlias: '',
   oracleConfigDir: '',
+  groupId: props.defaultGroupId,
   ...props.database,
   ...(props.mode === 'user' ? { name: '', username: '' } : {}),
   ...props.profile,
@@ -150,6 +153,24 @@ async function save() {
           maxlength="80"
           autofocus
       /></label>
+      <label
+        v-if="mode === 'database'"
+        class="field"
+        >{{ t('groups.database') }}
+        <select
+          v-model="form.groupId"
+          :aria-label="t('groups.database')"
+        >
+          <option :value="null">{{ t('groups.ungrouped') }}</option>
+          <option
+            v-for="folder in folders"
+            :key="folder.id"
+            :value="folder.id"
+          >
+            {{ folder.name }}
+          </option>
+        </select>
+      </label>
       <span
         v-if="mode !== 'user'"
         class="field-label"

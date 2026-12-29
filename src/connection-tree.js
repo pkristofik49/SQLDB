@@ -21,3 +21,19 @@ export function databaseAddress(profile) {
   if (isOracleTns(profile)) return `TNS: ${profile.oracleTnsAlias}`;
   return `${profile.host}:${profile.port}/${profile.database}`;
 }
+
+export function databaseFolders(folders, databases) {
+  const known = new Set(folders.map((folder) => folder.id));
+  return [
+    ...folders.map((folder) => ({
+      ...folder,
+      databases: databases.filter((database) => database.groupId === folder.id),
+    })),
+    {
+      id: null,
+      databases: databases.filter(
+        (database) => !database.groupId || !known.has(database.groupId),
+      ),
+    },
+  ];
+}

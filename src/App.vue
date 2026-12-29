@@ -12,6 +12,7 @@ import Icon from './components/AppIcon.vue';
 import ConnectionModal from './components/ConnectionModal.vue';
 import ConnectionTree from './components/ConnectionTree.vue';
 import ProxyModal from './components/ProxyModal.vue';
+import DatabaseGroupModal from './components/DatabaseGroupModal.vue';
 import { connectionTree, databaseAddress } from './connection-tree';
 import SqlEditor from './components/SqlEditor.vue';
 import DataGrid from './components/DataGrid.vue';
@@ -33,6 +34,7 @@ import { statementAtCursor, statementsFromCursorLine } from './sql-statements';
 
 const connections = ref([]),
   catalog = ref([]),
+  folders = ref([]),
   active = ref(null),
   history = ref([]);
 const initializing = ref(true),
@@ -43,6 +45,10 @@ const modalOpen = ref(false),
   hierarchyMode = ref('connection'),
   editDatabase = ref(null),
   proxyUser = ref(null),
+  folderModalOpen = ref(false),
+  editFolder = ref(null),
+  newDatabaseGroupId = ref(null),
+  movingDatabase = ref(false),
   editProfile = ref(null),
   passwordDialog = ref(null),
   password = ref(''),
@@ -230,12 +236,53 @@ function newConnection(profile = null) {
   modalOpen.value = true;
 }
 function hierarchyModal(mode, database = null, profile = null) {
+  newDatabaseGroupId.value = null;
   sideMode.value = 'connections';
   sidebarOpen.value = true;
   hierarchyMode.value = mode;
   editDatabase.value = database;
   editProfile.value = profile;
   modalOpen.value = true;
+}
+function newDatabaseInGroup(groupId) {
+  hierarchyModal('database');
+  newDatabaseGroupId.value = groupId;
+}
+function openFolder(group = null) {
+  sideMode.value = 'connections';
+  sidebarOpen.value = true;
+  editFolder.value = group;
+  folderModalOpen.value = true;
+}
+async function folderSaved() {
+  folderModalOpen.value = false;
+  await reloadConnections();
+  notify('groups.saved');
+}
+async function removeFolder(group) {
+  if (!confirm(t('groups.removeConfirm', { name: group.name }))) return;
+  try {
+    await api(`/database-groups/${group.id}`, { method: 'DELETE' });
+    await reloadConnections();
+    notify('groups.removed');
+  } catch (cause) {
+    error.value = cause.message;
+  }
+}
+async function moveDatabase({ database, groupId }) {
+  movingDatabase.value = true;
+  try {
+    await api(`/databases/${database.id}/group`, {
+      method: 'PATCH',
+      body: { groupId: groupId || null },
+    });
+    await reloadConnections();
+    notify('groups.moved');
+  } catch (cause) {
+    error.value = cause.message;
+  } finally {
+    movingDatabase.value = false;
+  }
 }
 function isFamilyBusy(id) {
   return (
@@ -246,9 +293,10 @@ function isFamilyBusy(id) {
   );
 }
 async function reloadConnections(affectedIds = []) {
-  [connections.value, catalog.value] = await Promise.all([
+  [connections.value, catalog.value, folders.value] = await Promise.all([
     api('/connections'),
     api('/databases'),
+    api('/database-groups'),
   ]);
   for (const id of affectedIds) invalidateConnection(id);
   for (const item of tabs.value) {
@@ -866,11 +914,13 @@ onMounted(async () => {
   window.addEventListener('sqldb-update', updateEvent);
   window.addEventListener('keydown', globalKey);
   try {
-    [connections.value, history.value, catalog.value] = await Promise.all([
-      api('/connections'),
-      api('/history'),
-      api('/databases'),
-    ]);
+    [connections.value, history.value, catalog.value, folders.value] =
+      await Promise.all([
+        api('/connections'),
+        api('/history'),
+        api('/databases'),
+        api('/database-groups'),
+      ]);
     const restored = tab.value;
     const demo = connections.value.find(
       (profile) => profile.id === 'demo-sqlite',
@@ -1034,18 +1084,31 @@ onBeforeUnmount(() => {
           />
         </button>
       </div>
-      <button
-        class="button secondary new-database-button"
-        :disabled="!!connecting"
-        @click="hierarchyModal('database')"
-      >
-        <Icon
-          name="Plus"
-          :size="14"
-        />{{ t('hierarchy.databaseNew') }}
-      </button>
+      <div class="connection-create-actions">
+        <button
+          class="button secondary new-database-button"
+          :disabled="!!connecting"
+          @click="hierarchyModal('database')"
+        >
+          <Icon
+            name="Plus"
+            :size="14"
+          />{{ t('hierarchy.databaseNew') }}
+        </button>
+        <button
+          class="button secondary"
+          @click="openFolder()"
+        >
+          <Icon
+            name="FolderOpen"
+            :size="14"
+          />{{ t('groups.new') }}
+        </button>
+      </div>
       <ConnectionTree
         :groups="connectionGroups"
+        :folders="folders"
+        :moving="movingDatabase"
         :states="databases"
         :active-id="active?.id"
         :connecting="connecting"
@@ -1060,6 +1123,10 @@ onBeforeUnmount(() => {
         @remove-database="removeDatabase"
         @remove-user="removeConnection"
         @add-proxies="(item) => (proxyUser = item)"
+        @edit-folder="openFolder"
+        @remove-folder="removeFolder"
+        @add-database="newDatabaseInGroup"
+        @move-database="moveDatabase"
       />
       <button
         class="add-connection"
@@ -2095,8 +2162,16 @@ onBeforeUnmount(() => {
       :profile="editProfile"
       :database="editDatabase"
       :mode="hierarchyMode"
+      :folders="folders"
+      :default-group-id="newDatabaseGroupId"
       @close="modalOpen = false"
       @saved="saved"
+    />
+    <DatabaseGroupModal
+      v-if="folderModalOpen"
+      :group="editFolder"
+      @close="folderModalOpen = false"
+      @saved="folderSaved"
     />
     <ProxyModal
       v-if="proxyUser"

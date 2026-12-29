@@ -7,6 +7,19 @@ export function closeRelated(store, sessions, id) {
   return ids;
 }
 export function registerHierarchy(app, store, sessions) {
+  app.get('/api/database-groups', (req, res) => res.json(store.listGroups()));
+  app.post('/api/database-groups', (req, res) =>
+    res.status(201).json(store.saveGroup(req.body)),
+  );
+  app.put('/api/database-groups/:id', (req, res) =>
+    res.json(store.saveGroup(req.body, req.params.id, true)),
+  );
+  app.delete('/api/database-groups/:id', (req, res) =>
+    res.json(store.removeGroup(req.params.id)),
+  );
+  app.patch('/api/databases/:id/group', (req, res) =>
+    res.json(store.moveDatabase(req.params.id, req.body.groupId)),
+  );
   app.get('/api/databases', (req, res) => res.json(store.listDatabases()));
   app.post('/api/databases', (req, res) =>
     res.status(201).json(store.saveDatabase(req.body)),

@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createCredentialVault, sameCredentialTarget } from './credentials.js';
 import { validTnsAlias } from '../shared/oracle-settings.js';
+import { createDatabaseGroups } from './database-groups.js';
 import {
   createConnectionHierarchy,
   endpoint,
@@ -35,12 +36,14 @@ export function createStore(directory = dataDir) {
   );
   const vault = createCredentialVault(directory);
   const hierarchy = createConnectionHierarchy(db);
+  const groups = createDatabaseGroups(db, hierarchy);
   const publicProfile = (row) =>
     row ? hierarchy.resolve(JSON.parse(row.profile)) : null;
   const selectProfiles = 'SELECT c.profile FROM connections c';
   const get = (id) =>
     publicProfile(db.prepare(`${selectProfiles} WHERE c.id=?`).get(id));
   const store = {
+    ...groups,
     list: () =>
       db.prepare(`${selectProfiles} ORDER BY c.rowid`).all().map(publicProfile),
     get,
@@ -155,15 +158,25 @@ export function createStore(directory = dataDir) {
         id,
       );
       const previous = hierarchy.database(id);
-      const affectedIds = hierarchy.databaseIds(id);
-      if (previous && previous.type !== profile.type && affectedIds.length)
+      const ids = hierarchy.databaseIds(id);
+      if (previous && previous.type !== profile.type && ids.length)
         throw hierarchyError('hierarchy.typeLocked');
       const database = {
         id,
         name: profile.name,
         ...endpoint(profile),
         color: profile.color,
+        groupId: groups.validateGroupId(
+          input.groupId === undefined ? previous?.groupId : input.groupId,
+        ),
       };
+      const onlyGroupChanged =
+        previous &&
+        previous.name === database.name &&
+        previous.color === database.color &&
+        JSON.stringify(endpoint(previous)) ===
+          JSON.stringify(endpoint(database));
+      const affectedIds = onlyGroupChanged ? [] : ids;
       db.exec('BEGIN');
       try {
         hierarchy.writeDatabase(database);

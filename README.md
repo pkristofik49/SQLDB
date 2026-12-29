@@ -130,7 +130,21 @@ se u něj nezobrazují.
 
 ## Databáze, uživatelé a proxy schémata
 
-Správa připojení používá strom se třemi úrovněmi:
+Databáze lze uspořádat do vlastních pojmenovaných skupin. Tlačítkem **Nová
+skupina** vytvořte složku. Ve **Správě připojení** použijte u databáze výběr
+**Skupina databáze**; skupinu lze vybrat také při vytváření nebo úpravě
+databáze. Tlačítko `+` u skupiny připraví novou databázi rovnou v této skupině.
+Skupiny lze přejmenovat, rozbalit, sbalit a odstranit. Jedna databáze patří do
+jedné skupiny; nepřiřazené jsou v **Bez skupiny**.
+
+Odstranění skupiny zachová její databáze, uživatele i uložená hesla a přesune
+databáze do **Bez skupiny**. Přesun ani přejmenování skupiny neukončuje živá
+spojení a nemění vazby SQL záložek. Skupiny a přiřazení se ukládají do lokálního
+katalogu a zůstávají zachované po obnovení aplikace. API skupin je dostupné na
+`/api/database-groups`, přesun databáze přes `PATCH /api/databases/:id/group` s
+tělem `{ "groupId": "id-skupiny" }`, případně `{ "groupId": null }`.
+
+Uvnitř skupiny má správa připojení tři úrovně:
 
 1. **Databáze** má vlastní název, typ, server a port, databázi / service name,
    SSL nebo TCPS a u Oracle také režim Thin / Thick a cestu ke klientovi. SQLite
