@@ -1534,25 +1534,26 @@ h1 {
   color: var(--theme-ink-c6b682, #c6b682);
 }
 .definition-view {
-  overflow: auto;
-  position: relative;
+  display: flex;
+  flex-direction: column;
   flex: 1;
-  padding: 25px;
+  min-height: 0;
   color-scheme: var(--sql-scheme);
   background: var(--sql-background);
 }
 .definition-view > .button {
-  position: sticky;
-  top: 0;
-  float: right;
+  align-self: flex-end;
+  margin: 10px 16px 0;
   background: var(--theme-surface-223628, #223628);
   border: 1px solid var(--theme-border-3e5745, #3e5745);
 }
 .definition-view pre {
+  flex: 1;
+  overflow: auto;
+  white-space: pre;
+  tab-size: 2;
   color: var(--sql-text);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  padding-top: 5px;
+  padding: 5px 25px 25px;
 }
 .definition-view code {
   font: inherit;

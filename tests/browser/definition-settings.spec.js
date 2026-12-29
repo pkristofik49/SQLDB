@@ -96,6 +96,10 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
   );
   const requests = [];
   let fail = false;
+  const viewQuery =
+    "AS SELECT 'EDITIONABLE' AS label, " +
+    Array.from({ length: 60 }, (_, i) => `col_${i}`).join(', ') +
+    ' FROM T';
   await page.route('**/api/sessions/oracle-ddl-options/details', (route) => {
     const body = route.request().postDataJSON();
     requests.push(body);
@@ -103,8 +107,7 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
       return route.fulfill({
         json: {
           definition:
-            'CREATE OR REPLACE FORCE NONEDITIONABLE VIEW V ' +
-            "AS SELECT 'EDITIONABLE' AS label FROM T",
+            'CREATE OR REPLACE FORCE NONEDITIONABLE VIEW V ' + viewQuery,
           oracleCatalog: {
             fallback: false,
             fields: [
@@ -254,10 +257,21 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
   expect(requests.at(-1).definitionOptions).not.toHaveProperty(
     'omitEditionClause',
   );
-  const expected =
-    'CREATE OR REPLACE FORCE VIEW V ' +
-    "AS SELECT 'EDITIONABLE' AS label FROM T";
+  const expected = 'CREATE OR REPLACE FORCE VIEW V ' + viewQuery;
   await expect(preview).toHaveText(expected);
+  await expect(preview).toHaveCSS('white-space', 'pre');
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const offset = await preview.evaluate((el) => {
+      el.scrollLeft = el.scrollWidth;
+      return el.scrollLeft;
+    });
+    expect(offset).toBeGreaterThan(0);
+    await expect(page.locator('.definition-view button')).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', {
       value: {
