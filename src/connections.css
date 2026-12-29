@@ -83,6 +83,13 @@
   min-width: 0;
   padding: 0 4px;
 }
+.managing .database-group-heading {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.managing .database-group-toggle {
+  flex-basis: 76px;
+}
 .database-group-toggle {
   display: flex;
   align-items: center;
@@ -112,6 +119,12 @@
   width: 24px;
   height: 24px;
   padding: 4px;
+}
+.hierarchy-actions .database-disconnect:enabled {
+  color: var(--green);
+}
+.hierarchy-actions .database-disconnect:hover:enabled {
+  color: var(--theme-ink-ec9b98, #ec9b98);
 }
 .database-users {
   margin-left: 13px;

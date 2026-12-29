@@ -3,7 +3,11 @@ import { ref, computed } from 'vue';
 import { t } from '../preferences';
 import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
-import { databaseFolders, databaseNames } from '../connection-tree';
+import {
+  databaseFolders,
+  databaseNames,
+  liveConnectionIds,
+} from '../connection-tree';
 const props = defineProps({
   groups: Array,
   states: Map,
@@ -16,6 +20,7 @@ const props = defineProps({
 });
 const emit = defineEmits([
   'connect',
+  'disconnect-database',
   'edit-database',
   'add-user',
   'edit-user',
@@ -215,11 +220,9 @@ function addDatabase(folder) {
               />
               <strong>{{ database.name }}</strong>
             </button>
-            <div
-              v-if="manage"
-              class="hierarchy-actions"
-            >
+            <div class="hierarchy-actions">
               <label
+                v-if="manage"
                 class="icon-button database-group-assignment"
                 :title="t('groups.assignDatabase', { name: database.name })"
               >
@@ -251,6 +254,7 @@ function addDatabase(folder) {
                 </select>
               </label>
               <button
+                v-if="manage"
                 class="icon-button"
                 :title="
                   t(
@@ -269,7 +273,24 @@ function addDatabase(folder) {
                 />
               </button>
               <button
+                class="icon-button database-disconnect"
+                :title="t('hierarchy.disconnectAll', { name: database.name })"
+                :aria-label="
+                  t('hierarchy.disconnectAll', { name: database.name })
+                "
+                :disabled="
+                  !!connecting || !liveConnectionIds(database, states).length
+                "
+                @click="$emit('disconnect-database', database)"
+              >
+                <Icon
+                  name="Unplug"
+                  :size="14"
+                />
+              </button>
+              <button
                 class="icon-button"
+                :title="t('hierarchy.editDatabase', { name: database.name })"
                 :aria-label="
                   t('hierarchy.editDatabase', { name: database.name })
                 "
@@ -284,6 +305,7 @@ function addDatabase(folder) {
                 />
               </button>
               <button
+                v-if="manage"
                 class="icon-button danger-hover"
                 :aria-label="
                   t('hierarchy.removeDatabase', { name: database.name })

@@ -24,6 +24,7 @@ import {
   connectionTree,
   databaseAddress,
   databaseNames,
+  liveConnectionIds,
 } from './connection-tree';
 import SqlEditor from './components/SqlEditor.vue';
 import DataGrid from './components/DataGrid.vue';
@@ -320,7 +321,7 @@ function newConnection(profile = null) {
 }
 function hierarchyModal(mode, database = null, profile = null) {
   newDatabaseGroupId.value = null;
-  sideMode.value = 'connections';
+  if (mode !== 'database' || !profile) sideMode.value = 'connections';
   sidebarOpen.value = true;
   hierarchyMode.value = mode;
   editDatabase.value = database;
@@ -640,14 +641,26 @@ async function connect(
     connecting.value = '';
   }
 }
-async function disconnect(id = active.value?.id) {
-  const state = databases.value.get(id);
-  const session = state?.sessionId;
-  invalidateConnection(id);
+async function closeSession(id) {
+  const session = databases.value.get(id)?.sessionId;
+  if (!session) return;
+  invalidateConnection(id, session);
   if (active.value?.id === id) active.value = null;
-  if (session)
-    await api(`/sessions/${session}`, { method: 'DELETE' }).catch(() => {});
+  await api(`/sessions/${session}`, { method: 'DELETE' });
+}
+async function disconnect(id = active.value?.id) {
+  await closeSession(id).catch(() => {});
   notify('connections.closed');
+}
+async function disconnectDatabase(database) {
+  const ids = liveConnectionIds(database, databases.value);
+  if (!ids.length) return;
+  const results = await Promise.allSettled(ids.map(closeSession));
+  const failed = results.filter((result) => result.status === 'rejected');
+  notify(failed.length ? 'hierarchy.disconnectFailed' : 'hierarchy.closed', {
+    name: database.name,
+    count: failed.length || ids.length,
+  });
 }
 async function refreshObjects(id = active.value?.id) {
   if (typeof id !== 'string') id = active.value?.id;
@@ -1335,6 +1348,7 @@ onBeforeUnmount(() => {
               :manage="sideMode === 'connections'"
               :busy="isFamilyBusy"
               @connect="requestConnect"
+              @disconnect-database="disconnectDatabase"
               @edit-database="(item) => hierarchyModal('database', null, item)"
               @add-user="(item) => hierarchyModal('user', item)"
               @edit-user="

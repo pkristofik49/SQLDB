@@ -120,6 +120,25 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
     }
     expect(new Set(sessions).size).toBe(2);
     await expect(group.locator('.proxy-connections .live-dot')).toHaveCount(2);
+    await group.locator('.database-group-toggle').click();
+    const disconnect = group.getByRole('button', {
+      name: `Odpojit všechna spojení k databázi ${name}`,
+    });
+    await expect(disconnect).toBeEnabled();
+    await disconnect.click();
+    await expect(disconnect).toBeDisabled();
+    await expect(page.locator('.toast-message')).toContainText(
+      'odpojeno 2 spojení',
+    );
+    for (const id of sessions) {
+      const response = await page.request.get(`/api/sessions/${id}/objects`);
+      expect(response.status()).toBe(410);
+    }
+    await expect(page.locator('.worksheet-binding')).toContainText('Odpojeno');
+    await expect(page.locator('.code-input')).toHaveValue(
+      "SELECT 'SALES' AS marker;",
+    );
+    await expect(page.locator('.connection-select .live-dot')).toHaveCount(1);
     await page.reload();
     await page
       .getByRole('button', { name: 'Správa připojení', exact: true })
@@ -161,17 +180,31 @@ test('database edits isolate sessions and SQL bindings', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
     const group = page.locator(`[data-database-id="${database.id}"]`);
-    for (const name of ['First', 'Second']) {
-      await group
-        .locator('.connection-select')
-        .filter({ hasText: name })
-        .click();
-      await expect(page.locator('.worksheet-binding')).toContainText(name);
-    }
-    await expect(group.locator('.connection-select .live-dot')).toHaveCount(2);
-    await page
-      .getByRole('button', { name: 'Správa připojení', exact: true })
-      .click();
+    const disconnect = group.locator('.database-disconnect');
+    await expect(disconnect).toBeDisabled();
+    const connectBoth = async () => {
+      for (const name of ['First', 'Second']) {
+        await group
+          .locator('.connection-select')
+          .filter({ hasText: name })
+          .click();
+        await expect(page.locator('.worksheet-binding')).toContainText(name);
+      }
+      await expect(group.locator('.connection-select .live-dot')).toHaveCount(
+        2,
+      );
+    };
+    await connectBoth();
+    await page.locator('.query-tab').first().getByRole('tab').click();
+    await expect(page.locator('.worksheet-binding')).toContainText('Demo');
+    await disconnect.click();
+    await expect(group.locator('.connection-select .live-dot')).toHaveCount(0);
+    await expect(page.locator('.worksheet-disconnect')).toBeEnabled();
+    await expect(page.locator('.worksheet-binding')).toContainText('Demo');
+    await connectBoth();
+    await group.locator('.database-group-heading').screenshot({
+      path: 'test-results/database-actions.png',
+    });
     await group
       .getByRole('button', {
         name: `Upravit databázi ${database.name}`,
@@ -184,6 +217,7 @@ test('database edits isolate sessions and SQL bindings', async ({ page }) => {
       .fill(database.name + ' renamed');
     await dialog.getByRole('button', { name: 'Uložit databázi' }).click();
     await expect(dialog).not.toBeVisible();
+    await expect(page.locator('.explorer-pane')).toBeVisible();
     await expect(group.locator('.connection-select .live-dot')).toHaveCount(0);
     await expect(page.locator('.connection-select .live-dot')).toHaveCount(1);
     await expect(page.locator('.worksheet-binding')).toContainText(

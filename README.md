@@ -568,6 +568,11 @@ spojení. Výběr jiného profilu otevře jeho vlastní SQL záložku. Přepnut�
 záložky přepne i průzkumník a zobrazenou aktivitu na její databázi. Výsledky,
 chyby a běžící dotazy zůstávají u příslušné záložky.
 
+Ikona odpojení v řádku databáze ukončí všechna její otevřená spojení v tomto
+okně SQLDB, včetně spojení přes proxy. Zastaví také probíhající dotazy. Záložky
+s rozepsaným SQL zůstanou otevřené. Ikona tužky otevře nastavení databáze přímo
+z průzkumníku.
+
 V různých databázích mohou běžet dotazy současně. V rámci jednoho spojení
 probíhá vždy jedna operace. Zavření SQL záložky neodpojí databázi; odpojení nebo
 zrušení dotazu ukončí pouze příslušné spojení.

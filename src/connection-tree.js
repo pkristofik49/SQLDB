@@ -28,6 +28,13 @@ export function databaseAddress(profile) {
   return `${profile.host}:${profile.port}/${profile.database}`;
 }
 
+export function liveConnectionIds(database, states) {
+  return database.users
+    .flatMap((user) => [user, ...user.proxies])
+    .map((account) => account.id)
+    .filter((id) => states.get(id)?.sessionId);
+}
+
 export function databaseFolders(folders, databases) {
   const known = new Set(folders.map((folder) => folder.id));
   return [
