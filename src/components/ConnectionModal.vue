@@ -3,8 +3,27 @@ import { t, messageText } from '../preferences';
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import Icon from './AppIcon.vue';
 import { api } from '../api';
-const props = defineProps({ profile: Object });
+const props = defineProps({
+  profile: Object,
+  database: Object,
+  mode: { type: String, default: 'connection' },
+});
 const emit = defineEmits(['close', 'saved']);
+const labels = computed(() =>
+  props.mode === 'user'
+    ? {
+        name: 'hierarchy.userName',
+        save: 'hierarchy.userSave',
+        title: props.profile ? 'hierarchy.userEdit' : 'hierarchy.userNew',
+      }
+    : {
+        name: 'hierarchy.databaseName',
+        save: 'hierarchy.databaseSave',
+        title: props.profile
+          ? 'hierarchy.databaseEdit'
+          : 'hierarchy.databaseNew',
+      },
+);
 const dialog = ref(null),
   saving = ref(false),
   error = ref('');
@@ -23,7 +42,12 @@ const form = ref({
   color: 'green',
   oracleMode: 'thin',
   oracleClientLibDir: '',
+  ...props.database,
+  ...(props.mode === 'user' ? { name: '', username: '' } : {}),
   ...props.profile,
+  ...(props.mode === 'user' && props.profile
+    ? { name: props.profile.userLabel || props.profile.name }
+    : {}),
 });
 const savedForTarget = computed(
   () =>
@@ -52,10 +76,19 @@ async function save() {
     };
     if (body.savePassword && password.value !== '')
       body.password = password.value;
-    const result = await api(
-      `/connections${props.profile ? `/${props.profile.id}` : ''}`,
-      { method: props.profile ? 'PUT' : 'POST', body },
-    );
+    delete body.users;
+    delete body.proxies;
+    let path = `/connections${props.profile ? `/${props.profile.id}` : ''}`;
+    if (props.mode === 'database')
+      path = `/databases${props.profile ? `/${props.profile.id}` : ''}`;
+    if (props.mode === 'user')
+      path =
+        `/databases/${props.database.id}/users` +
+        (props.profile ? `/${props.profile.id}` : '');
+    const result = await api(path, {
+      method: props.profile ? 'PUT' : 'POST',
+      body,
+    });
     password.value = '';
     emit('saved', result);
   } catch (e) {
@@ -90,12 +123,18 @@ async function save() {
       </button>
     </header>
     <h2 id="connection-title">
-      {{ profile ? t('connections.edit') : t('connections.new') }}
+      {{
+        mode === 'connection'
+          ? profile
+            ? t('connections.edit')
+            : t('connections.new')
+          : t(labels.title)
+      }}
     </h2>
-    <p class="muted">{{ t('connection.subtitle') }}</p>
+    <p class="muted">{{ database?.name || t('connection.subtitle') }}</p>
     <form @submit.prevent="save">
       <label class="field"
-        >{{ t('connection.name')
+        >{{ mode === 'connection' ? t('connection.name') : t(labels.name)
         }}<input
           v-model="form.name"
           :placeholder="t('connection.namePlaceholder')"
@@ -103,8 +142,15 @@ async function save() {
           maxlength="80"
           autofocus
       /></label>
-      <span class="field-label">{{ t('connection.system') }}</span>
-      <div class="database-options">
+      <span
+        v-if="mode !== 'user'"
+        class="field-label"
+        >{{ t('connection.system') }}</span
+      >
+      <div
+        v-if="mode !== 'user'"
+        class="database-options"
+      >
         <button
           v-for="db in [
             { id: 'postgres', label: 'PostgreSQL', mark: 'P' },
@@ -127,7 +173,10 @@ async function save() {
         </button>
       </div>
       <template v-if="form.type !== 'sqlite'">
-        <div class="form-row host-row">
+        <div
+          v-if="mode !== 'user'"
+          class="form-row host-row"
+        >
           <label class="field"
             >{{ t('connection.host')
             }}<input
@@ -144,7 +193,9 @@ async function save() {
               required
           /></label>
         </div>
-        <label class="field"
+        <label
+          v-if="mode !== 'user'"
+          class="field"
           >{{
             form.type === 'oracle'
               ? t('connection.service')
@@ -154,7 +205,9 @@ async function save() {
             required
             :placeholder="form.type === 'oracle' ? 'FREEPDB1' : 'postgres'"
         /></label>
-        <label class="field"
+        <label
+          v-if="mode !== 'database'"
+          class="field"
           >{{ t('connection.username')
           }}<input
             v-model="form.username"
@@ -162,7 +215,7 @@ async function save() {
             required
             :placeholder="t('connection.usernamePlaceholder')"
         /></label>
-        <template v-if="form.type === 'oracle'">
+        <template v-if="form.type === 'oracle' && mode !== 'user'">
           <label class="field"
             >{{ t('connection.oracleMode')
             }}<select
@@ -189,7 +242,9 @@ async function save() {
             {{ t('connection.thinHelp') }}
           </p>
         </template>
-        <label class="check-field"
+        <label
+          v-if="mode !== 'user'"
+          class="check-field"
           ><input
             v-model="form.ssl"
             type="checkbox"
@@ -197,7 +252,9 @@ async function save() {
           {{ t('connection.secure') }}
           {{ form.type === 'oracle' ? '(TCPS)' : '(SSL)' }}</label
         >
-        <label class="check-field"
+        <label
+          v-if="mode !== 'database'"
+          class="check-field"
           ><input
             v-model="savePassword"
             type="checkbox"
@@ -205,7 +262,7 @@ async function save() {
           {{ t('connection.savePassword') }}</label
         >
         <label
-          v-if="savePassword"
+          v-if="mode !== 'database' && savePassword"
           class="field"
           >{{ t('connection.password')
           }}<input
@@ -216,7 +273,10 @@ async function save() {
             :required="!savedForTarget"
             :placeholder="savedForTarget ? t('connection.passwordKeep') : ''"
         /></label>
-        <p class="field-help">
+        <p
+          v-if="mode !== 'database'"
+          class="field-help"
+        >
           <Icon
             name="KeyRound"
             :size="13"
@@ -236,7 +296,7 @@ async function save() {
           {{ t('connection.passwordRemoveHelp') }}
         </p>
       </template>
-      <template v-else
+      <template v-else-if="mode !== 'user'"
         ><label class="field"
           >{{ t('connection.filename')
           }}<input
@@ -246,7 +306,10 @@ async function save() {
         /></label>
         <p class="field-help">{{ t('connection.filenameHelp') }}</p></template
       >
-      <div class="read-only-option">
+      <div
+        v-if="mode !== 'database'"
+        class="read-only-option"
+      >
         <Icon
           name="ShieldCheck"
           :size="21"
@@ -292,7 +355,13 @@ async function save() {
             :name="saving ? 'LoaderCircle' : 'Check'"
             :class="{ spinning: saving }"
             :size="16"
-          />{{ saving ? t('connection.saving') : t('connection.save') }}
+          />{{
+            saving
+              ? t('connection.saving')
+              : mode === 'connection'
+                ? t('connection.save')
+                : t(labels.save)
+          }}
         </button>
       </footer>
     </form>

@@ -44,7 +44,7 @@ test(
         .getByLabel('Heslo', { exact: true })
         .fill('saved-password-canary');
       await page
-        .getByRole('button', { name: 'Uložit připojení', exact: true })
+        .getByRole('button', { name: /^Uložit (připojení|uživatele)$/ })
         .click();
       await expect(page.getByRole('dialog')).not.toBeVisible();
       profile = await readProfile();
@@ -58,7 +58,7 @@ test(
         page.getByRole('dialog').getByLabel('Heslo', { exact: true }),
       ).toHaveAttribute('placeholder', 'Ponechat uložené heslo');
       await page
-        .getByRole('button', { name: 'Uložit připojení', exact: true })
+        .getByRole('button', { name: /^Uložit (připojení|uživatele)$/ })
         .click();
       await expect(page.getByRole('dialog')).not.toBeVisible();
       expect((await readProfile()).hasSavedPassword).toBe(true);
@@ -68,7 +68,7 @@ test(
         .getByLabel('Heslo', { exact: true })
         .fill('replacement-password-canary');
       await page
-        .getByRole('button', { name: 'Uložit připojení', exact: true })
+        .getByRole('button', { name: /^Uložit (připojení|uživatele)$/ })
         .click();
       await expect(page.getByRole('dialog')).not.toBeVisible();
       expect((await readProfile()).hasSavedPassword).toBe(true);
@@ -80,7 +80,7 @@ test(
         page.getByText('Uložením připojení se uložené heslo odstraní.'),
       ).toBeVisible();
       await page
-        .getByRole('button', { name: 'Uložit připojení', exact: true })
+        .getByRole('button', { name: /^Uložit (připojení|uživatele)$/ })
         .click();
       await expect(page.getByRole('dialog')).not.toBeVisible();
       expect((await readProfile()).hasSavedPassword).toBe(false);
@@ -153,10 +153,8 @@ test(
       await page.goto('/');
       await expect(page.getByText('Dotaz dokončen')).toBeVisible();
       await page
-        .getByRole('button', {
-          name: `O ${name} Oracle · localhost`,
-          exact: true,
-        })
+        .locator('.connection-select')
+        .filter({ hasText: name })
         .click();
       await expect(
         page.getByRole('heading', { name: 'Připojit k databázi', exact: true }),
@@ -179,10 +177,8 @@ test(
         .click();
       await expect(page.locator('.active-connection-badge')).toHaveCount(0);
       await page
-        .getByRole('button', {
-          name: `O ${name} Oracle · localhost`,
-          exact: true,
-        })
+        .locator('.connection-select')
+        .filter({ hasText: name })
         .click();
       await expect.poll(() => requests.length).toBe(2);
       expect(requests[1]).toEqual({});
@@ -196,10 +192,8 @@ test(
       await expect(page.locator('.active-connection-badge')).toHaveCount(0);
       rejectStored = true;
       await page
-        .getByRole('button', {
-          name: `O ${name} Oracle · localhost`,
-          exact: true,
-        })
+        .locator('.connection-select')
+        .filter({ hasText: name })
         .click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(

@@ -67,9 +67,16 @@ export function sameCredentialTarget(left, right) {
   return (
     left &&
     right &&
-    ['type', 'host', 'port', 'database', 'username', 'ssl'].every(
-      (key) => left[key] === right[key],
-    )
+    [
+      'type',
+      'host',
+      'port',
+      'database',
+      'username',
+      'ssl',
+      'proxySchema',
+      'parentUserId',
+    ].every((key) => left[key] === right[key])
   );
 }
 

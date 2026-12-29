@@ -4,6 +4,11 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createCredentialVault, sameCredentialTarget } from './credentials.js';
+import {
+  createConnectionHierarchy,
+  endpoint,
+  hierarchyError,
+} from './connection-hierarchy.js';
 
 export const dataDir = resolve(process.env.SQLDB_DATA_DIR || 'data');
 
@@ -28,26 +33,26 @@ export function createStore(directory = dataDir) {
     ].join('\n'),
   );
   const vault = createCredentialVault(directory);
+  const hierarchy = createConnectionHierarchy(db);
   const publicProfile = (row) =>
-    row
-      ? { ...JSON.parse(row.profile), hasSavedPassword: !!row.has_password }
-      : null;
-  const selectProfiles =
-    'SELECT c.profile, EXISTS(SELECT 1 FROM credentials p WHERE ' +
-    'p.connection_id=c.id) AS has_password FROM connections c';
+    row ? hierarchy.resolve(JSON.parse(row.profile)) : null;
+  const selectProfiles = 'SELECT c.profile FROM connections c';
   const get = (id) =>
     publicProfile(db.prepare(`${selectProfiles} WHERE c.id=?`).get(id));
-  return {
+  const store = {
     list: () =>
       db.prepare(`${selectProfiles} ORDER BY c.rowid`).all().map(publicProfile),
     get,
     getPassword(id) {
+      id = get(id)?.credentialId ?? id;
       const row = db
         .prepare('SELECT encrypted FROM credentials WHERE connection_id=?')
         .get(id);
       return row ? vault.decrypt(id, row.encrypted) : undefined;
     },
     save(profile, { savePassword, password } = {}) {
+      if (hierarchy.raw(profile.id)?.parentUserId)
+        throw hierarchyError('hierarchy.editParent');
       const previous = get(profile.id),
         sameTarget = sameCredentialTarget(previous, profile);
       const remove =
@@ -81,10 +86,19 @@ export function createStore(directory = dataDir) {
       } = profile;
       db.exec('BEGIN');
       try {
+        const attached = hierarchy.attach(safeProfile);
         db.prepare(
           'INSERT INTO connections VALUES (?, ?) ON CONFLICT(id) DO ' +
             'UPDATE SET profile=excluded.profile',
-        ).run(profile.id, JSON.stringify(safeProfile));
+        ).run(profile.id, JSON.stringify(attached));
+        for (const id of hierarchy.relatedIds(profile.id)) {
+          const child = hierarchy.raw(id);
+          if (!child.parentUserId) continue;
+          db.prepare('UPDATE connections SET profile=? WHERE id=?').run(
+            JSON.stringify({ ...child, databaseId: attached.databaseId }),
+            id,
+          );
+        }
         if (remove)
           db.prepare('DELETE FROM credentials WHERE connection_id=?').run(
             profile.id,
@@ -102,7 +116,134 @@ export function createStore(directory = dataDir) {
       }
       return get(profile.id);
     },
-    remove: (id) => db.prepare('DELETE FROM connections WHERE id = ?').run(id),
+    remove(id) {
+      db.exec('SAVEPOINT remove_connection');
+      try {
+        for (const child of hierarchy.relatedIds(id))
+          db.prepare('DELETE FROM connections WHERE id=?').run(child);
+        db.exec('RELEASE remove_connection');
+      } catch (error) {
+        db.exec('ROLLBACK TO remove_connection; RELEASE remove_connection');
+        throw error;
+      }
+    },
+    relatedIds: hierarchy.relatedIds,
+    saveCredentials(id, options) {
+      const user = hierarchy.raw(get(id)?.credentialId);
+      if (!user) throw hierarchyError('error.connectionMissing', 404);
+      store.save({ ...user, ...endpoint(get(user.id)) }, options);
+      return get(id);
+    },
+    listDatabases() {
+      const profiles = store.list();
+      return hierarchy.databases().map((database) => ({
+        ...database,
+        users: profiles
+          .filter(
+            (item) => item.databaseId === database.id && !item.parentUserId,
+          )
+          .map((user) => ({
+            ...user,
+            proxies: profiles.filter((item) => item.parentUserId === user.id),
+          })),
+      }));
+    },
+    saveDatabase(input, id = randomUUID()) {
+      const profile = validateProfile(
+        { ...input, username: '__database_validation__' },
+        id,
+      );
+      const previous = hierarchy.database(id);
+      const affectedIds = hierarchy.databaseIds(id);
+      if (previous && previous.type !== profile.type && affectedIds.length)
+        throw hierarchyError('hierarchy.typeLocked');
+      const database = {
+        id,
+        name: profile.name,
+        ...endpoint(profile),
+        color: profile.color,
+      };
+      db.exec('BEGIN');
+      try {
+        hierarchy.writeDatabase(database);
+        if (previous && !sameCredentialTarget(previous, database))
+          for (const child of affectedIds)
+            db.prepare('DELETE FROM credentials WHERE connection_id=?').run(
+              child,
+            );
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+      return { database, affectedIds };
+    },
+    removeDatabase(id) {
+      const affectedIds = hierarchy.databaseIds(id);
+      db.exec('BEGIN');
+      try {
+        for (const child of affectedIds) store.remove(child);
+        hierarchy.removeDatabase(id);
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+      return affectedIds;
+    },
+    saveUser(databaseId, input, id = randomUUID(), options = {}) {
+      const database = hierarchy.database(databaseId);
+      if (!database) throw hierarchyError('error.connectionMissing', 404);
+      const previous = hierarchy.raw(id);
+      if (
+        previous &&
+        (previous.databaseId !== databaseId || previous.parentUserId)
+      )
+        throw hierarchyError('hierarchy.invalidUser');
+      if (database.type === 'oracle' && /[\[\]\r\n\0]/.test(input.username))
+        throw hierarchyError('hierarchy.invalidUser');
+      const userLabel = String(input.name || input.username || database.name)
+        .trim()
+        .slice(0, 80);
+      return store.save(
+        {
+          ...validateProfile(
+            { ...database, ...input, ...endpoint(database), name: userLabel },
+            id,
+          ),
+          databaseId,
+          hierarchical: previous ? !!previous.hierarchical : true,
+          userLabel,
+        },
+        options,
+      );
+    },
+    addProxy(userId, input) {
+      const user = get(userId);
+      const schema =
+        typeof input.schema === 'string' ? input.schema.trim() : '';
+      if (!user || user.parentUserId || user.type !== 'oracle')
+        throw hierarchyError('hierarchy.oracleOnly');
+      if (!schema || schema.length > 128 || /[\[\]\r\n\0]/.test(schema))
+        throw hierarchyError('hierarchy.invalidSchema');
+      return hierarchy.writeProxy(user, schema);
+    },
+    addProxies(userId, input) {
+      const schemas = input.schemas ?? [input.schema];
+      if (!Array.isArray(schemas) || !schemas.length || schemas.length > 200)
+        throw hierarchyError('hierarchy.invalidSchema');
+      db.exec('BEGIN');
+      try {
+        const profiles = schemas.map((schema) =>
+          store.addProxy(userId, { schema }),
+        );
+        db.exec('COMMIT');
+        return profiles;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
     log(entry) {
       const item = {
         id: randomUUID(),
@@ -141,6 +282,7 @@ export function createStore(directory = dataDir) {
     clearHistory: () => db.prepare('DELETE FROM history').run(),
     close: () => db.close(),
   };
+  return store;
 }
 
 export function validateProfile(input, id = randomUUID()) {

@@ -7,6 +7,7 @@ export function connectionTarget(profile) {
     profile.username ?? '',
     profile.filename ?? '',
     !!profile.ssl,
+    ...(profile.proxySchema ? [profile.proxySchema, profile.parentUserId] : []),
   ]);
 }
 

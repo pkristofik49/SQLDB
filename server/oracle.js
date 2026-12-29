@@ -20,7 +20,9 @@ export async function connectOracle(profile, password, driver = oracledb) {
       : profile.host;
   try {
     return await driver.getConnection({
-      user: profile.username,
+      user: profile.proxySchema
+        ? `${profile.username}[${profile.proxySchema}]`
+        : profile.username,
       password,
       connectString:
         '' +

@@ -1,4 +1,5 @@
 import { registerActivityHistory } from './activity-routes.js';
+import { registerHierarchy, closeRelated } from './hierarchy-routes.js';
 import { translate } from '../shared/i18n.js';
 import express from 'express';
 import { resolve } from 'node:path';
@@ -45,6 +46,7 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     res.json({ ok: true, version: '1.0.0' }),
   );
   app.get('/api/connections', (req, res) => res.json(store.list()));
+  registerHierarchy(app, store, sessions);
   app.post('/api/connections', (req, res) =>
     res
       .status(201)
@@ -62,13 +64,13 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
         .json({ error: translate('cs', 'error.connectionMissing') });
     const profile = validateProfile(req.body, req.params.id);
     const saved = store.save(profile, validateCredentialOptions(req.body));
-    sessions.closeProfile(profile.id);
+    closeRelated(store, sessions, profile.id);
     res.json(saved);
   });
   app.delete('/api/connections/:id', (req, res) => {
-    sessions.closeProfile(req.params.id);
+    const affectedIds = closeRelated(store, sessions, req.params.id);
     store.remove(req.params.id);
-    res.json({ ok: true });
+    res.json({ ok: true, affectedIds });
   });
   app.post('/api/connections/:id/connect', async (req, res) => {
     const profile = store.get(req.params.id);
@@ -92,7 +94,7 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
       const saved =
         options.savePassword === undefined
           ? current
-          : store.save(current, {
+          : store.saveCredentials(current.id, {
               savePassword: options.savePassword,
               password,
             });

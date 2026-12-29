@@ -138,7 +138,10 @@ test(
         .getByRole('button', { name: 'Správa připojení', exact: true })
         .click();
       await page
-        .getByRole('button', { name: 'Upravit Test Oracle Thick', exact: true })
+        .getByRole('button', {
+          name: 'Upravit databázi Test Oracle Thick',
+          exact: true,
+        })
         .click();
       await expect(
         page.getByLabel('Režim Oracle', { exact: true }),

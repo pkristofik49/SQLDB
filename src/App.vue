@@ -10,6 +10,9 @@ import {
 } from 'vue';
 import Icon from './components/AppIcon.vue';
 import ConnectionModal from './components/ConnectionModal.vue';
+import ConnectionTree from './components/ConnectionTree.vue';
+import ProxyModal from './components/ProxyModal.vue';
+import { connectionTree } from './connection-tree';
 import SqlEditor from './components/SqlEditor.vue';
 import DataGrid from './components/DataGrid.vue';
 import QueryActivity from './components/QueryActivity.vue';
@@ -29,6 +32,7 @@ import { buildObjectTree, objectKinds } from './explorer';
 import { statementAtCursor, statementsFromCursorLine } from './sql-statements';
 
 const connections = ref([]),
+  catalog = ref([]),
   active = ref(null),
   history = ref([]);
 const initializing = ref(true),
@@ -36,6 +40,9 @@ const initializing = ref(true),
   error = ref(''),
   toast = ref('');
 const modalOpen = ref(false),
+  hierarchyMode = ref('connection'),
+  editDatabase = ref(null),
+  proxyUser = ref(null),
   editProfile = ref(null),
   passwordDialog = ref(null),
   password = ref(''),
@@ -135,6 +142,9 @@ const queryBlocked = computed(
     connecting.value === tab.value.connectionId,
 );
 const databaseStates = computed(() => [...databases.value.values()]);
+const connectionGroups = computed(() =>
+  connectionTree(catalog.value, connections.value),
+);
 const activityConnection = computed(
   () => active.value?.id ?? tab.value.connectionId,
 );
@@ -214,8 +224,67 @@ function toggleSchema(key) {
   closedSchemas.value = next;
 }
 function newConnection(profile = null) {
+  hierarchyMode.value = 'connection';
+  editDatabase.value = null;
   editProfile.value = profile;
   modalOpen.value = true;
+}
+function hierarchyModal(mode, database = null, profile = null) {
+  sideMode.value = 'connections';
+  sidebarOpen.value = true;
+  hierarchyMode.value = mode;
+  editDatabase.value = database;
+  editProfile.value = profile;
+  modalOpen.value = true;
+}
+function isFamilyBusy(id) {
+  return (
+    isConnectionBusy(id) ||
+    connections.value.some(
+      (item) => item.parentUserId === id && isConnectionBusy(item.id),
+    )
+  );
+}
+async function reloadConnections(affectedIds = []) {
+  [connections.value, catalog.value] = await Promise.all([
+    api('/connections'),
+    api('/databases'),
+  ]);
+  for (const id of affectedIds) invalidateConnection(id);
+  for (const item of tabs.value) {
+    const profile = connections.value.find(
+      (entry) =>
+        entry.id === item.connectionId &&
+        connectionTarget(entry) === item.target,
+    );
+    if (profile) item.connectionName = profile.name;
+  }
+  if (affectedIds.includes(active.value?.id)) active.value = null;
+}
+async function hierarchySaved(result) {
+  modalOpen.value = false;
+  proxyUser.value = null;
+  await reloadConnections(result.affectedIds);
+  const id =
+    result.database?.id ||
+    result.profile?.databaseId ||
+    result.profiles?.[0]?.databaseId;
+  await nextTick();
+  if (id)
+    document
+      .querySelector(`[data-database-id="${CSS.escape(id)}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  notify('connections.saved');
+}
+async function removeDatabase(database) {
+  if (!confirm(t('hierarchy.removeConfirm', { name: database.name }))) return;
+  try {
+    const result = await api(`/databases/${database.id}`, { method: 'DELETE' });
+    await reloadConnections(result.affectedIds);
+    notify('connections.removed');
+  } catch (cause) {
+    error.value = cause.message;
+  }
 }
 function clearObject() {
   selectedObject.value = null;
@@ -296,9 +365,14 @@ function invalidateConnection(id, expectedSession) {
   if (active.value?.id === id) clearObject();
 }
 async function saved(profile) {
+  if (hierarchyMode.value !== 'connection') return hierarchySaved(profile);
   modalOpen.value = false;
-  connections.value = await api('/connections');
-  invalidateConnection(profile.id);
+  const affected = connections.value
+    .filter(
+      (item) => item.id === profile.id || item.parentUserId === profile.id,
+    )
+    .map((item) => item.id);
+  await reloadConnections(affected);
   for (const item of tabs.value) {
     if (
       item.connectionId === profile.id &&
@@ -311,11 +385,15 @@ async function saved(profile) {
   notify('connections.saved');
 }
 async function removeConnection(profile) {
-  if (!confirm(t('connections.removeConfirm', { name: profile.name }))) return;
+  const key = connections.value.some((item) => item.parentUserId === profile.id)
+    ? 'hierarchy.removeUserConfirm'
+    : 'connections.removeConfirm';
+  if (!confirm(t(key, { name: profile.name }))) return;
   try {
-    await api(`/connections/${profile.id}`, { method: 'DELETE' });
-    connections.value = connections.value.filter((c) => c.id !== profile.id);
-    invalidateConnection(profile.id);
+    const result = await api(`/connections/${profile.id}`, {
+      method: 'DELETE',
+    });
+    await reloadConnections(result.affectedIds ?? [profile.id]);
     if (active.value?.id === profile.id) active.value = null;
     notify('connections.removed');
   } catch (e) {
@@ -384,7 +462,11 @@ async function connect(
       closedSchemas: new Set(),
     });
     connections.value = connections.value.map((item) =>
-      item.id === profile.id ? data.profile : item,
+      item.id === profile.id
+        ? data.profile
+        : item.credentialId && item.credentialId === data.profile.credentialId
+          ? { ...item, hasSavedPassword: data.profile.hasSavedPassword }
+          : item,
     );
     selectConnection(data.profile, preferred);
     sideMode.value = 'explorer';
@@ -784,9 +866,10 @@ onMounted(async () => {
   window.addEventListener('sqldb-update', updateEvent);
   window.addEventListener('keydown', globalKey);
   try {
-    [connections.value, history.value] = await Promise.all([
+    [connections.value, history.value, catalog.value] = await Promise.all([
       api('/connections'),
       api('/history'),
+      api('/databases'),
     ]);
     const restored = tab.value;
     const demo = connections.value.find(
@@ -951,71 +1034,33 @@ onBeforeUnmount(() => {
           />
         </button>
       </div>
-      <div class="connection-list">
-        <div
-          v-for="connection in connections"
-          :key="connection.id"
-          :class="[
-            'connection-item',
-            { selected: active?.id === connection.id && sessionId },
-          ]"
-        >
-          <button
-            class="connection-select"
-            :disabled="!!connecting"
-            @click="requestConnect(connection)"
-          >
-            <span :class="['connection-icon', connection.type]">{{
-              dbLetter(connection.type)
-            }}</span><span class="connection-label"
-              ><strong>{{ connection.name }}</strong
-              ><small
-                >{{ dbName(connection.type)
-                }}<span v-if="connection.host"> · {{ connection.host }}</span
-                ><span v-else> · {{ t('common.localDatabase') }}</span></small
-              ></span
-            ><Icon
-              v-if="connecting === connection.id"
-              name="LoaderCircle"
-              :size="14"
-              class="spinning"
-            /><span
-              v-else-if="databases.get(connection.id)?.sessionId"
-              class="live-dot"
-            ></span>
-          </button>
-          <div
-            v-if="sideMode === 'connections'"
-            class="connection-item-actions"
-          >
-            <button
-              class="icon-button"
-              :disabled="isConnectionBusy(connection.id) || !!connecting"
-              :aria-label="
-                t('connections.editNamed', { name: connection.name })
-              "
-              @click="newConnection(connection)"
-            >
-              <Icon
-                name="Pencil"
-                :size="13"
-              /></button
-            ><button
-              class="icon-button danger-hover"
-              :disabled="isConnectionBusy(connection.id) || !!connecting"
-              :aria-label="
-                t('connections.removeNamed', { name: connection.name })
-              "
-              @click="removeConnection(connection)"
-            >
-              <Icon
-                name="Trash2"
-                :size="13"
-              />
-            </button>
-          </div>
-        </div>
-      </div>
+      <button
+        class="button secondary new-database-button"
+        :disabled="!!connecting"
+        @click="hierarchyModal('database')"
+      >
+        <Icon
+          name="Plus"
+          :size="14"
+        />{{ t('hierarchy.databaseNew') }}
+      </button>
+      <ConnectionTree
+        :groups="connectionGroups"
+        :states="databases"
+        :active-id="active?.id"
+        :connecting="connecting"
+        :manage="sideMode === 'connections'"
+        :busy="isFamilyBusy"
+        @connect="requestConnect"
+        @edit-database="(item) => hierarchyModal('database', null, item)"
+        @add-user="(item) => hierarchyModal('user', item)"
+        @edit-user="
+          ({ database, user }) => hierarchyModal('user', database, user)
+        "
+        @remove-database="removeDatabase"
+        @remove-user="removeConnection"
+        @add-proxies="(item) => (proxyUser = item)"
+      />
       <button
         class="add-connection"
         :disabled="!!connecting"
@@ -1024,7 +1069,7 @@ onBeforeUnmount(() => {
         <Icon
           name="Plus"
           :size="15"
-        />{{ t('connections.add') }}<span>↗</span>
+        />{{ t('hierarchy.quickConnection') }}<span>↗</span>
       </button>
 
       <template v-if="sideMode === 'explorer'"
@@ -1720,6 +1765,9 @@ onBeforeUnmount(() => {
                     queryProfile.type === 'sqlite'
                       ? queryProfile.filename
                       : queryProfile.username +
+                        (queryProfile.proxySchema
+                          ? '[' + queryProfile.proxySchema + ']'
+                          : '') +
                         '@' +
                         queryProfile.host +
                         '/' +
@@ -2047,8 +2095,16 @@ onBeforeUnmount(() => {
     <ConnectionModal
       v-if="modalOpen"
       :profile="editProfile"
+      :database="editDatabase"
+      :mode="hierarchyMode"
       @close="modalOpen = false"
       @saved="saved"
+    />
+    <ProxyModal
+      v-if="proxyUser"
+      :user="proxyUser"
+      @close="proxyUser = null"
+      @saved="hierarchySaved"
     />
     <dialog
       ref="passwordDialog"
@@ -2082,6 +2138,12 @@ onBeforeUnmount(() => {
         {{ pendingConnection?.name }} · {{ pendingConnection?.username }}@{{
           pendingConnection?.host
         }}
+      </p>
+      <p
+        v-if="pendingConnection?.proxySchema"
+        class="field-help"
+      >
+        {{ t('hierarchy.proxyPassword', { name: pendingConnection.username }) }}
       </p>
       <form
         @submit.prevent="connect(pendingConnection, password, rememberPassword)"

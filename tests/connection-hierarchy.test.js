@@ -1,0 +1,229 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { createStore, validateProfile } from '../server/store.js';
+import { createApp } from '../server/app.js';
+import { connectOracle } from '../server/oracle.js';
+import { connectionTarget } from '../src/workspace.js';
+
+const database = {
+  name: 'Production',
+  type: 'oracle',
+  host: 'db.test',
+  port: 1521,
+  database: 'SERVICE',
+  oracleMode: 'thin',
+};
+function fixture(context) {
+  const directory = mkdtempSync(join(tmpdir(), 'sqldb-hierarchy-'));
+  const store = createStore(directory);
+  context.after(() => {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  return { store, directory };
+}
+test('legacy grouping preserves IDs, worksheet targets and secrets', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'sqldb-migration-'));
+  let store = createStore(directory);
+  try {
+    const first = store.save(
+      validateProfile({ ...database, username: 'ONE' }, 'one'),
+      { savePassword: true, password: 'legacy-secret' },
+    );
+    store.save(validateProfile({ ...database, username: 'TWO' }, 'two'));
+    const key = readFileSync(join(directory, 'credentials.key'));
+    store.close();
+    const raw = new DatabaseSync(join(directory, 'sqldb.sqlite'));
+    raw.exec('DROP TABLE databases');
+    for (const row of raw.prepare('SELECT id,profile FROM connections').all()) {
+      const profile = JSON.parse(row.profile);
+      delete profile.databaseId;
+      raw
+        .prepare('UPDATE connections SET profile=? WHERE id=?')
+        .run(JSON.stringify(profile), row.id);
+    }
+    raw.close();
+    store = createStore(directory);
+    assert.equal(store.listDatabases().length, 1);
+    assert.deepEqual(
+      store.listDatabases()[0].users.map((item) => item.id),
+      ['one', 'two'],
+    );
+    assert.equal(store.getPassword('one'), 'legacy-secret');
+    assert.deepEqual(readFileSync(join(directory, 'credentials.key')), key);
+    assert.equal(connectionTarget(store.get('one')), connectionTarget(first));
+    assert.ok(!JSON.stringify(store.listDatabases()).includes('legacy-secret'));
+  } finally {
+    store.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('proxy schemas inherit database and credentials', async (context) => {
+  const { store, directory } = fixture(context);
+  const db = store.saveDatabase(database).database;
+  assert.equal(store.listDatabases()[0].users.length, 0);
+  const user = store.saveUser(
+    db.id,
+    { username: 'GATEWAY', name: 'Gateway', readOnly: false },
+    undefined,
+    { savePassword: true, password: 'parent-secret' },
+  );
+  const second = store.saveUser(db.id, { username: 'READER', name: 'Reader' });
+  const proxies = store.addProxies(user.id, { schemas: ['HR', 'SALES'] });
+  assert.equal(store.listDatabases()[0].users.length, 2);
+  const opened = [];
+  for (const proxy of proxies) {
+    assert.equal(proxy.readOnly, false);
+    assert.equal(proxy.hasSavedPassword, true);
+    await connectOracle(proxy, store.getPassword(proxy.id), {
+      async getConnection(options) {
+        opened.push(options);
+        return {};
+      },
+    });
+  }
+  assert.deepEqual(
+    opened.map((item) => item.user),
+    ['GATEWAY[HR]', 'GATEWAY[SALES]'],
+  );
+  assert.ok(opened.every((item) => item.password === 'parent-secret'));
+  const raw = new DatabaseSync(join(directory, 'sqldb.sqlite'));
+  assert.equal(raw.prepare('SELECT count(*) AS n FROM credentials').get().n, 1);
+  raw.close();
+  store.saveCredentials(proxies[0].id, {
+    savePassword: true,
+    password: 'replacement',
+  });
+  assert.equal(store.getPassword(user.id), 'replacement');
+  assert.equal(store.getPassword(proxies[1].id), 'replacement');
+  const oldTarget = connectionTarget(proxies[0]);
+  store.saveUser(db.id, { username: 'NEW_GATEWAY', name: 'Renamed' }, user.id);
+  assert.equal(store.get(proxies[0].id).username, 'NEW_GATEWAY');
+  assert.notEqual(connectionTarget(store.get(proxies[0].id)), oldTarget);
+  assert.equal(store.getPassword(proxies[1].id), undefined);
+  assert.equal(store.get(second.id).username, 'READER');
+});
+
+test('endpoint changes isolate users and clear secrets', (context) => {
+  const { store } = fixture(context);
+  const db = store.saveDatabase(database).database;
+  const other = store.saveDatabase({
+    ...database,
+    name: 'Other',
+    host: 'other.test',
+  }).database;
+  const user = store.saveUser(db.id, { username: 'GATEWAY' }, undefined, {
+    savePassword: true,
+    password: 'saved',
+  });
+  const proxy = store.addProxy(user.id, { schema: 'HR' });
+  const unrelated = store.saveUser(other.id, { username: 'OTHER' }, undefined, {
+    savePassword: true,
+    password: 'other-secret',
+  });
+  store.saveDatabase({ ...db, name: 'Renamed' }, db.id);
+  assert.equal(store.getPassword(proxy.id), 'saved');
+  const result = store.saveDatabase({ ...db, host: 'new.test' }, db.id);
+  assert.deepEqual(new Set(result.affectedIds), new Set([user.id, proxy.id]));
+  assert.equal(store.get(proxy.id).host, 'new.test');
+  assert.equal(store.get(user.id).hasSavedPassword, false);
+  assert.equal(store.get(proxy.id).hasSavedPassword, false);
+  assert.equal(store.getPassword(unrelated.id), 'other-secret');
+  assert.throws(() => store.saveDatabase({ ...db, type: 'postgres' }, db.id));
+  assert.throws(() => store.saveUser(other.id, { username: 'X' }, user.id));
+  store.removeDatabase(db.id);
+  assert.equal(store.get(user.id), null);
+  assert.equal(store.get(proxy.id), null);
+  assert.ok(store.get(unrelated.id));
+});
+
+test('proxy lists validate and cascade by parent', (context) => {
+  const { store } = fixture(context);
+  const db = store.saveDatabase(database).database;
+  const user = store.saveUser(db.id, { username: 'GATEWAY' });
+  const second = store.saveUser(db.id, { username: 'SECOND' });
+  const proxy = store.addProxy(user.id, { schema: 'HR' });
+  const sibling = store.addProxy(second.id, { schema: 'HR' });
+  for (const schemas of [['SALES', 'HR'], ['SALES', 'bad[SCHEMA]'], []])
+    assert.throws(() => store.addProxies(user.id, { schemas }));
+  assert.equal(store.listDatabases()[0].users[0].proxies.length, 1);
+  assert.throws(() => store.addProxy(proxy.id, { schema: 'NESTED' }));
+  store.remove(user.id);
+  assert.equal(store.get(proxy.id), null);
+  assert.ok(store.get(sibling.id));
+});
+
+test('proxy login updates parent credentials', async (context) => {
+  const { store } = fixture(context);
+  const opened = [],
+    closed = [];
+  const sessions = {
+    async open(profile, password) {
+      opened.push({ profile, password });
+      return `session-${opened.length}`;
+    },
+    closeProfile(id) {
+      closed.push(id);
+    },
+    async close() {},
+  };
+  const server = createApp(store, sessions, { serveStatic: false }).listen(
+    0,
+    '127.0.0.1',
+  );
+  await new Promise((resolve) => server.once('listening', resolve));
+  context.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  async function request(path, method, body) {
+    const response = await fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { status: response.status, data: await response.json() };
+  }
+  const db = (await request('/databases', 'POST', database)).data.database;
+  const user = (
+    await request(`/databases/${db.id}/users`, 'POST', {
+      username: 'GATEWAY',
+      savePassword: true,
+      password: 'stored-secret',
+    })
+  ).data.profile;
+  const proxies = (
+    await request(`/connections/${user.id}/proxies`, 'POST', {
+      schemas: ['HR', 'SALES'],
+    })
+  ).data.profiles;
+  const login = await request(
+    `/connections/${proxies[0].id}/connect`,
+    'POST',
+    {},
+  );
+  assert.equal(login.status, 200);
+  assert.equal(opened[0].password, 'stored-secret');
+  assert.equal(opened[0].profile.proxySchema, 'HR');
+  assert.ok(!JSON.stringify(login.data).includes('stored-secret'));
+  await request(`/connections/${proxies[1].id}/connect`, 'POST', {
+    savePassword: true,
+    password: 'new-secret',
+  });
+  assert.equal(store.getPassword(user.id), 'new-secret');
+  await request(`/databases/${db.id}/users/${user.id}`, 'PUT', {
+    username: 'GATEWAY',
+    name: 'Gateway',
+    savePassword: true,
+  });
+  assert.deepEqual(
+    new Set(closed),
+    new Set([user.id, ...proxies.map((item) => item.id)]),
+  );
+  const removed = await request(`/databases/${db.id}`, 'DELETE', {});
+  assert.equal(removed.data.affectedIds.length, 3);
+  assert.equal(store.list().length, 0);
+});

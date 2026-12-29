@@ -1,0 +1,191 @@
+import { test, expect } from './fixtures';
+
+test('database, users and Oracle proxy schemas form a saved tree', async ({
+  page,
+}) => {
+  const name = `Hierarchy ${Date.now()}`;
+  let database;
+  try {
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Nová databáze', exact: true })
+      .click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Název databáze', { exact: true }).fill(name);
+    await dialog.locator('.database-option.oracle').click();
+    await dialog.getByLabel('Server', { exact: true }).fill('db.test');
+    await dialog.getByLabel('Service name', { exact: true }).fill('SERVICE');
+    await expect(
+      dialog.getByLabel('Uživatelské jméno', { exact: true }),
+    ).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Uložit databázi' }).click();
+    await expect(dialog).not.toBeVisible();
+    const readTree = async () =>
+      (await (await page.request.get('/api/databases')).json()).find(
+        (item) => item.name === name,
+      );
+    database = await readTree();
+    expect(database.users).toHaveLength(0);
+    const group = page.locator(`[data-database-id="${database.id}"]`);
+    for (const username of ['GATEWAY', 'READER']) {
+      await group
+        .getByRole('button', {
+          name: `Přidat uživatele do ${name}`,
+          exact: true,
+        })
+        .click();
+      await dialog.getByLabel('Název uživatele / přístupu').fill(username);
+      await dialog
+        .getByLabel('Uživatelské jméno', { exact: true })
+        .fill(username);
+      await expect(dialog.getByLabel('Server', { exact: true })).toHaveCount(0);
+      if (username === 'GATEWAY') {
+        await dialog.getByLabel('Uložit heslo', { exact: true }).check();
+        await dialog
+          .getByLabel('Heslo', { exact: true })
+          .fill('hierarchy-password-canary');
+      }
+      await dialog.getByRole('button', { name: 'Uložit uživatele' }).click();
+      await expect(dialog).not.toBeVisible();
+    }
+    await group
+      .getByRole('button', {
+        name: 'Přidat proxy schémata pro GATEWAY',
+        exact: true,
+      })
+      .click();
+    await dialog
+      .getByLabel('Schémata — každé na samostatném řádku')
+      .fill('HR\nSALES');
+    await dialog.getByRole('button', { name: 'Přidat schémata' }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(
+      group.locator('.proxy-connections .connection-select'),
+    ).toHaveCount(2);
+    const toggle = group.getByRole('button', {
+      name: 'Rozbalit nebo sbalit proxy schémata uživatele GATEWAY',
+      exact: true,
+    });
+    await toggle.click();
+    await expect(group.locator('.proxy-connections')).toHaveCount(0);
+    await toggle.click();
+    await expect(
+      group.locator('.proxy-connections .connection-select'),
+    ).toHaveCount(2);
+    await page.screenshot({
+      path: 'test-results/connection-hierarchy.png',
+      fullPage: true,
+    });
+    database = await readTree();
+    expect(database.users).toHaveLength(2);
+    const user = database.users.find((item) => item.username === 'GATEWAY');
+    expect(user.proxies.map((item) => item.proxySchema)).toEqual([
+      'HR',
+      'SALES',
+    ]);
+    expect(user.proxies.every((item) => item.hasSavedPassword)).toBe(true);
+    expect(JSON.stringify(database)).not.toContain('password-canary');
+    expect(
+      await page.evaluate(() => JSON.stringify(localStorage)),
+    ).not.toContain('password-canary');
+    const sessions = [];
+    await page.route('**/api/connections/*/connect', async (route) => {
+      const id = route.request().url().split('/').at(-2);
+      const profile = user.proxies.find((item) => item.id === id);
+      if (!profile) return route.continue();
+      expect(route.request().postDataJSON()).toEqual({});
+      const response = await page.request.post(
+        '/api/connections/demo-sqlite/connect',
+        { data: {} },
+      );
+      const connection = await response.json();
+      sessions.push(connection.sessionId);
+      await route.fulfill({ json: { ...connection, profile } });
+    });
+    for (const schema of ['HR', 'SALES']) {
+      await group
+        .locator('.proxy-connections .connection-select')
+        .filter({ hasText: schema })
+        .click();
+      await expect(page.locator('.worksheet-binding')).toContainText(
+        `GATEWAY[${schema}]`,
+      );
+      const editor = page.getByRole('textbox', { name: 'SQL editor' });
+      await editor.fill(`SELECT '${schema}' AS marker;`);
+      await editor.press('Control+Enter');
+      await expect(
+        page.getByRole('cell', { name: schema, exact: true }),
+      ).toBeVisible();
+    }
+    expect(new Set(sessions).size).toBe(2);
+    await expect(group.locator('.proxy-connections .live-dot')).toHaveCount(2);
+    await page.reload();
+    await page
+      .getByRole('button', { name: 'Správa připojení', exact: true })
+      .click();
+    await expect(
+      group.locator('.proxy-connections .connection-select'),
+    ).toHaveCount(2);
+    await expect(page.locator('.worksheet-binding')).toContainText(
+      'GATEWAY[SALES]',
+    );
+    await expect(page.locator('.run-button')).toBeDisabled();
+  } finally {
+    if (database)
+      await page.request.delete(`/api/databases/${database.id}`, { data: {} });
+  }
+});
+
+test('database edits isolate sessions and SQL bindings', async ({ page }) => {
+  const profiles = await (await page.request.get('/api/connections')).json();
+  const demo = profiles.find((item) => item.id === 'demo-sqlite');
+  const response = await page.request.post('/api/databases', {
+    data: {
+      name: `Shared ${Date.now()}`,
+      type: 'sqlite',
+      filename: demo.filename,
+    },
+  });
+  const { database } = await response.json();
+  try {
+    for (const name of ['First', 'Second'])
+      await page.request.post(`/api/databases/${database.id}/users`, {
+        data: { name },
+      });
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    const group = page.locator(`[data-database-id="${database.id}"]`);
+    for (const name of ['First', 'Second']) {
+      await group
+        .locator('.connection-select')
+        .filter({ hasText: name })
+        .click();
+      await expect(page.locator('.worksheet-binding')).toContainText(name);
+    }
+    await expect(group.locator('.connection-select .live-dot')).toHaveCount(2);
+    await page
+      .getByRole('button', { name: 'Správa připojení', exact: true })
+      .click();
+    await group
+      .getByRole('button', {
+        name: `Upravit databázi ${database.name}`,
+        exact: true,
+      })
+      .click();
+    const dialog = page.getByRole('dialog');
+    await dialog
+      .getByLabel('Název databáze', { exact: true })
+      .fill(database.name + ' renamed');
+    await dialog.getByRole('button', { name: 'Uložit databázi' }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(group.locator('.connection-select .live-dot')).toHaveCount(0);
+    await expect(page.locator('.connection-select .live-dot')).toHaveCount(1);
+    await expect(page.locator('.worksheet-binding')).toContainText(
+      'renamed · Second',
+    );
+    await expect(page.locator('.run-button')).toBeDisabled();
+  } finally {
+    await page.request.delete(`/api/databases/${database.id}`, { data: {} });
+  }
+});

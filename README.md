@@ -128,6 +128,51 @@ komentáře zachovávají zalomení. SQLite zachovává typ deklarovaný v datab
 protože nemá samostatná katalogová metadata komentářů, panel a sloupec komentářů
 se u něj nezobrazují.
 
+## Databáze, uživatelé a proxy schémata
+
+Správa připojení používá strom se třemi úrovněmi:
+
+1. **Databáze** má vlastní název, typ, server a port, databázi / service name,
+   SSL nebo TCPS a u Oracle také režim Thin / Thick a cestu ke klientovi. SQLite
+   místo síťových parametrů používá cestu k souboru.
+2. **Uživatelé** patří k databázi a obsahují pojmenování přístupu, přihlašovací
+   jméno, volitelně uložené heslo a režim pouze pro čtení. Uživatelů může být
+   více; společné parametry se upravují na databázi. SQLite má pojmenované
+   přístupy k souboru bez přihlašovacího jména a hesla.
+3. **Proxy schémata Oracle** patří k uživateli a používají jeho přihlašovací
+   údaje i nastavení pouze pro čtení. Heslo se nekopíruje ke každému schématu.
+
+Tlačítkem **Nová databáze** vytvořte první úroveň. Ve **Správě připojení**
+přidejte uživatele tlačítkem `+` u databáze. U uživatele Oracle otevřete
+**Přidat proxy schémata**, zadejte jedno schéma na řádek a seznam uložte.
+Databáze i seznam proxy schémat uživatele lze rozbalovat a sbalovat. Volba
+**Rychlé připojení** vytvoří databázi a první přístup v jednom formuláři.
+
+Kliknutím na uživatele nebo schéma se otevře samostatné spojení. Oracle používá
+skutečné proxy přihlášení `nadrazeny_uzivatel[schema]`, ne změnu aktuálního
+schématu příkazem ALTER SESSION. V Oracle musí být předem udělené odpovídající
+oprávnění `CONNECT THROUGH`; SQLDB samo oprávnění nepřidává. Viz [proxy
+autentizace node-oracledb][oracle-proxy].
+
+[oracle-proxy]:
+  https://node-oracledb.readthedocs.io/en/v6.10.0/user_guide/authentication_methods.html#proxy-authentication
+
+Každý uživatel i každé proxy schéma mají vlastní stabilní ID a SQL záložky.
+Změna adresy nebo uživatele nepřesměruje staré SQL záložky na nový cíl. Úprava
+databáze ukončí její otevřená spojení, úprava uživatele jeho spojení a proxy
+spojení. Ostatní databáze zůstávají připojené. Odstranění databáze smaže také
+její uživatele, proxy schémata a uložená hesla; odstranění uživatele smaže jeho
+proxy schémata. Smazáním jednoho proxy schématu zůstane nadřazený uživatel i
+ostatní schémata zachovaná.
+
+Dosavadní profily se při prvním spuštění automaticky seskupí podle stejných
+parametrů spojení. Jejich ID, SQL vazby a šifrovaná hesla zůstávají zachovaná.
+Parametry databází jsou v tabulce `databases`, přístupy a vztahy k uživatelům v
+`connections`. Starší API `/api/connections` nadále vrací jednotlivé
+připojitelné profily. Strom a společné parametry spravuje `/api/databases`,
+uživatele `/api/databases/:id/users` a proxy seznam
+`POST /api/connections/:id/proxies` s tělem `{ "schemas": ["HR", "SALES"] }`.
+
 ## Uložení hesla
 
 Pro Oracle a PostgreSQL lze zaškrtnout **Uložit heslo** při vytváření nebo

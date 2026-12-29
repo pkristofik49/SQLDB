@@ -1,0 +1,98 @@
+.new-database-button {
+  margin: 0 15px 10px;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 11px;
+}
+.hierarchical-connections {
+  max-height: 48vh;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.database-group {
+  min-width: 0;
+  margin-bottom: 5px;
+}
+.database-group-heading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 3px 4px;
+}
+.database-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  color: var(--green);
+  padding: 5px 0;
+}
+.database-group-toggle > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.database-group-toggle strong {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.database-group-toggle small {
+  font: 8px var(--mono);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 175px;
+  margin-top: 3px;
+}
+.hierarchy-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 1px;
+}
+.hierarchy-actions .icon-button {
+  padding: 4px;
+}
+.database-users {
+  margin-left: 13px;
+  border-left: 1px solid var(--line);
+  padding-left: 3px;
+}
+.proxy-connections {
+  margin-left: 17px;
+  border-left: 1px solid var(--line);
+  padding-left: 3px;
+}
+.hierarchical-connections .connection-select {
+  padding: 8px 5px;
+  min-width: 0;
+  gap: 7px;
+}
+.hierarchical-connections .connection-label {
+  min-width: 0;
+}
+.hierarchical-connections .connection-label strong {
+  font-size: 10px;
+}
+.hierarchical-connections .connection-select > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.hierarchy-empty {
+  font-size: 10px;
+  padding: 7px;
+  color: var(--muted);
+}
+.connection-modal textarea {
+  padding: 10px;
+  font: 12px var(--mono);
+  resize: vertical;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
