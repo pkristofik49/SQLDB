@@ -1270,12 +1270,12 @@ h1 {
   background: var(--theme-surface-1b2720, #1b2720);
   border-bottom: 1px solid var(--theme-border-35483a, #35483a);
   border-right: 1px solid var(--theme-border-293b2f, #293b2f);
-  height: 35px;
+  height: 32px;
   font-weight: 450;
   color: var(--theme-ink-a8c1ae, #a8c1ae);
   z-index: 2;
   min-width: 90px;
-  padding: 0 14px;
+  padding: 0 8px;
 }
 .result-table th > button {
   padding: 0;
@@ -1302,8 +1302,7 @@ h1 {
 .result-table td {
   border-bottom: 1px solid var(--theme-border-26362b, #26362b);
   border-right: 1px solid var(--theme-border-243329, #243329);
-  padding: 10px 14px;
-  height: 37px;
+  padding: 5px 8px;
   color: var(--theme-ink-adbfaf, #adbfaf);
   max-width: 430px;
   overflow: hidden;
@@ -1326,7 +1325,7 @@ h1 {
   text-align: center;
   color: var(--theme-ink-57715f, #57715f);
   font: 0.6875rem var(--mono);
-  padding: 0 11px;
+  padding: 0 5px;
   background: var(--theme-surface-14201870, #14201870);
   user-select: none;
   border-right: 1px solid var(--theme-border-304136, #304136);
@@ -1503,12 +1502,10 @@ h1 {
 }
 .structure-table td {
   font-size: 0.8125rem;
-  padding: 13px 18px;
 }
 .structure-table th {
   font-family: 'DM Sans', sans-serif;
   font-size: 0.75rem;
-  padding: 12px 18px;
 }
 .key-icon {
   color: var(--theme-ink-d6b775, #d6b775);
@@ -1516,8 +1513,8 @@ h1 {
 .structure-table .structure-key,
 .structure-table .structure-position {
   width: 48px;
-  padding-left: 10px;
-  padding-right: 10px;
+  padding-left: 5px;
+  padding-right: 5px;
   text-align: center;
 }
 .structure-table .type-value {
@@ -2092,11 +2089,6 @@ h1 {
   .results-panel {
     margin-top: 24px;
   }
-  .result-table td {
-    height: 40px;
-    padding-top: 11px;
-    padding-bottom: 11px;
-  }
   .page-heading,
   .topbar,
   .statusbar {
@@ -2169,8 +2161,6 @@ h1 {
   }
   .result-table td {
     font-size: 0.6875rem;
-    padding-left: 12px;
-    padding-right: 12px;
   }
   .grid-toolbar .result-info {
     font-size: 0.625rem;
@@ -2362,7 +2352,6 @@ h1 {
   .table-scroll .result-table .row-index {
     min-width: 32px;
     width: 32px;
-    padding: 0 8px;
   }
   .statusbar {
     padding: 0 16px;
@@ -2721,9 +2710,6 @@ h1 {
     font-size: 0.625rem;
     padding: 5px 7px;
     gap: 4px;
-  }
-  .structure-table td {
-    padding: 10px 12px;
   }
   .toast-message {
     font-size: 0.75rem;

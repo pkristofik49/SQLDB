@@ -162,7 +162,7 @@
 }
 .activity-history-list td,
 .activity-history-list th {
-  padding: 10px 8px;
+  padding: 6px;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
@@ -306,7 +306,7 @@
   }
   .activity-history-list td,
   .activity-history-list th {
-    padding: 8px 5px;
+    padding: 5px 4px;
   }
   .activity-history-detail {
     padding: 10px;
