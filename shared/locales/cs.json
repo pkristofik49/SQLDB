@@ -399,6 +399,8 @@
   "explorer.indexPrimaryKey": "Primární klíč",
   "explorer.key": "Klíč",
   "explorer.columnPosition": "Pořadí",
+  "explorer.sortAscending": "Seřadit vzestupně podle: {column}",
+  "explorer.sortDescending": "Seřadit sestupně podle: {column}",
   "explorer.indexColumns": "Sloupce / výrazy",
   "explorer.openRelatedDefinition": "Otevřít definici {name}",
   "explorer.implicitIndex": "Automatický index",

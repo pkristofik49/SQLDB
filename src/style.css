@@ -1480,6 +1480,9 @@ h1 {
 .structure-table .type-value {
   color: var(--theme-ink-a8c3d0, #a8c3d0);
 }
+.structure-table .sort-ascending {
+  transform: rotate(180deg);
+}
 .nullable-badge {
   color: var(--theme-ink-6d8d78, #6d8d78);
   font-size: 9px;

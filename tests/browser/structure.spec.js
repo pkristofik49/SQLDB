@@ -53,7 +53,7 @@ test(
             },
             {
               name: 'CODE',
-              position: 4,
+              position: 14,
               type: 'VARCHAR2(100 BYTE)',
               nullable: true,
               comment: null,
@@ -79,7 +79,7 @@ test(
     await expect(page.locator('td.structure-position')).toHaveText([
       '1',
       '3',
-      '4',
+      '14',
     ]);
     await expect(
       page.getByRole('columnheader', { name: 'Komentář sloupce', exact: true }),
@@ -96,6 +96,26 @@ test(
     ]);
     await expect(page.locator('.object-structure script')).toHaveCount(0);
     expect(await page.evaluate(() => window.structureInjected)).toBeUndefined();
+    const sortedRequests = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/structure-session/details'))
+        sortedRequests.push(request.url());
+    });
+    async function sortBy(name, order, direction) {
+      const header = page.getByRole('columnheader', { name, exact: true });
+      await header.getByRole('button').click();
+      await expect(header).toHaveAttribute('aria-sort', direction);
+      await expect(page.locator('td.structure-position')).toHaveText(order);
+    }
+    await sortBy('Pořadí', ['14', '3', '1'], 'descending');
+    await sortBy('Pořadí', ['1', '3', '14'], 'ascending');
+    await sortBy('Sloupec', ['14', '1', '3'], 'ascending');
+    await sortBy('Sloupec', ['3', '1', '14'], 'descending');
+    await sortBy('Klíč', ['3', '14', '1'], 'ascending');
+    await sortBy('Klíč', ['1', '3', '14'], 'descending');
+    await sortBy('Komentář sloupce', ['3', '1', '14'], 'ascending');
+    await sortBy('Komentář sloupce', ['1', '3', '14'], 'descending');
+    expect(sortedRequests).toEqual([]);
     await page.getByRole('button', { name: 'Pohledy 1', exact: true }).click();
     await page
       .getByRole('button', { name: 'V_STRUCTURE', exact: true })
@@ -103,6 +123,11 @@ test(
     await expect(page.locator('.object-comment p')).toHaveText(
       'Description of the view',
     );
+    await expect(page.locator('td.structure-position')).toHaveText([
+      '1',
+      '3',
+      '14',
+    ]);
     await page
       .getByRole('combobox', { name: 'Jazyk', exact: true })
       .selectOption('en');

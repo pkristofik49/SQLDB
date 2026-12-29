@@ -399,6 +399,8 @@
   "explorer.indexPrimaryKey": "Primary key",
   "explorer.key": "Key",
   "explorer.columnPosition": "Position",
+  "explorer.sortAscending": "Sort ascending by: {column}",
+  "explorer.sortDescending": "Sort descending by: {column}",
   "explorer.indexColumns": "Columns / expressions",
   "explorer.openRelatedDefinition": "Open definition of {name}",
   "explorer.implicitIndex": "Automatic index",
