@@ -78,7 +78,11 @@ function removed(id) {
     class="projects-pane"
     aria-labelledby="projects-heading"
   >
-    <div class="sidebar-section-heading">
+    <div
+      class="sidebar-section-heading"
+      tabindex="0"
+      :title="t('layout.movePane')"
+    >
       <span id="projects-heading">{{ t('projects.heading') }}</span>
       <button
         class="icon-button"

@@ -1,6 +1,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const defaultPanes = ['connections', 'explorer', 'projects'];
 export function useWorkspaceLayout() {
   let saved;
   try {
@@ -22,13 +23,23 @@ export function useWorkspaceLayout() {
       ? clamp(saved.connectionsRatio, 0.1, 0.9)
       : 0.5,
   );
-  const sidebarArea = ref(null),
-    sidebarHeight = ref(600);
+  const sidebarHeight = ref(600);
+  const order = saved?.paneOrder;
+  const paneOrder = ref(
+    Array.isArray(order) &&
+      order.length === defaultPanes.length &&
+      defaultPanes.every((key) => order.includes(key))
+      ? order
+      : [...defaultPanes],
+  );
+  const upperPane = computed(() =>
+    paneOrder.value.find((name) => name !== 'projects'),
+  );
   const connectionsCollapsed = ref(saved?.connectionsCollapsed === true);
   const explorerCollapsed = ref(saved?.explorerCollapsed === true);
   const projectsCollapsed = ref(saved?.projectsCollapsed !== false);
   watch(
-    [connectionsCollapsed, explorerCollapsed, projectsCollapsed],
+    [connectionsCollapsed, explorerCollapsed, projectsCollapsed, paneOrder],
     saveLayout,
   );
   const sidebarUsable = computed(() => Math.max(1, sidebarHeight.value - 10));
@@ -54,6 +65,22 @@ export function useWorkspaceLayout() {
   });
   const connectionsHeight = computed(() =>
     Math.round((sidebarUsable.value * connectionsPercent.value) / 100),
+  );
+  const reversed = computed(() => upperPane.value === 'explorer');
+  const upperPercent = computed({
+    get: () =>
+      reversed.value
+        ? 100 - connectionsPercent.value
+        : connectionsPercent.value,
+    set: (value) => {
+      connectionsPercent.value = reversed.value ? 100 - value : value;
+    },
+  });
+  const upperMin = computed(() =>
+    reversed.value ? 100 - connectionsMax.value : connectionsMin.value,
+  );
+  const upperMax = computed(() =>
+    reversed.value ? 100 - connectionsMin.value : connectionsMax.value,
   );
   const sidebarDefault = computed(() =>
     width.value <= 680
@@ -115,6 +142,7 @@ export function useWorkspaceLayout() {
           connectionsCollapsed: connectionsCollapsed.value,
           explorerCollapsed: explorerCollapsed.value,
           projectsCollapsed: projectsCollapsed.value,
+          paneOrder: paneOrder.value,
         }),
       );
     } catch {}
@@ -138,7 +166,6 @@ export function useWorkspaceLayout() {
     observers.push(() => observer?.disconnect());
   }
   observeHeight(queryArea, queryHeight);
-  observeHeight(sidebarArea, sidebarHeight);
   const resized = () => {
     width.value = window.innerWidth;
   };
@@ -152,14 +179,16 @@ export function useWorkspaceLayout() {
     sidebarMin,
     sidebarMax,
     sidebarDefault,
-    sidebarArea,
+    sidebarHeight,
+    paneOrder,
+    upperPane,
     sidebarUsable,
     connectionsCollapsed,
     explorerCollapsed,
     projectsCollapsed,
-    connectionsPercent,
-    connectionsMin,
-    connectionsMax,
+    upperPercent,
+    upperMin,
+    upperMax,
     connectionsHeight,
     editorPercent,
     editorMin,

@@ -8,6 +8,7 @@
   "settings.syntaxDark": "Default dark",
   "settings.syntaxNavigator": "SQL Navigator",
   "layout.sidebarResize": "Connection panel width",
+  "layout.movePane": "Drag the section or use the up and down arrow keys to move it.",
   "explorer.otherSchemas": "Other schemas",
   "explorer.loadingSchemas": "Loading schemas…",
   "explorer.noOtherSchemas": "No other accessible schemas.",

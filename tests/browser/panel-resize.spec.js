@@ -288,3 +288,59 @@ test('empty projects pane below explorer remembers its state', async ({
   await button('Collapse projects').tap();
   await expect(content).toBeHidden();
 });
+
+test('dragging sidebar headings reorders the panes and keeps state', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const heading = (name) =>
+    page.locator(`.${name}-pane .sidebar-section-heading`);
+  const projects = heading('projects');
+  const connections = heading('connections');
+  const explorer = heading('explorer');
+  const order = () =>
+    page
+      .locator('.sidebar-panes > section')
+      .evaluateAll((els) => els.map((el) => el.classList[0].split('-')[0]));
+  const search = page.locator('.explorer-search input').first();
+  await search.fill('customers');
+  await projects.dragTo(connections);
+  expect(await order()).toEqual(['projects', 'connections', 'explorer']);
+  await expect(search).toHaveValue('customers');
+  await expect(page.locator('.projects-content')).toBeHidden();
+  await page.reload();
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  expect(await order()).toEqual(['projects', 'connections', 'explorer']);
+  await page.screenshot({ path: 'test-results/projects-first.png' });
+  await projects.hover();
+  await page.mouse.down();
+  const middle = await size(connections);
+  await page.mouse.move(middle.x + 30, middle.y + 12);
+  await expect(page.locator('.pane-preview')).toHaveText('PROJEKTY');
+  await expect(page.locator('.pane-drop-line')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.locator('.pane-preview')).toBeHidden();
+  expect(await order()).toEqual(['projects', 'connections', 'explorer']);
+  await connections.dragTo(explorer);
+  expect(await order()).toEqual(['projects', 'explorer', 'connections']);
+  const handle = page.locator('.connections-splitter');
+  const before = await size(handle);
+  await drag(page, handle, 0, 40);
+  expect((await size(handle)).y).toBeCloseTo(before.y + 40, 0);
+  await projects.press('ArrowDown');
+  expect(await order()).toEqual(['explorer', 'projects', 'connections']);
+  await expect(projects).toBeFocused();
+  await projects.press('ArrowDown');
+  expect(await order()).toEqual(['explorer', 'connections', 'projects']);
+  const start = await size(projects);
+  const target = await size(explorer);
+  await touchDrag(page, projects, 0, target.y - start.y);
+  expect(await order()).toEqual(['projects', 'explorer', 'connections']);
+  await page.getByRole('button', { name: 'Správa připojení' }).click();
+  expect(await order()).toEqual(['connections']);
+  await page.getByRole('button', { name: 'Databázový průzkumník' }).click();
+  expect(await order()).toEqual(['projects', 'explorer', 'connections']);
+});

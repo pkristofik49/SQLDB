@@ -16,6 +16,7 @@ import ProxyModal from './components/ProxyModal.vue';
 import DatabaseGroupModal from './components/DatabaseGroupModal.vue';
 import WorkspaceSplitter from './components/WorkspaceSplitter.vue';
 import PaneToggle from './components/PaneToggle.vue';
+import SidebarPanes from './components/SidebarPanes.vue';
 import ProjectsPane from './components/ProjectsPane.vue';
 import { useWorkspaceLayout } from './workspace-layout';
 import { connectionTree, databaseAddress } from './connection-tree';
@@ -58,14 +59,16 @@ const {
   sidebarMin,
   sidebarMax,
   sidebarDefault,
-  sidebarArea,
+  sidebarHeight,
+  paneOrder,
+  upperPane,
   sidebarUsable,
   connectionsCollapsed,
   explorerCollapsed,
   projectsCollapsed,
-  connectionsPercent,
-  connectionsMin,
-  connectionsMax,
+  upperPercent,
+  upperMin,
+  upperMax,
   connectionsHeight,
   editorPercent,
   editorMin,
@@ -1167,126 +1170,135 @@ onBeforeUnmount(() => {
           />
         </button>
       </header>
-      <div
-        ref="sidebarArea"
-        class="sidebar-panes"
-        :class="{
-          compact:
-            sideMode === 'explorer' &&
-            connectionsCollapsed &&
-            explorerCollapsed,
-        }"
+      <SidebarPanes
+        v-model="paneOrder"
+        :managing="sideMode === 'connections'"
+        :split-after="sidebarSplit ? upperPane : undefined"
+        @height="sidebarHeight = $event"
       >
-        <section
-          class="connections-pane"
-          :class="{
-            collapsed: sideMode === 'explorer' && connectionsCollapsed,
-            managing: sideMode === 'connections',
-          }"
-          :style="
-            sidebarSplit
-              ? { height: connectionsHeight + 'px', flex: '0 0 auto' }
-              : null
-          "
-        >
-          <div class="sidebar-section-heading">
-            <span>{{ t('connections.heading') }}</span><span
-              class="small-count"
-              >{{ connections.length }}</span
-            ><button
-              class="icon-button"
-              :title="t('connections.new')"
-              :aria-label="t('connections.new')"
+        <template #connections>
+          <section
+            class="connections-pane"
+            :class="{
+              collapsed: sideMode === 'explorer' && connectionsCollapsed,
+              managing: sideMode === 'connections',
+            }"
+            :style="
+              sidebarSplit
+                ? { height: connectionsHeight + 'px', flex: '0 0 auto' }
+                : null
+            "
+          >
+            <div
+              class="sidebar-section-heading"
+              :tabindex="sideMode === 'explorer' ? 0 : undefined"
+              :title="
+                sideMode === 'explorer' ? t('layout.movePane') : undefined
+              "
+            >
+              <span>{{ t('connections.heading') }}</span><span
+                class="small-count"
+                >{{ connections.length }}</span
+              ><button
+                class="icon-button"
+                :title="t('connections.new')"
+                :aria-label="t('connections.new')"
+                :disabled="!!connecting"
+                @click="newConnection()"
+              >
+                <Icon
+                  name="Plus"
+                  :size="16"
+                />
+              </button>
+              <PaneToggle
+                v-if="sideMode === 'explorer'"
+                v-model="connectionsCollapsed"
+                :expand-label="t('layout.expandConnections')"
+                :collapse-label="t('layout.collapseConnections')"
+              />
+            </div>
+            <div class="connection-create-actions">
+              <button
+                class="button secondary new-database-button"
+                :disabled="!!connecting"
+                @click="hierarchyModal('database')"
+              >
+                <Icon
+                  name="Plus"
+                  :size="14"
+                />{{ t('hierarchy.databaseNew') }}
+              </button>
+              <button
+                class="button secondary"
+                @click="openFolder()"
+              >
+                <Icon
+                  name="FolderOpen"
+                  :size="14"
+                />{{ t('groups.new') }}
+              </button>
+            </div>
+            <ConnectionTree
+              :groups="connectionGroups"
+              :folders="folders"
+              :moving="movingDatabase"
+              :states="databases"
+              :active-id="active?.id"
+              :connecting="connecting"
+              :manage="sideMode === 'connections'"
+              :busy="isFamilyBusy"
+              @connect="requestConnect"
+              @edit-database="(item) => hierarchyModal('database', null, item)"
+              @add-user="(item) => hierarchyModal('user', item)"
+              @edit-user="
+                ({ database, user }) => hierarchyModal('user', database, user)
+              "
+              @remove-database="removeDatabase"
+              @remove-user="removeConnection"
+              @add-proxies="(item) => (proxyUser = item)"
+              @edit-folder="openFolder"
+              @remove-folder="removeFolder"
+              @add-database="newDatabaseInGroup"
+              @move-database="moveDatabase"
+            />
+            <button
+              class="add-connection"
               :disabled="!!connecting"
               @click="newConnection()"
             >
               <Icon
                 name="Plus"
-                :size="16"
-              />
+                :size="15"
+              />{{ t('hierarchy.quickConnection') }}<span>↗</span>
             </button>
-            <PaneToggle
-              v-if="sideMode === 'explorer'"
-              v-model="connectionsCollapsed"
-              :expand-label="t('layout.expandConnections')"
-              :collapse-label="t('layout.collapseConnections')"
-            />
-          </div>
-          <div class="connection-create-actions">
-            <button
-              class="button secondary new-database-button"
-              :disabled="!!connecting"
-              @click="hierarchyModal('database')"
-            >
-              <Icon
-                name="Plus"
-                :size="14"
-              />{{ t('hierarchy.databaseNew') }}
-            </button>
-            <button
-              class="button secondary"
-              @click="openFolder()"
-            >
-              <Icon
-                name="FolderOpen"
-                :size="14"
-              />{{ t('groups.new') }}
-            </button>
-          </div>
-          <ConnectionTree
-            :groups="connectionGroups"
-            :folders="folders"
-            :moving="movingDatabase"
-            :states="databases"
-            :active-id="active?.id"
-            :connecting="connecting"
-            :manage="sideMode === 'connections'"
-            :busy="isFamilyBusy"
-            @connect="requestConnect"
-            @edit-database="(item) => hierarchyModal('database', null, item)"
-            @add-user="(item) => hierarchyModal('user', item)"
-            @edit-user="
-              ({ database, user }) => hierarchyModal('user', database, user)
-            "
-            @remove-database="removeDatabase"
-            @remove-user="removeConnection"
-            @add-proxies="(item) => (proxyUser = item)"
-            @edit-folder="openFolder"
-            @remove-folder="removeFolder"
-            @add-database="newDatabaseInGroup"
-            @move-database="moveDatabase"
-          />
-          <button
-            class="add-connection"
-            :disabled="!!connecting"
-            @click="newConnection()"
-          >
-            <Icon
-              name="Plus"
-              :size="15"
-            />{{ t('hierarchy.quickConnection') }}<span>↗</span>
-          </button>
-        </section>
-        <template v-if="sideMode === 'explorer'">
+          </section>
+        </template>
+        <template #splitter>
           <WorkspaceSplitter
-            v-if="sidebarSplit"
-            v-model="connectionsPercent"
+            v-model="upperPercent"
             class="connections-splitter"
             orientation="horizontal"
             :label="t('layout.connectionsResize')"
             unit="%"
             :step="2"
-            :min="connectionsMin"
-            :max="connectionsMax"
+            :min="upperMin"
+            :max="upperMax"
             :reset-value="50"
             :pixels-per-unit="sidebarUsable / 100"
             @change="saveLayout"
           />
+        </template>
+        <template #explorer>
           <section
             class="explorer-pane"
             :class="{ collapsed: explorerCollapsed }"
           >
-            <div class="sidebar-section-heading explorer-heading">
+            <div
+              class="sidebar-section-heading explorer-heading"
+              tabindex="0"
+              :title="t('layout.movePane')"
+            >
               <span>{{ t('explorer.heading') }}</span><button
                 class="icon-button"
                 :title="t('explorer.refresh')"
@@ -1435,38 +1447,40 @@ onBeforeUnmount(() => {
                 <p>{{ t('explorer.connectHint') }}</p>
               </div>
             </div>
-          </section></template
-        >
-        <div
-          v-else
-          class="connection-guide"
-        >
-          <Icon
-            name="Plug"
-            :size="25"
-          />
-          <h3>
-            {{ t('connections.all') }}<br />{{ t('connections.oneWorkspace') }}
-          </h3>
-          <p>{{ t('connections.guide') }}</p>
-          <span
-            ><Icon
-              name="KeyRound"
-              :size="13"
+          </section>
+        </template>
+        <template #guide>
+          <div class="connection-guide">
+            <Icon
+              name="Plug"
+              :size="25"
             />
-            {{ t('connections.memoryOnly') }}</span
-          >
-        </div>
-      </div>
-      <ProjectsPane
-        v-if="sideMode === 'explorer'"
-        v-model="projectsCollapsed"
-        :groups="connectionGroups"
-        :connecting="!!connecting"
-        :active-id="active?.id"
-        @connect="requestConnect"
-        @notify="notify"
-      />
+            <h3>
+              {{ t('connections.all') }}<br />{{
+                t('connections.oneWorkspace')
+              }}
+            </h3>
+            <p>{{ t('connections.guide') }}</p>
+            <span
+              ><Icon
+                name="KeyRound"
+                :size="13"
+              />
+              {{ t('connections.memoryOnly') }}</span
+            >
+          </div>
+        </template>
+        <template #projects>
+          <ProjectsPane
+            v-model="projectsCollapsed"
+            :groups="connectionGroups"
+            :connecting="!!connecting"
+            :active-id="active?.id"
+            @connect="requestConnect"
+            @notify="notify"
+          />
+        </template>
+      </SidebarPanes>
       <div class="sidebar-bottom">
         <span class="local-dot"></span><span>{{ t('nav.localWorkspace') }}</span
         ><span class="version">v1.0</span>

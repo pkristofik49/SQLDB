@@ -8,6 +8,7 @@
   "settings.syntaxDark": "Výchozí tmavé",
   "settings.syntaxNavigator": "SQL Navigator",
   "layout.sidebarResize": "Šířka panelu připojení",
+  "layout.movePane": "Přetáhněte sekci nebo ji přesuňte šipkami nahoru a dolů.",
   "explorer.otherSchemas": "Ostatní schémata",
   "explorer.loadingSchemas": "Načítání schémat…",
   "explorer.noOtherSchemas": "Žádná další dostupná schémata.",
