@@ -4,6 +4,7 @@
   "settings.language": "Language",
   "layout.sidebarResize": "Connection panel width",
   "layout.editorResize": "SQL editor and results split",
+  "layout.connectionsResize": "Connections and database explorer split",
   "layout.resizeHint": "Drag to resize. Use arrow keys to adjust, or double-click to restore the default size.",
   "settings.czechName": "Čeština",
   "settings.englishName": "English",

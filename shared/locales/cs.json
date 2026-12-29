@@ -4,6 +4,7 @@
   "settings.language": "Jazyk",
   "layout.sidebarResize": "Šířka panelu připojení",
   "layout.editorResize": "Poměr SQL editoru a výsledků",
+  "layout.connectionsResize": "Poměr připojení a DB exploreru",
   "layout.resizeHint": "Přetáhněte pro změnu velikosti. Šipky upraví rozměr, dvojklik obnoví výchozí velikost.",
   "settings.czechName": "Čeština",
   "settings.englishName": "English",

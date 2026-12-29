@@ -17,6 +17,37 @@ export function useWorkspaceLayout() {
       ? clamp(saved.editorRatio, 0.1, 0.9)
       : 0.5,
   );
+  const preferredConnections = ref(
+    Number.isFinite(saved?.connectionsRatio)
+      ? clamp(saved.connectionsRatio, 0.1, 0.9)
+      : 0.5,
+  );
+  const sidebarArea = ref(null),
+    sidebarHeight = ref(600);
+  const sidebarUsable = computed(() => Math.max(1, sidebarHeight.value - 10));
+  const connectionsMin = computed(
+    () =>
+      (Math.min(210, sidebarUsable.value * 0.5) / sidebarUsable.value) * 100,
+  );
+  const connectionsMax = computed(
+    () =>
+      (1 - Math.min(160, sidebarUsable.value * 0.5) / sidebarUsable.value) *
+      100,
+  );
+  const connectionsPercent = computed({
+    get: () =>
+      clamp(
+        preferredConnections.value * 100,
+        connectionsMin.value,
+        connectionsMax.value,
+      ),
+    set: (value) => {
+      preferredConnections.value = value / 100;
+    },
+  });
+  const connectionsHeight = computed(() =>
+    Math.round((sidebarUsable.value * connectionsPercent.value) / 100),
+  );
   const sidebarDefault = computed(() =>
     width.value <= 680
       ? 238
@@ -73,30 +104,37 @@ export function useWorkspaceLayout() {
         JSON.stringify({
           sidebarWidth: preferredWidth.value,
           editorRatio: preferredRatio.value,
+          connectionsRatio: preferredConnections.value,
         }),
       );
     } catch {}
   }
-  let observer;
-  watch(
-    queryArea,
-    (element) => {
-      observer?.disconnect();
-      if (!element) return;
-      queryHeight.value = element.clientHeight;
-      observer = new ResizeObserver(() => {
-        queryHeight.value = element.clientHeight;
-      });
-      observer.observe(element);
-    },
-    { flush: 'post' },
-  );
+  const observers = [];
+  function observeHeight(target, height) {
+    let observer;
+    watch(
+      target,
+      (element) => {
+        observer?.disconnect();
+        if (!element) return;
+        height.value = element.clientHeight;
+        observer = new ResizeObserver(() => {
+          height.value = element.clientHeight;
+        });
+        observer.observe(element);
+      },
+      { flush: 'post' },
+    );
+    observers.push(() => observer?.disconnect());
+  }
+  observeHeight(queryArea, queryHeight);
+  observeHeight(sidebarArea, sidebarHeight);
   const resized = () => {
     width.value = window.innerWidth;
   };
   onMounted(() => window.addEventListener('resize', resized));
   onBeforeUnmount(() => {
-    observer?.disconnect();
+    observers.forEach((disconnect) => disconnect());
     window.removeEventListener('resize', resized);
   });
   return {
@@ -104,6 +142,12 @@ export function useWorkspaceLayout() {
     sidebarMin,
     sidebarMax,
     sidebarDefault,
+    sidebarArea,
+    sidebarUsable,
+    connectionsPercent,
+    connectionsMin,
+    connectionsMax,
+    connectionsHeight,
     editorPercent,
     editorMin,
     editorMax,

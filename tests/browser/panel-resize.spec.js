@@ -122,6 +122,16 @@ test('touch and keyboard resizing fit a small viewport', async ({ page }) => {
   await expect
     .poll(async () => (await size(sidebar)).width)
     .toBeCloseTo(before + 35, 0);
+  const connectionsHandle = page.getByRole('separator', {
+    name: 'Poměr připojení a DB exploreru',
+    exact: true,
+  });
+  const connections = page.locator('.connections-pane');
+  const connectionsBefore = (await size(connections)).height;
+  await touchDrag(page, connectionsHandle, 0, 30);
+  await expect
+    .poll(async () => (await size(connections)).height)
+    .toBeCloseTo(connectionsBefore + 30, 0);
   await page.getByRole('button', { name: 'Skrýt postranní panel' }).click();
   const heightHandle = page.getByRole('separator', {
     name: 'Poměr SQL editoru a výsledků',
@@ -145,4 +155,53 @@ test('touch and keyboard resizing fit a small viewport', async ({ page }) => {
   const footer = await size(page.locator('.statusbar'));
   expect(footer.y + footer.height).toBeLessThanOrEqual(845);
   expect(errors).toEqual([]);
+});
+
+test('sidebar split persists and preserves navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const handle = page.getByRole('separator', {
+    name: 'Poměr připojení a DB exploreru',
+    exact: true,
+  });
+  const connections = page.locator('.connections-pane');
+  const explorer = page.locator('.explorer-pane');
+  const before = (await size(connections)).height;
+  const explorerBefore = (await size(explorer)).height;
+  await drag(page, handle, 0, 90);
+  await expect
+    .poll(async () => Math.abs((await size(connections)).height - before - 90))
+    .toBeLessThanOrEqual(1);
+  const resized = (await size(connections)).height;
+  expect((await size(explorer)).height).toBeCloseTo(
+    explorerBefore - (resized - before),
+    0,
+  );
+  await page.reload();
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await expect.poll(async () => (await size(connections)).height).toBe(resized);
+  await page.getByRole('button', { name: 'Skrýt postranní panel' }).click();
+  await page.getByRole('button', { name: 'Zobrazit postranní panel' }).click();
+  await expect.poll(async () => (await size(connections)).height).toBe(resized);
+  await page.getByRole('button', { name: 'Správa připojení' }).click();
+  await expect(handle).toHaveCount(0);
+  await page.getByRole('button', { name: 'Databázový průzkumník' }).click();
+  await expect.poll(async () => (await size(connections)).height).toBe(resized);
+  await handle.focus();
+  await handle.press('End');
+  expect((await size(explorer)).height).toBeGreaterThanOrEqual(159);
+  await expect(
+    page.getByRole('textbox', { name: 'Hledat databázový objekt' }),
+  ).toBeVisible();
+  await handle.press('Home');
+  expect((await size(connections)).height).toBeGreaterThanOrEqual(209);
+  await expect(
+    page.getByRole('button', { name: 'Nová databáze' }),
+  ).toBeVisible();
+  await handle.dblclick();
+  await expect
+    .poll(async () => (await size(connections)).height)
+    .toBeCloseTo(before, 0);
+  await page.screenshot({ path: 'test-results/sidebar-split.png' });
 });

@@ -327,7 +327,8 @@ PWA.
 editoru a výsledků upravíte tažením vodorovného oddělovače mezi nimi. Oddělovače
 podporují také dotykové ovládání a šipky na klávesnici po zaměření tabulátorem.
 Dvojklik obnoví výchozí rozměr. Nastavení se pamatuje v tomto prohlížeči v
-`localStorage` pod klíčem `sqldb-layout`.
+`localStorage` pod klíčem `sqldb-layout`. Stejně lze v postranním panelu upravit
+poměr připojení a DB exploreru.
 
 ## Jazyk a vzhled
 

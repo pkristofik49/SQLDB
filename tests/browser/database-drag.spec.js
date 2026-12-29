@@ -24,6 +24,9 @@ test('database drag keeps its live session', async ({ page }) => {
     await page.goto('/');
     const { sessionId } = await (await connected).json();
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await page
+      .getByRole('separator', { name: 'Poměr připojení a DB exploreru' })
+      .press('End');
     const source = page.locator(`[data-database-id="${databaseId}"]`);
     const first = page.locator(`[data-group-id="${groups[0].id}"]`);
     const second = page.locator(`[data-group-id="${groups[1].id}"]`);
@@ -36,6 +39,7 @@ test('database drag keeps its live session', async ({ page }) => {
       )
         sent.push(request.postDataJSON().groupId);
     });
+    await ungrouped.locator('.database-folder-toggle').click();
     await second.locator('.database-folder-toggle').click();
     await source
       .locator('.database-group-toggle')

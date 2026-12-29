@@ -44,6 +44,12 @@ const {
   sidebarMin,
   sidebarMax,
   sidebarDefault,
+  sidebarArea,
+  sidebarUsable,
+  connectionsPercent,
+  connectionsMin,
+  connectionsMax,
+  connectionsHeight,
   editorPercent,
   editorMin,
   editorMax,
@@ -1081,230 +1087,259 @@ onBeforeUnmount(() => {
           />
         </button>
       </header>
-      <div class="sidebar-section-heading">
-        <span>{{ t('connections.heading') }}</span><span class="small-count">{{
-          connections.length
-        }}</span
-        ><button
-          class="icon-button"
-          :title="t('connections.new')"
-          :aria-label="t('connections.new')"
-          :disabled="!!connecting"
-          @click="newConnection()"
-        >
-          <Icon
-            name="Plus"
-            :size="16"
-          />
-        </button>
-      </div>
-      <div class="connection-create-actions">
-        <button
-          class="button secondary new-database-button"
-          :disabled="!!connecting"
-          @click="hierarchyModal('database')"
-        >
-          <Icon
-            name="Plus"
-            :size="14"
-          />{{ t('hierarchy.databaseNew') }}
-        </button>
-        <button
-          class="button secondary"
-          @click="openFolder()"
-        >
-          <Icon
-            name="FolderOpen"
-            :size="14"
-          />{{ t('groups.new') }}
-        </button>
-      </div>
-      <ConnectionTree
-        :groups="connectionGroups"
-        :folders="folders"
-        :moving="movingDatabase"
-        :states="databases"
-        :active-id="active?.id"
-        :connecting="connecting"
-        :manage="sideMode === 'connections'"
-        :busy="isFamilyBusy"
-        @connect="requestConnect"
-        @edit-database="(item) => hierarchyModal('database', null, item)"
-        @add-user="(item) => hierarchyModal('user', item)"
-        @edit-user="
-          ({ database, user }) => hierarchyModal('user', database, user)
-        "
-        @remove-database="removeDatabase"
-        @remove-user="removeConnection"
-        @add-proxies="(item) => (proxyUser = item)"
-        @edit-folder="openFolder"
-        @remove-folder="removeFolder"
-        @add-database="newDatabaseInGroup"
-        @move-database="moveDatabase"
-      />
-      <button
-        class="add-connection"
-        :disabled="!!connecting"
-        @click="newConnection()"
+      <div
+        ref="sidebarArea"
+        class="sidebar-panes"
       >
-        <Icon
-          name="Plus"
-          :size="15"
-        />{{ t('hierarchy.quickConnection') }}<span>↗</span>
-      </button>
-
-      <template v-if="sideMode === 'explorer'"
-        ><div class="sidebar-separator"></div>
-        <div class="sidebar-section-heading explorer-heading">
-          <span>{{ t('explorer.heading') }}</span><button
-            class="icon-button"
-            :title="t('explorer.refresh')"
-            :aria-label="t('explorer.refresh')"
-            :disabled="!sessionId || exploring || databaseBusy"
-            @click="refreshObjects"
+        <section
+          class="connections-pane"
+          :style="
+            sideMode === 'explorer'
+              ? { height: connectionsHeight + 'px', flex: '0 0 auto' }
+              : { maxHeight: '65%' }
+          "
+        >
+          <div class="sidebar-section-heading">
+            <span>{{ t('connections.heading') }}</span><span
+              class="small-count"
+              >{{ connections.length }}</span
+            ><button
+              class="icon-button"
+              :title="t('connections.new')"
+              :aria-label="t('connections.new')"
+              :disabled="!!connecting"
+              @click="newConnection()"
+            >
+              <Icon
+                name="Plus"
+                :size="16"
+              />
+            </button>
+          </div>
+          <div class="connection-create-actions">
+            <button
+              class="button secondary new-database-button"
+              :disabled="!!connecting"
+              @click="hierarchyModal('database')"
+            >
+              <Icon
+                name="Plus"
+                :size="14"
+              />{{ t('hierarchy.databaseNew') }}
+            </button>
+            <button
+              class="button secondary"
+              @click="openFolder()"
+            >
+              <Icon
+                name="FolderOpen"
+                :size="14"
+              />{{ t('groups.new') }}
+            </button>
+          </div>
+          <ConnectionTree
+            :groups="connectionGroups"
+            :folders="folders"
+            :moving="movingDatabase"
+            :states="databases"
+            :active-id="active?.id"
+            :connecting="connecting"
+            :manage="sideMode === 'connections'"
+            :busy="isFamilyBusy"
+            @connect="requestConnect"
+            @edit-database="(item) => hierarchyModal('database', null, item)"
+            @add-user="(item) => hierarchyModal('user', item)"
+            @edit-user="
+              ({ database, user }) => hierarchyModal('user', database, user)
+            "
+            @remove-database="removeDatabase"
+            @remove-user="removeConnection"
+            @add-proxies="(item) => (proxyUser = item)"
+            @edit-folder="openFolder"
+            @remove-folder="removeFolder"
+            @add-database="newDatabaseInGroup"
+            @move-database="moveDatabase"
+          />
+          <button
+            class="add-connection"
+            :disabled="!!connecting"
+            @click="newConnection()"
           >
             <Icon
-              name="RefreshCw"
-              :size="14"
-              :class="{ spinning: exploring }"
-            />
+              name="Plus"
+              :size="15"
+            />{{ t('hierarchy.quickConnection') }}<span>↗</span>
           </button>
-        </div>
-        <label class="explorer-search"
-          ><Icon
-            name="Search"
-            :size="14"
-          /><input
-            v-model="objectSearch"
-            :placeholder="t('explorer.searchPlaceholder')"
-            :aria-label="t('explorer.search')"
-          /><kbd>⌕</kbd></label
-        >
-        <div class="database-tree">
-          <template v-if="sessionId"
-            ><div
-              v-for="schema in tree"
-              :key="schema.name"
-              class="schema-group"
-            >
-              <button
-                class="schema-heading"
-                :aria-expanded="!closedSchemas.has(schema.name)"
-                @click="toggleSchema(schema.name)"
+        </section>
+        <template v-if="sideMode === 'explorer'">
+          <WorkspaceSplitter
+            v-model="connectionsPercent"
+            class="connections-splitter"
+            orientation="horizontal"
+            :label="t('layout.connectionsResize')"
+            unit="%"
+            :step="2"
+            :min="connectionsMin"
+            :max="connectionsMax"
+            :reset-value="50"
+            :pixels-per-unit="sidebarUsable / 100"
+            @change="saveLayout"
+          />
+          <section class="explorer-pane">
+            <div class="sidebar-section-heading explorer-heading">
+              <span>{{ t('explorer.heading') }}</span><button
+                class="icon-button"
+                :title="t('explorer.refresh')"
+                :aria-label="t('explorer.refresh')"
+                :disabled="!sessionId || exploring || databaseBusy"
+                @click="refreshObjects"
               >
                 <Icon
-                  :name="
-                    closedSchemas.has(schema.name)
-                      ? 'ChevronRight'
-                      : 'ChevronDown'
-                  "
-                  :size="13"
-                /><Icon
-                  name="Database"
+                  name="RefreshCw"
                   :size="14"
-                /><strong>{{ schema.name }}</strong
-                ><span>{{ t('explorer.schema') }}</span>
+                  :class="{ spinning: exploring }"
+                />
               </button>
-              <div v-if="!closedSchemas.has(schema.name)">
-                <div
-                  v-for="group in schema.groups"
-                  :key="group.type"
-                  class="object-group"
+            </div>
+            <label class="explorer-search"
+              ><Icon
+                name="Search"
+                :size="14"
+              /><input
+                v-model="objectSearch"
+                :placeholder="t('explorer.searchPlaceholder')"
+                :aria-label="t('explorer.search')"
+              /><kbd>⌕</kbd></label
+            >
+            <div class="database-tree">
+              <template v-if="sessionId"
+                ><div
+                  v-for="schema in tree"
+                  :key="schema.name"
+                  class="schema-group"
                 >
                   <button
-                    class="object-group-heading"
-                    :aria-expanded="
-                      !closedGroups.has(`${schema.name}:${group.type}`)
-                    "
-                    @click="toggleGroup(`${schema.name}:${group.type}`)"
+                    class="schema-heading"
+                    :aria-expanded="!closedSchemas.has(schema.name)"
+                    @click="toggleSchema(schema.name)"
                   >
                     <Icon
                       :name="
-                        closedGroups.has(`${schema.name}:${group.type}`)
+                        closedSchemas.has(schema.name)
                           ? 'ChevronRight'
                           : 'ChevronDown'
                       "
-                      :size="12"
+                      :size="13"
                     /><Icon
-                      :name="objectIcon(group.type)"
+                      name="Database"
                       :size="14"
-                    /><span>{{ groupNames[group.type] || group.type }}</span
-                    ><small>{{ group.items.length }}</small>
+                    /><strong>{{ schema.name }}</strong
+                    ><span>{{ t('explorer.schema') }}</span>
                   </button>
-                  <div
-                    v-if="!closedGroups.has(`${schema.name}:${group.type}`)"
-                    class="object-items"
-                  >
-                    <button
-                      v-for="object in group.items"
-                      :key="object.name"
-                      :class="[
-                        'object-item',
-                        {
-                          selected:
-                            selectedObject?.schema === object.schema &&
-                            selectedObject?.name === object.name &&
-                            selectedObject?.type === object.type,
-                        },
-                      ]"
-                      :title="`${object.schema}.${object.name}`"
-                      :disabled="databaseBusy || exploring || !!connecting"
-                      @click="openObject(object)"
+                  <div v-if="!closedSchemas.has(schema.name)">
+                    <div
+                      v-for="group in schema.groups"
+                      :key="group.type"
+                      class="object-group"
                     >
-                      <Icon
-                        :name="objectIcon(object.type)"
-                        :size="13"
-                      /><span>{{ object.name }}</span
-                      ><Icon
-                        name="ChevronRight"
-                        :size="11"
-                        class="object-arrow"
-                      />
-                    </button>
+                      <button
+                        class="object-group-heading"
+                        :aria-expanded="
+                          !closedGroups.has(`${schema.name}:${group.type}`)
+                        "
+                        @click="toggleGroup(`${schema.name}:${group.type}`)"
+                      >
+                        <Icon
+                          :name="
+                            closedGroups.has(`${schema.name}:${group.type}`)
+                              ? 'ChevronRight'
+                              : 'ChevronDown'
+                          "
+                          :size="12"
+                        /><Icon
+                          :name="objectIcon(group.type)"
+                          :size="14"
+                        /><span>{{ groupNames[group.type] || group.type }}</span
+                        ><small>{{ group.items.length }}</small>
+                      </button>
+                      <div
+                        v-if="!closedGroups.has(`${schema.name}:${group.type}`)"
+                        class="object-items"
+                      >
+                        <button
+                          v-for="object in group.items"
+                          :key="object.name"
+                          :class="[
+                            'object-item',
+                            {
+                              selected:
+                                selectedObject?.schema === object.schema &&
+                                selectedObject?.name === object.name &&
+                                selectedObject?.type === object.type,
+                            },
+                          ]"
+                          :title="`${object.schema}.${object.name}`"
+                          :disabled="databaseBusy || exploring || !!connecting"
+                          @click="openObject(object)"
+                        >
+                          <Icon
+                            :name="objectIcon(object.type)"
+                            :size="13"
+                          /><span>{{ object.name }}</span
+                          ><Icon
+                            name="ChevronRight"
+                            :size="11"
+                            class="object-arrow"
+                          />
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
+                <div
+                  v-if="!tree.length && !exploring"
+                  class="sidebar-empty"
+                >
+                  {{
+                    objectSearch
+                      ? t('explorer.noMatches')
+                      : t('explorer.noObjects')
+                  }}
+                </div></template
+              >
+              <div
+                v-else
+                class="sidebar-empty"
+              >
+                <Icon
+                  name="Unplug"
+                  :size="24"
+                />
+                <p>{{ t('explorer.connectHint') }}</p>
               </div>
             </div>
-            <div
-              v-if="!tree.length && !exploring"
-              class="sidebar-empty"
-            >
-              {{
-                objectSearch ? t('explorer.noMatches') : t('explorer.noObjects')
-              }}
-            </div></template
-          >
-          <div
-            v-else
-            class="sidebar-empty"
-          >
-            <Icon
-              name="Unplug"
-              :size="24"
-            />
-            <p>{{ t('explorer.connectHint') }}</p>
-          </div>
-        </div></template
-      >
-      <div
-        v-else
-        class="connection-guide"
-      >
-        <Icon
-          name="Plug"
-          :size="25"
-        />
-        <h3>
-          {{ t('connections.all') }}<br />{{ t('connections.oneWorkspace') }}
-        </h3>
-        <p>{{ t('connections.guide') }}</p>
-        <span
-          ><Icon
-            name="KeyRound"
-            :size="13"
-          />
-          {{ t('connections.memoryOnly') }}</span
+          </section></template
         >
+        <div
+          v-else
+          class="connection-guide"
+        >
+          <Icon
+            name="Plug"
+            :size="25"
+          />
+          <h3>
+            {{ t('connections.all') }}<br />{{ t('connections.oneWorkspace') }}
+          </h3>
+          <p>{{ t('connections.guide') }}</p>
+          <span
+            ><Icon
+              name="KeyRound"
+              :size="13"
+            />
+            {{ t('connections.memoryOnly') }}</span
+          >
+        </div>
       </div>
       <div class="sidebar-bottom">
         <span class="local-dot"></span><span>{{ t('nav.localWorkspace') }}</span
