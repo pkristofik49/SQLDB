@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStore } from '../server/store.js';
+import { listDirectories } from '../server/project-directory.js';
 
 function fixture(context) {
   const directory = mkdtempSync(join(tmpdir(), 'sqldb-projects-'));
@@ -98,6 +99,18 @@ test('existing projects migrate without losing their metadata', (context) => {
   } finally {
     store.close();
   }
+});
+
+test('folder picker returns immediate directories only', async (context) => {
+  const { directory } = fixture(context);
+  const child = join(directory, 'Složka & SQL');
+  mkdirSync(join(child, 'nested'), { recursive: true });
+  const result = await listDirectories(directory);
+  assert.deepEqual(result.folders, [{ name: 'Složka & SQL', path: child }]);
+  assert.equal((await listDirectories(child)).parent, directory);
+  await assert.rejects(listDirectories('relative/path'));
+  await assert.rejects(listDirectories(join(directory, 'sqldb.sqlite')));
+  await assert.rejects(listDirectories(join(directory, 'missing')));
 });
 
 test('directory links validate, persist and detach safely', (context) => {

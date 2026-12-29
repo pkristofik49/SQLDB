@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { mkdtempSync, rmdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -90,16 +90,14 @@ test('projects save accounts and open their connections', async ({ page }) => {
 
 test('project folder selection, opening and detaching', async ({ page }) => {
   const name = 'Folder ' + Date.now();
-  const folder = mkdtempSync(join(tmpdir(), 'Složka & SQL '));
+  const parent = mkdtempSync(join(tmpdir(), 'SQLDB '));
+  const folder = join(parent, 'Složka & SQL');
+  mkdirSync(folder);
   const pane = page.locator('.projects-pane');
   const button = (name) => page.getByRole('button', { name, exact: true });
   const field = page.getByLabel('Místní složka');
   let projectId;
   try {
-    let choice = folder;
-    await page.route('**/api/projects/pick-directory', (route) =>
-      route.fulfill({ json: { directory: choice } }),
-    );
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
     await button('Nový projekt').click();
@@ -107,10 +105,34 @@ test('project folder selection, opening and detaching', async ({ page }) => {
     await field.fill('relative/path');
     await button('Uložit projekt').click();
     await expect(page.getByRole('alert')).toContainText('Složka');
+    await field.fill('');
     await button('Vybrat složku').click();
+    const picker = page.getByRole('dialog', { name: 'Vybrat složku' });
+    const location = picker.getByRole('textbox');
+    await expect(picker).toBeVisible();
+    await expect(button('Vybrat tuto složku')).toBeEnabled();
+    await expect(location).not.toHaveValue('');
+    await location.fill(parent);
+    await button('Přejít').click();
+    await expect(location).toHaveValue(parent);
+    await expect(button('Složka & SQL')).toBeVisible();
+    await page.screenshot({ path: 'test-results/directory-picker.png' });
+    await button('Složka & SQL').click();
+    await expect(location).toHaveValue(folder);
+    await expect(picker).toContainText('žádné podsložky');
+    await button('O úroveň výš').click();
+    await expect(button('Složka & SQL')).toBeVisible();
+    await location.fill(folder);
+    await location.press('Enter');
+    await button('Vybrat tuto složku').click();
+    await expect(picker).toBeHidden();
     await expect(field).toHaveValue(folder);
-    choice = '';
     await button('Vybrat složku').click();
+    await expect(picker).toContainText('žádné podsložky');
+    await button('O úroveň výš').click();
+    await expect(button('Složka & SQL')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeHidden();
     await expect(field).toBeEnabled();
     await expect(field).toHaveValue(folder);
     const saved = page.waitForResponse(
@@ -143,5 +165,40 @@ test('project folder selection, opening and detaching', async ({ page }) => {
     if (projectId)
       await page.request.delete('/api/projects/' + projectId, { data: {} });
     rmdirSync(folder);
+    rmdirSync(parent);
+  }
+});
+
+test('Choose folder opens immediately even if loading stalls', async ({
+  page,
+}) => {
+  let release;
+  const pending = new Promise((resolve) => (release = resolve));
+  await page.clock.install();
+  await page.route('**/api/projects/directories', async (route) => {
+    await pending;
+    await route.abort();
+  });
+  try {
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await page.getByRole('combobox', { name: 'Jazyk' }).selectOption('en');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: 'New project' }).click();
+    const name = page.getByLabel('Project name');
+    await name.fill('Keep this draft');
+    await page.getByRole('button', { name: 'Choose folder' }).click();
+    const picker = page.getByRole('dialog', { name: 'Choose folder' });
+    await expect(picker).toBeVisible();
+    await expect(picker.getByRole('status')).toContainText('Loading');
+    await page.clock.fastForward(11000);
+    await expect(picker.getByRole('alert')).toContainText('too long');
+    await picker.getByRole('button', { name: 'Go', exact: true }).click();
+    await expect(picker.getByRole('status')).toContainText('Loading');
+    await picker.getByRole('button', { name: 'Cancel' }).click();
+    await expect(picker).toBeHidden();
+    await expect(name).toHaveValue('Keep this draft');
+  } finally {
+    release();
   }
 });

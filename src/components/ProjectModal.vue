@@ -1,8 +1,9 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { t, messageText } from '../preferences';
 import { api } from '../api';
 import Icon from './AppIcon.vue';
+import DirectoryPicker from './DirectoryPicker.vue';
 
 const props = defineProps({ project: Object, databases: Array });
 const emit = defineEmits(['close', 'saved', 'removed']);
@@ -12,9 +13,6 @@ const jiraUrl = ref(props.project.jiraUrl ?? '');
 const patch = ref(props.project.patch ?? '');
 const directory = ref(props.project.directory ?? '');
 const picking = ref(false);
-const picker = new AbortController();
-onBeforeUnmount(() => picker.abort());
-const directoryError = ref('');
 const selected = ref(new Set(props.project.accounts?.map((item) => item.id)));
 const search = ref('');
 const busy = ref(false);
@@ -54,22 +52,6 @@ function selectDatabase(db, checked) {
   for (const { id } of db.accounts) {
     if (checked) selected.value.add(id);
     else selected.value.delete(id);
-  }
-}
-async function chooseDirectory() {
-  if (busy.value || picking.value) return;
-  picking.value = true;
-  directoryError.value = '';
-  try {
-    const result = await api('/projects/pick-directory', {
-      method: 'POST',
-      signal: picker.signal,
-    });
-    if (result.directory) directory.value = result.directory;
-  } catch (cause) {
-    directoryError.value = cause.message;
-  } finally {
-    picking.value = false;
   }
 }
 async function submit(remove = false) {
@@ -159,10 +141,10 @@ async function submit(remove = false) {
             v-model="directory"
             :title="directory"
             :placeholder="t('projects.directoryPath')"
-            :disabled="busy || picking"
+            :disabled="busy"
             maxlength="4096"
             spellcheck="false"
-            @input="directoryError = ''"
+            @input="error = ''"
           />
           <button
             v-if="directory"
@@ -170,10 +152,10 @@ async function submit(remove = false) {
             class="icon-button"
             :title="t('projects.detachDirectory')"
             :aria-label="t('projects.detachDirectory')"
-            :disabled="busy || picking"
+            :disabled="busy"
             @click="
               directory = '';
-              directoryError = '';
+              error = '';
             "
           >
             <Icon
@@ -184,24 +166,16 @@ async function submit(remove = false) {
           <button
             type="button"
             class="button secondary"
-            :disabled="busy || picking"
-            @click="chooseDirectory"
+            :disabled="busy"
+            @click="picking = true"
           >
             <Icon
-              :name="picking ? 'LoaderCircle' : 'FolderOpen'"
-              :class="{ spinning: picking }"
+              name="FolderOpen"
               :size="15"
             />
             {{ t('projects.pickDirectory') }}
           </button>
         </div>
-        <span
-          v-if="directoryError"
-          class="error-text"
-          role="alert"
-        >
-          {{ messageText(directoryError) }}
-        </span>
       </div>
       <fieldset class="project-picker">
         <legend>
@@ -301,4 +275,14 @@ async function submit(remove = false) {
       </footer>
     </form>
   </dialog>
+  <DirectoryPicker
+    v-if="picking"
+    :initial="directory"
+    @close="picking = false"
+    @select="
+      directory = $event;
+      error = '';
+      picking = false;
+    "
+  />
 </template>
