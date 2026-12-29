@@ -1,5 +1,17 @@
 import { translate } from '../shared/i18n.js';
 
+export const createSchemaBrowser = () => ({
+  open: false,
+  schemas: null,
+  loading: false,
+  error: '',
+  entries: Object.create(null),
+});
+export const schemaBrowserBusy = (cache) =>
+  !!cache &&
+  (cache.loading ||
+    Object.values(cache.entries).some((entry) => entry.loading));
+
 export const objectKinds = {
   TABLE: { labelKey: 'objects.table', icon: 'Table2' },
   VIEW: { labelKey: 'objects.view', icon: 'Eye' },

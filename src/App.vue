@@ -11,6 +11,7 @@ import {
 import Icon from './components/AppIcon.vue';
 import ConnectionModal from './components/ConnectionModal.vue';
 import ConnectionTree from './components/ConnectionTree.vue';
+import OtherSchemas from './components/OtherSchemas.vue';
 import ProxyModal from './components/ProxyModal.vue';
 import DatabaseGroupModal from './components/DatabaseGroupModal.vue';
 import WorkspaceSplitter from './components/WorkspaceSplitter.vue';
@@ -31,7 +32,12 @@ import {
 } from './workspace';
 import { tableQuery } from './utils';
 import { highlightSql } from './sql-highlight';
-import { buildObjectTree, objectKinds } from './explorer';
+import {
+  buildObjectTree,
+  objectKinds,
+  createSchemaBrowser,
+  schemaBrowserBusy,
+} from './explorer';
 import { statementAtCursor, statementsFromCursorLine } from './sql-statements';
 
 const connections = ref([]),
@@ -136,7 +142,11 @@ const idle = ref({
 const activeState = computed(() => databases.value.get(active.value?.id));
 const sessionId = computed(() => activeState.value?.sessionId ?? '');
 const objects = computed(() => activeState.value?.objects ?? []);
-const exploring = computed(() => !!activeState.value?.exploring);
+const exploring = computed(
+  () =>
+    !!activeState.value?.exploring ||
+    schemaBrowserBusy(activeState.value?.otherSchemas),
+);
 const closedGroups = computed({
   get: () => (activeState.value ?? idle.value).closedGroups,
   set: (value) => ((activeState.value ?? idle.value).closedGroups = value),
@@ -166,6 +176,7 @@ const queryBlocked = computed(
     !querySession.value ||
     isConnectionBusy(tab.value.connectionId) ||
     queryState.value?.exploring ||
+    schemaBrowserBusy(queryState.value?.otherSchemas) ||
     connecting.value === tab.value.connectionId,
 );
 const databaseStates = computed(() => [...databases.value.values()]);
@@ -527,6 +538,7 @@ async function connect(
       error: '',
       closedGroups: new Set(),
       closedSchemas: new Set(),
+      otherSchemas: createSchemaBrowser(),
     });
     connections.value = connections.value.map((item) =>
       item.id === profile.id
@@ -565,8 +577,15 @@ async function refreshObjects(id = active.value?.id) {
   if (typeof id !== 'string') id = active.value?.id;
   const state = databases.value.get(id),
     session = state?.sessionId;
-  if (!session || state.exploring || isConnectionBusy(id)) return;
+  if (
+    !session ||
+    state.exploring ||
+    schemaBrowserBusy(state.otherSchemas) ||
+    isConnectionBusy(id)
+  )
+    return;
   state.exploring = true;
+  state.otherSchemas = createSchemaBrowser();
   try {
     const previousGroups = new Set(
       buildObjectTree(state.objects, {
@@ -608,6 +627,12 @@ function handleError(e, id = active.value?.id, session) {
 function activityClosed(id) {
   const state = databaseStates.value.find((entry) => entry.sessionId === id);
   if (state) invalidateConnection(state.profile.id, id);
+}
+function schemaError(error, session) {
+  const state = databaseStates.value.find(
+    (entry) => entry.sessionId === session,
+  );
+  if (state) handleError(error, state.profile.id, session);
 }
 function newTab(sql = '', profile = active.value ?? queryProfile.value) {
   if (tabs.value.length >= 20) return notify('editor.maxTabs');
@@ -1305,8 +1330,20 @@ onBeforeUnmount(() => {
                       ? t('explorer.noMatches')
                       : t('explorer.noObjects')
                   }}
-                </div></template
-              >
+                </div>
+                <OtherSchemas
+                  v-if="active?.type !== 'sqlite' && activeState?.otherSchemas"
+                  :key="sessionId"
+                  :cache="activeState.otherSchemas"
+                  :session-id="sessionId"
+                  :database-type="active.type"
+                  :search="objectSearch"
+                  :selected="selectedObject"
+                  :disabled="databaseBusy || exploring || !!connecting"
+                  @select="openObject"
+                  @error="schemaError"
+                />
+              </template>
               <div
                 v-else
                 class="sidebar-empty"

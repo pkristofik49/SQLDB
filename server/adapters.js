@@ -295,7 +295,28 @@ export async function connectAdapter(profile, password, onActivity) {
       ),
     );
   };
-  async function objects() {
+  async function schemas() {
+    if (profile.type === 'sqlite') return [];
+    const rows = await records(
+      profile.type === 'oracle'
+        ? [
+            'SELECT DISTINCT owner AS "schema" FROM all_objects',
+            "WHERE owner<>SYS_CONTEXT('USERENV','CURRENT_SCHEMA')",
+            'AND subobject_name IS NULL ORDER BY owner',
+          ].join('\n')
+        : [
+            'SELECT nspname AS schema FROM pg_namespace',
+            "WHERE nspname NOT IN ('pg_catalog','information_schema')",
+            "AND nspname !~ '^pg_'",
+            'AND nspname IS DISTINCT FROM current_schema()',
+            "AND has_schema_privilege(oid, 'USAGE') ORDER BY nspname",
+          ].join('\n'),
+      [],
+      Infinity,
+    );
+    return rows.map((row) => row.schema);
+  }
+  async function objects(schema) {
     if (profile.type === 'sqlite')
       return records(
         "SELECT 'main' AS schema, name, upper(type) AS type FROM " +
@@ -305,7 +326,7 @@ export async function connectAdapter(profile, password, onActivity) {
     if (profile.type === 'postgres')
       return records(
         [
-          '',
+          'SELECT * FROM (',
           '      SELECT n.nspname AS schema, c.relname AS name, CASE ' +
             "c.relkind WHEN 'r' THEN 'TABLE' WHEN 'p' THEN 'TABLE' WHEN " +
             "'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'S' " +
@@ -325,10 +346,14 @@ export async function connectAdapter(profile, password, onActivity) {
             "c.relname, 'TRIGGER' FROM pg_trigger t JOIN pg_class c ON " +
             'c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace ' +
             'WHERE NOT t.tgisinternal AND n.nspname NOT IN ' +
-            "('pg_catalog','information_schema') ORDER BY 1,3,2",
+            "('pg_catalog','information_schema')",
+          ') catalog WHERE schema=COALESCE($1, current_schema())',
+          'ORDER BY 1,3,2',
         ].join('\n'),
+        [schema ?? null],
+        Infinity,
       );
-    return listOracleObjects(records);
+    return listOracleObjects(records, schema);
   }
 
   async function details(
@@ -342,7 +367,7 @@ export async function connectAdapter(profile, password, onActivity) {
     const exists =
       profile.type === 'oracle'
         ? await oracleObjectExists(records, object)
-        : (await objects()).some(
+        : (await objects(object.schema)).some(
             (o) =>
               o.schema === object.schema &&
               o.name === object.name &&
@@ -502,7 +527,8 @@ export async function connectAdapter(profile, password, onActivity) {
           );
       }
     },
-    objects: () => oracleReadOnly(objects),
+    schemas: () => oracleReadOnly(schemas),
+    objects: (schema) => oracleReadOnly(() => objects(schema)),
     details: (...args) => oracleReadOnly(() => details(...args)),
     close: () => (profile.type === 'postgres' ? db.end() : db.close()),
   };

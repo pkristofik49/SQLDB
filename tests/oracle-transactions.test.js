@@ -153,6 +153,27 @@ const transactions = (calls) =>
 const pair = ['SET TRANSACTION READ ONLY', 'ROLLBACK'];
 const table = { schema: 'APP', name: 'SAMPLE', type: 'TABLE' };
 
+test('other Oracle schemas keep grouped transactions', async (context) => {
+  const { adapter, calls, control, events } = await oracle(context);
+  await adapter.schemas();
+  assert.deepEqual(transactions(calls), pair);
+  const lookup = sqlCalls(calls).find((call) =>
+    call.sql.includes('SELECT DISTINCT owner'),
+  );
+  assert.ok(lookup.sql.includes('CURRENT_SCHEMA'));
+  assert.ok(lookup.sql.includes('all_objects'));
+  calls.length = 0;
+  await adapter.objects('REPORTS');
+  assert.deepEqual(transactions(calls), pair);
+  const pages = sqlCalls(calls).filter((call) =>
+    call.sql.includes('catalog_row'),
+  );
+  assert.equal(pages.length, 3);
+  assert.ok(pages.every((call) => call.binds[2] === 'REPORTS'));
+  assert.equal(control.active, false);
+  assert.ok(events.some((event) => event.source === 'internal'));
+});
+
 test(
   'all Oracle catalog pages share one read-only ' +
     'transaction and keep individual SQL ' +

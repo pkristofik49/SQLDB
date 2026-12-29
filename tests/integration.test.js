@@ -117,6 +117,23 @@ test('row limit and duplicated column names preserve data', async () => {
   assert.equal(result.data.rows.length, 3);
   assert.deepEqual(result.data.rows[0], [1, 1]);
 });
+
+test('schema API validates names and sessions', async () => {
+  const result = await request(`/sessions/${sessionId}/schemas`);
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.data, []);
+  for (const query of [
+    'schema=',
+    'schema=x&schema=y',
+    'schema=' + 'x'.repeat(129),
+  ]) {
+    assert.equal(
+      (await request(`/sessions/${sessionId}/objects?${query}`)).status,
+      400,
+    );
+  }
+  assert.equal((await request('/sessions/missing/schemas')).status, 410);
+});
 test('empty SELECT keeps column metadata', async () => {
   const result = await request(`/sessions/${sessionId}/query`, 'POST', {
     sql: 'SELECT name FROM customers WHERE 1=0',

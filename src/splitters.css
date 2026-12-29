@@ -50,6 +50,22 @@
   left: 0;
   right: 0;
 }
+.other-schemas {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+}
+.other-schema-list {
+  margin-left: 8px;
+  border-left: 1px solid var(--line);
+  padding-left: 3px;
+}
+.schema-message {
+  font-size: 10px;
+  padding: 8px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
 .workspace-splitter > span {
   position: absolute;
   border-radius: 2px;

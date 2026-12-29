@@ -1,4 +1,4 @@
-export async function listOracleObjects(records) {
+export async function listOracleObjects(records, schema) {
   const pageSize = 2000;
   const objects = [];
   for (let offset = 0; ; offset += pageSize) {
@@ -11,12 +11,15 @@ export async function listOracleObjects(records) {
         '        ROW_NUMBER() OVER (ORDER BY object_type, object_name) ' +
           'AS catalog_row',
         '      FROM all_objects',
-        "      WHERE owner=SYS_CONTEXT('USERENV','CURRENT_SCHEMA') AND " +
-          'subobject_name IS NULL',
+        (schema == null
+          ? "      WHERE owner=SYS_CONTEXT('USERENV','CURRENT_SCHEMA') AND "
+          : '      WHERE owner=:3 AND ') + 'subobject_name IS NULL',
         '    ) WHERE catalog_row > :1 AND catalog_row <= :2 ORDER BY ' +
           'catalog_row',
       ].join('\n'),
-      [offset, offset + pageSize],
+      schema == null
+        ? [offset, offset + pageSize]
+        : [offset, offset + pageSize, schema],
       pageSize,
     );
     objects.push(...page);

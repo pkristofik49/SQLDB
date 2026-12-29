@@ -8,6 +8,27 @@ import {
 
 const table = { schema: 'APP', name: 'CUSTOMERS', type: 'TABLE' };
 
+test('Oracle pages another schema with a bound owner', async () => {
+  const owner = "Report & 'quoted'";
+  const rows = Array.from({ length: 2001 }, (_, index) => ({
+    schema: owner,
+    name: `T_${index}`,
+    type: 'TABLE',
+  }));
+  const binds = [];
+  const result = await listOracleObjects(async (sql, values) => {
+    assert.ok(sql.includes('owner=:3'));
+    assert.ok(!sql.includes(owner));
+    binds.push(values);
+    return rows.slice(values[0], values[1]);
+  }, owner);
+  assert.equal(result.length, 2001);
+  assert.deepEqual(binds, [
+    [0, 2000, owner],
+    [2000, 4000, owner],
+  ]);
+});
+
 test(
   'Oracle exposes views, triggers, types and ' +
     'package categories even when ' +

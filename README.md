@@ -412,6 +412,16 @@ oprávněních zkusí `ALL_SOURCE`. PL/SQL se posílá jako jeden blok. Režim p
 pro čtení připouští SELECT; pro spuštění PL/SQL a zápisů ho v nastavení profilu
 vypněte.
 
+V Oracle a PostgreSQL obsahuje DB explorer také složku **Ostatní schémata**
+(**Other schemas**). Její rozbalení načte dostupná schémata a teprve rozbalení
+konkrétního schématu načte jeho objekty. Oracle nabízí vlastníky objektů
+viditelných přes `ALL_OBJECTS`; PostgreSQL nesystémová schémata s oprávněním
+`USAGE`. Objekty se zobrazují podle stejných kategorií jako u aktuálního
+schématu. Vyhledávání filtruje již načtené objekty. Seznamy se pamatují po dobu
+připojení; **Obnovit objekty** je vyprázdní a složku opět sbalí. Dotazy
+zůstávají viditelné v SQL aktivitě. SQLite pracuje s jedním databázovým
+souborem, proto tuto složku nenabízí.
+
 Režim čtení využívá SQLite read-only otevření a `query_only`, PostgreSQL
 read-only transakce a Oracle SELECT kontrolu s read-only transakcí. Pro skutečné
 omezení oprávnění použijte také databázového uživatele s právem pouze SELECT. V

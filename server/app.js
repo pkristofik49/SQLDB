@@ -140,9 +140,20 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     }, 15000);
     heartbeat.unref();
   });
-  app.get('/api/sessions/:id/objects', async (req, res) =>
-    res.json(await sessions.call(req.params.id, 'objects')),
+  app.get('/api/sessions/:id/schemas', async (req, res) =>
+    res.json(await sessions.call(req.params.id, 'schemas')),
   );
+  app.get('/api/sessions/:id/objects', async (req, res) => {
+    const schema = req.query.schema;
+    if (
+      schema !== undefined &&
+      (typeof schema !== 'string' || !schema.trim() || schema.length > 128)
+    )
+      return res.status(400).json({
+        error: translate('cs', 'error.invalidSchema'),
+      });
+    res.json(await sessions.call(req.params.id, 'objects', schema));
+  });
   registerActivityHistory(app, sessions);
   app.post('/api/sessions/:id/details', async (req, res) => {
     const object = req.body;
