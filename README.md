@@ -659,7 +659,13 @@ uložíte rozložení v tomto prohlížeči zvlášť pro každý typ databáze 
 První sloupec v seznamu relací slouží k označení více řádků. Zaškrtávátko v
 záhlaví označí všechny filtrované relace včetně těch ve sbalených skupinách.
 Kliknutím na počet označených relací výběr zrušíte. Výběr nemění otevřený detail
-a zatím nespouští žádné akce.
+relace.
+
+V přehledu relací Oracle otevře tlačítko **kill_session** okno s jedním řádkem
+`exec db_kill_session(SID,SERIAL);` pro každou označenou relaci, včetně těch
+skrytých filtrem. SQLDB dosadí skutečné hodnoty `SID` a `SERIAL#`. Příkazy
+můžete zkopírovat jednotlivě nebo všechny tlačítkem **Kopírovat**. Tlačítko
+**OK** okno zavře. SQLDB žádný z těchto příkazů nespouští.
 
 U aktuálního i posledního příkazu upraví volba **Formátovat SQL** odsazení a
 zalomení řádků v náhledu. Volba platí pro všechny relace a záložky prohlížeče
@@ -680,11 +686,7 @@ cílové schéma.
 
 Kliknutím na **SQL ID** zobrazíte statistiky Oracle pro aktuální instanci. Z
 `V$SQLAREA` se načte text, počet spuštění, celkový a průměrný databázový čas,
-CPU, řádky a čtení za kurzory v paměti. Tlačítko **Načíst historii z AWR**
-vyžaduje licenci Oracle Diagnostics Pack a oprávnění ke čtení příslušných
-pohledů. Přehled sčítá přírůstky z `DBA_HIST_SQLSTAT` za celé intervaly
-`DBA_HIST_SNAPSHOT` v posledních 24 hodinách. AWR nemusí zachytit všechna
-spuštění. Časy paralelních procesů se sčítají.
+CPU, řádky a čtení za kurzory v paměti. Časy paralelních procesů se sčítají.
 
 - **Oracle** používá `V$SESSION` v aktuální instanci. Záložka **Plán provedení**
   načte při otevření z `V$SQL_PLAN` plán aktuálního kurzoru vybrané relace.

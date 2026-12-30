@@ -14,6 +14,7 @@ import SqlCode from './SqlCode.vue';
 import SessionGrid from './SessionGrid.vue';
 import SessionColumns from './SessionColumns.vue';
 import SqlStats from './SqlStats.vue';
+import KillSessionDialog from './KillSessionDialog.vue';
 import { useSessionColumns } from '../session-columns';
 import SessionPlan from './SessionPlan.vue';
 import WorkspaceSplitter from './WorkspaceSplitter.vue';
@@ -61,6 +62,7 @@ const details = local
 const rows = shallowRef([]);
 const configuring = ref(false);
 const sqlId = ref('');
+const commands = ref('');
 const { available, layout, columns, save } = useSessionColumns(
   engine,
   ui,
@@ -110,6 +112,12 @@ function checkRows(list, checked) {
     if (checked) ui.checked.add(key(row));
     else ui.checked.delete(key(row));
   }
+}
+function showCommands() {
+  commands.value = rows.value
+    .filter((row) => ui.checked.has(key(row)))
+    .map(({ sid, serial_no }) => `exec db_kill_session(${sid},${serial_no});`)
+    .join('\n');
 }
 function select(row) {
   ui.selected = row ? key(row) : '';
@@ -293,6 +301,7 @@ watch(
         !loading.value &&
         !props.blocked &&
         !configuring.value &&
+        !commands.value &&
         !sqlId.value
       )
         schedule(true);
@@ -519,6 +528,14 @@ async function copySql() {
           </select>
           <span v-else>{{ t('monitor.users') }}</span>
         </div>
+        <button
+          v-if="oracle && ui.view === 'sessions'"
+          class="button secondary compact monitor-kill"
+          :disabled="loading || !rows.length || !ui.checked.size"
+          @click="showCommands"
+        >
+          kill_session
+        </button>
       </div>
     </div>
     <p
@@ -725,6 +742,11 @@ async function copySql() {
       :layout="layout"
       :save="save"
       @close="configuring = false"
+    />
+    <KillSessionDialog
+      v-if="commands"
+      :commands="commands"
+      @close="commands = ''"
     />
     <SqlStats
       v-if="sqlId"

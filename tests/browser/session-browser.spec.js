@@ -102,28 +102,14 @@ async function openOracle(page) {
           schemaname: i === 3 ? 'SALES' : username,
           sql_id: '5ab000000000' + i,
         }));
-        if (body.view === 'sqlHistory' && body.sqlId === '5ab0000000002')
-          return req.fulfill({
-            status: 400,
-            json: { error: 'ORA-00942: view missing' },
-          });
-        if (body.view === 'sqlStats' || body.view === 'sqlHistory') {
-          const stats =
-            body.view === 'sqlStats'
-              ? {
-                  executions: 27,
-                  elapsed_time: 2700000,
-                  statement_text: 'SELECT count(*) FROM orders',
-                  first_load_time: '2026-12-29 12:00',
-                  version_count: 3,
-                }
-              : {
-                  executions: 17,
-                  elapsed_time: 6800000,
-                  snapshots: 8,
-                  first_time: '2026-12-29 16:00',
-                  last_time: '2026-12-30 15:00',
-                };
+        if (body.view === 'sqlStats') {
+          const stats = {
+            executions: 27,
+            elapsed_time: 2700000,
+            statement_text: 'SELECT count(*) FROM orders',
+            first_load_time: '2026-12-29 12:00',
+            version_count: 3,
+          };
           return req.fulfill({ json: { rows: [stats] } });
         }
         if (body.view === 'cursors')
@@ -223,6 +209,44 @@ async function openOracle(page) {
   return calls;
 }
 
+test('kill_session only prepares commands for checked rows', async ({
+  page,
+}) => {
+  const calls = await openOracle(page);
+  const pane = page.locator('.session-browser');
+  const launch = pane.getByRole('button', { name: 'kill_session' });
+  await expect(launch).toBeDisabled();
+  await expect(pane.locator('.live-dot, .disconnected-dot')).toHaveCount(0);
+  await expect(pane.getByText('ACTIVE', { exact: true })).toBeVisible();
+  await pane.getByLabel('Vybrat relaci 46').check();
+  await pane.getByLabel('Vybrat relaci 48').check();
+  await pane.getByLabel('Jen aktivní').check();
+  await expect(pane.locator('.session-row')).toHaveCount(1);
+  const count = calls.length;
+  await launch.click();
+  const dialog = page.getByRole('dialog', { name: 'kill_session' });
+  const sql = 'exec db_kill_session(46,33);\nexec db_kill_session(48,35);';
+  await expect(dialog.getByRole('textbox')).toHaveValue(sql);
+  await page.screenshot({ path: 'test-results/session-commands.png' });
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (value) => {
+      window.copiedCommands = value;
+    };
+  });
+  await dialog.getByRole('button', { name: 'Kopírovat' }).click();
+  expect(await page.evaluate(() => window.copiedCommands)).toBe(sql);
+  await dialog.getByRole('button', { name: 'OK' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(calls).toHaveLength(count);
+  await pane.getByLabel('Vybrat relaci 46').uncheck();
+  await launch.click();
+  await expect(dialog.getByRole('textbox')).toHaveValue(
+    'exec db_kill_session(48,35);',
+  );
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});
+
 test('session columns, selection and SQL ID statistics', async ({ page }) => {
   const calls = await openOracle(page);
   const pane = page.locator('.session-browser');
@@ -266,17 +290,10 @@ test('session columns, selection and SQL ID statistics', async ({ page }) => {
   await expect(modal).toContainText('SELECT count(*) FROM orders');
   expect(calls.at(-1)).toEqual({ view: 'sqlStats', sqlId });
   expect(calls.some((c) => c.view === 'sqlHistory')).toBe(false);
-  await modal.getByRole('button', { name: 'Načíst historii z AWR' }).click();
-  await expect(modal).toContainText('6,8 s');
-  expect(calls.at(-1)).toEqual({ view: 'sqlHistory', sqlId });
+  await expect(modal).not.toContainText('AWR');
   await page.screenshot({ path: 'test-results/session-stats.png' });
   await page.keyboard.press('Escape');
   await expect(pane.locator('.monitor-identity')).toContainText('45');
-  await master.getByRole('button', { name: '5ab0000000002' }).click();
-  await modal.getByRole('button', { name: 'Načíst historii z AWR' }).click();
-  await expect(modal.getByRole('alert')).toContainText('ORA-00942');
-  await expect(modal).toContainText('2,7 s');
-  await page.keyboard.press('Escape');
   await page.reload();
   await page
     .locator('.connection-select')

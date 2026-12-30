@@ -179,14 +179,14 @@ export function monitorQuery(
 }
 
 export async function browseSessions(profile, request, records, oracleVersion) {
-  if (['sqlStats', 'sqlHistory'].includes(request?.view)) {
+  if (request?.view === 'sqlStats') {
     if (
       profile.type !== 'oracle' ||
       typeof request.sqlId !== 'string' ||
       !/^[a-z0-9]{13}$/.test(request.sqlId)
     )
       invalid();
-    return oracleSqlStats(request, records, oracleVersion);
+    return oracleSqlStats(request.sqlId, records, oracleVersion);
   }
   if (profile.type === 'sqlite') {
     if (request?.view !== 'access') invalid();

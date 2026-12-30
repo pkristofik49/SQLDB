@@ -189,15 +189,6 @@ watch(
               :key="key"
               :title="value(item.row, key)"
             >
-              <i
-                v-if="key === 'status'"
-                :class="
-                  engine === 'sqlite' ||
-                  String(item.row.status).toLowerCase() === 'active'
-                    ? 'live-dot'
-                    : 'disconnected-dot'
-                "
-              ></i>
               <button
                 v-if="engine === 'oracle' && key === 'sql_id' && item.row[key]"
                 class="sql-id-link"

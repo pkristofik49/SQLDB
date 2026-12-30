@@ -106,7 +106,7 @@ test('connected PostgreSQL roles match the database and exact login', () => {
   }
 });
 
-test('SQL ID stats use binds and separate cache totals from AWR', async () => {
+test('SQL ID stats only query the Oracle cursor cache', async () => {
   const sqlId = 'abc0123456789';
   const queries = [];
   const records = async (sql, binds) => {
@@ -114,27 +114,24 @@ test('SQL ID stats use binds and separate cache totals from AWR', async () => {
     queries.push(sql);
     return [];
   };
-  for (const view of ['sqlStats', 'sqlHistory']) {
-    const request = { view, sqlId };
-    await browseSessions({ type: 'oracle' }, request, records, 1900000000);
+  const view = 'sqlStats';
+  const oracle = { type: 'oracle' };
+  await browseSessions(oracle, { view, sqlId }, records, 1900000000);
+  await assert.rejects(
+    browseSessions({ type: 'postgres' }, { view, sqlId }, records),
+  );
+  for (const invalid of [null, 1, 'short', "abc'123456789", [sqlId]]) {
     await assert.rejects(
-      browseSessions({ type: 'postgres' }, request, records),
+      browseSessions(oracle, { view, sqlId: invalid }, records),
     );
-    for (const invalid of [null, 1, 'short', "abc'123456789", [sqlId]]) {
-      await assert.rejects(
-        browseSessions({ type: 'oracle' }, { view, sqlId: invalid }, records),
-      );
-    }
   }
-  assert.equal(queries.length, 2);
+  await assert.rejects(
+    browseSessions(oracle, { view: 'sqlHistory', sqlId }, records),
+  );
+  assert.equal(queries.length, 1);
   assert.match(queries[0], /v\$sqlarea\s+WHERE sql_id = :1/);
   assert.doesNotMatch(queries[0], /dba_hist/i);
-  assert.match(queries[1], /SUM\(h.elapsed_time_delta\)/);
-  assert.match(queries[1], /SUM\(h.executions_delta\)/);
-  assert.match(queries[1], /INTERVAL '1' DAY/);
-  assert.match(queries[1], /s.instance_number = h.instance_number/);
-  assert.match(queries[1], /s.dbid = h.dbid/);
-  assert.match(queries[1], /h.con_id =/);
+  assert.match(queries[0], /con_id =/);
 });
 
 test('Oracle monitor queries bind SID and serial for every detail', () => {

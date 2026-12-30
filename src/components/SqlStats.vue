@@ -7,8 +7,8 @@ import SqlCode from './SqlCode.vue';
 const props = defineProps({ sqlId: String, state: Object, blocked: Boolean });
 const emit = defineEmits(['close', 'expired']);
 const dialog = ref(null);
-const reports = ref({ sqlStats: {}, sqlHistory: {} });
-let pending = 'sqlStats';
+const report = ref({});
+let pending = true;
 const metrics = [
   'executions',
   'elapsed_time',
@@ -38,29 +38,22 @@ function metric(row, field) {
 
 async function load() {
   if (!pending || props.blocked || props.state.monitoring) return;
-  const view = pending;
-  pending = '';
-  const report = reports.value[view];
+  pending = false;
   const session = props.state.sessionId;
   props.state.monitoring = true;
   try {
     const { rows } = await props.state.request('monitor', {
       method: 'POST',
-      body: { view, sqlId: props.sqlId },
+      body: { view: 'sqlStats', sqlId: props.sqlId },
     });
-    report.row = rows[0] ?? null;
+    report.value.row = rows[0] ?? null;
   } catch (error) {
     if (error.status === 410) emit('expired', session);
-    report.error = error.message;
+    report.value.error = error.message;
   } finally {
     props.state.monitoring = false;
-    report.done = true;
+    report.value.done = true;
   }
-}
-function history() {
-  pending = 'sqlHistory';
-  reports.value.sqlHistory = { requested: true };
-  load();
 }
 watch(() => props.blocked, load);
 onMounted(() => {
@@ -89,23 +82,10 @@ onMounted(() => {
       </button>
     </div>
     <p>{{ t('monitor.statsHint') }}</p>
-    <section
-      v-for="(report, view) in reports"
-      :key="view"
-    >
-      <h3>{{ t(`monitor.${view}`) }}</h3>
-      <template v-if="view === 'sqlHistory' && !report.requested">
-        <p>{{ t('monitor.license') }}</p>
-        <button
-          class="button secondary compact"
-          :disabled="!reports.sqlStats.done"
-          @click="history"
-        >
-          {{ t('monitor.loadHistory') }}
-        </button>
-      </template>
+    <section>
+      <h3>{{ t('monitor.sqlStats') }}</h3>
       <p
-        v-else-if="!report.done"
+        v-if="!report.done"
         role="status"
       >
         {{ t('monitor.loading') }}
@@ -118,7 +98,7 @@ onMounted(() => {
         {{ t('monitor.statsError') }} {{ messageText(report.error) }}
       </p>
       <p v-else-if="!report.row">
-        {{ t(view === 'sqlStats' ? 'monitor.noCache' : 'monitor.noHistory') }}
+        {{ t('monitor.noCache') }}
       </p>
       <template v-else>
         <dl>
@@ -130,19 +110,11 @@ onMounted(() => {
             <dd>{{ metric(report.row, field) }}</dd>
           </div>
           <div>
-            <dt>
-              {{
-                t(
-                  view === 'sqlStats'
-                    ? 'monitor.versions'
-                    : 'monitor.snapshots',
-                )
-              }}
-            </dt>
-            <dd>{{ report.row.version_count ?? report.row.snapshots }}</dd>
+            <dt>{{ t('monitor.versions') }}</dt>
+            <dd>{{ report.row.version_count }}</dd>
           </div>
         </dl>
-        <p v-if="view === 'sqlStats'">
+        <p>
           {{
             t('monitor.cacheTime', {
               first: report.row.first_load_time ?? '—',
@@ -150,18 +122,10 @@ onMounted(() => {
             })
           }}
         </p>
-        <p v-else>
-          {{
-            t('monitor.coverage', {
-              first: report.row.first_time,
-              last: report.row.last_time,
-            })
-          }}
-        </p>
       </template>
     </section>
-    <pre v-if="reports.sqlStats.row?.statement_text"><SqlCode
-      :sql="reports.sqlStats.row.statement_text" database-type="oracle"
+    <pre v-if="report.row?.statement_text"><SqlCode
+      :sql="report.row.statement_text" database-type="oracle"
     /></pre>
   </dialog>
 </template>
