@@ -1,3 +1,4 @@
+.tests-open,
 .compare-open,
 .monitor-open {
   flex: none;
@@ -7,6 +8,7 @@
   color: var(--green);
   border-left: 1px solid var(--line);
 }
+.tests-open:enabled:hover,
 .compare-open:enabled:hover,
 .monitor-open:enabled:hover {
   background: color-mix(in srgb, var(--green) 10%, transparent);
@@ -304,6 +306,7 @@
   }
 }
 @media (max-width: 900px) {
+  .tests-open span,
   .compare-open span,
   .monitor-open span {
     display: none;

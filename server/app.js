@@ -178,6 +178,9 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
       ),
     ),
   );
+  app.post('/api/sessions/:id/utplsql', async (req, res) =>
+    res.json(await sessions.call(req.params.id, 'utplsql', req.body)),
+  );
   app.post('/api/sessions/:id/compare', async (req, res) =>
     res.json(await sessions.call(req.params.id, 'compare', req.body)),
   );

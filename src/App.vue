@@ -39,6 +39,7 @@ import { connectionTarget, worksheetConnection } from './workspace';
 import { useWorkspaceTabs } from './workspace-tabs';
 import WorkspaceTabs from './components/WorkspaceTabs.vue';
 import SessionBrowser from './components/SessionBrowser.vue';
+import UnitTests from './components/UnitTests.vue';
 import SchemaCompare from './components/SchemaCompare.vue';
 import { tableQuery } from './utils';
 import { highlightSql } from './sql-highlight';
@@ -151,6 +152,7 @@ const {
   selectConnection,
   newTab,
   openMonitor,
+  openTests,
   openComparison,
   openDetail,
   closeTab,
@@ -230,6 +232,7 @@ const queryBlocked = computed(() => {
 });
 const databaseStates = computed(() => [...databases.value.values()]);
 const comparisons = computed(() => tabs.value.filter((doc) => doc.compare));
+const testTabs = computed(() => tabs.value.filter((doc) => doc.tests));
 const connectionGroups = computed(() =>
   connectionTree(catalog.value, connections.value),
 );
@@ -302,6 +305,7 @@ function isConnectionBusy(id) {
   return (
     !!databases.value.get(id)?.refreshingGroup ||
     databases.value.get(id)?.monitoring ||
+    databases.value.get(id)?.testing ||
     databases.value.get(id)?.comparing ||
     databases.value.get(id)?.exporting ||
     tabs.value.some(
@@ -1117,6 +1121,7 @@ function globalKey(e) {
     action &&
     !tab.value.empty &&
     !tab.value.monitor &&
+    !tab.value.tests &&
     !tab.value.compare &&
     !selectedObject.value &&
     !showHistory.value
@@ -1578,13 +1583,15 @@ onBeforeUnmount(() => {
           ><strong>{{
             showHistory
               ? t('nav.history')
-              : tab.compare
-                ? t('compare.title')
-                : tab.monitor
-                  ? t('monitor.title')
-                  : selectedObject
-                    ? selectedObject.name
-                    : t('editor.title')
+              : tab.tests
+                ? t('ut.title')
+                : tab.compare
+                  ? t('compare.title')
+                  : tab.monitor
+                    ? t('monitor.title')
+                    : selectedObject
+                      ? selectedObject.name
+                      : t('editor.title')
           }}</strong>
         </div>
         <div class="topbar-right">
@@ -1823,6 +1830,7 @@ onBeforeUnmount(() => {
           @close="closeTab"
           @new="newQuery"
           @monitor="querySession && openMonitor(queryProfile)"
+          @tests="querySession && openTests(queryProfile)"
           @compare="querySession && openComparison(queryProfile)"
         />
         <div
@@ -2005,7 +2013,7 @@ onBeforeUnmount(() => {
         </section>
 
         <div
-          v-else-if="!tab.compare"
+          v-else-if="!tab.compare && !tab.tests"
           ref="queryArea"
           class="query-workspace"
         >
@@ -2352,6 +2360,15 @@ onBeforeUnmount(() => {
           </section>
         </div>
       </template>
+      <UnitTests
+        v-for="doc in testTabs"
+        :key="doc.id"
+        v-show="tab === doc && !showHistory"
+        :settings="doc.tests"
+        :state="databases.get(doc.connectionId)"
+        :blocked="isQueryBusy(doc.connectionId)"
+        @expired="activityClosed"
+      />
       <SchemaCompare
         v-for="doc in comparisons"
         :key="doc.id"

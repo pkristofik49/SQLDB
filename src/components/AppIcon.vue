@@ -1,5 +1,6 @@
 <script setup>
 import {
+  FlaskConical,
   Columns2,
   ArrowRightLeft,
   Activity,
@@ -62,6 +63,7 @@ import {
 } from '@lucide/vue';
 defineProps({ name: String, size: { type: Number, default: 18 } });
 const icons = {
+  FlaskConical,
   Columns2,
   ArrowRightLeft,
   Activity,

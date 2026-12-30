@@ -168,6 +168,22 @@ export function useWorkspaceTabs({
     tabs.value.push(item);
     selectTab(item);
   }
+  function openTests(profile) {
+    const id = projectId.value;
+    const existing = tabs.value.find(
+      (doc) =>
+        doc.tests && doc.projectId === id && sameConnection(doc, tab.value),
+    );
+    if (existing) return selectTab(existing);
+    const item = {
+      id: nextId++,
+      projectId: id,
+      tests: { schema: tab.value.object?.schema, loading: false },
+    };
+    bindWorksheet(item, profile);
+    tabs.value.push(item);
+    selectTab(item);
+  }
   function openMonitor(profile) {
     const id = projectId.value;
     const existing = tabs.value.find(
@@ -255,14 +271,15 @@ export function useWorkspaceTabs({
     else selectProject(old.projectId);
   }
   function closeTab(item) {
-    if (item.execution) return;
+    if (item.execution || item.tests?.loading) return;
     if (item.sql?.trim() && !confirm(t('editor.closeConfirm'))) return;
     removeTabs((doc) => doc === item);
   }
   function closeDetails(id) {
     removeTabs(
       (doc) =>
-        (doc.object || doc.monitor || doc.compare) && doc.connectionId === id,
+        (doc.object || doc.monitor || doc.compare || doc.tests) &&
+        doc.connectionId === id,
     );
   }
 
@@ -303,6 +320,7 @@ export function useWorkspaceTabs({
     selectConnection,
     newTab,
     openMonitor,
+    openTests,
     openComparison,
     openDetail,
     closeTab,

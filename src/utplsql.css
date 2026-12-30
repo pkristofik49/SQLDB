@@ -1,0 +1,223 @@
+.ut-panel,
+.ut-report,
+.ut-intro {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.ut-panel {
+  font-size: 0.8125rem;
+  container-type: inline-size;
+  --ut-red: #ff9b96;
+}
+:root[data-theme='light'] .ut-panel {
+  --ut-red: #af2821;
+}
+.ut-tools,
+.ut-tools label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ut-tools {
+  padding: 6px 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.ut-tools strong,
+.ut-tree span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ut-tools strong {
+  flex: 1;
+  min-width: 90px;
+  font-family: var(--mono);
+}
+.ut-panel input,
+.ut-panel progress {
+  accent-color: var(--green);
+  margin: 0;
+}
+.ut-tools select,
+.ut-tree input {
+  padding: 5px 8px;
+  max-width: 100%;
+}
+.ut-tools select {
+  max-width: min(42cqw, 280px);
+}
+.ut-tools .button {
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: inherit;
+}
+.ut-layout {
+  display: grid;
+  grid-template-columns: clamp(195px, 26%, 360px) minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+.ut-tree {
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  padding: 8px;
+}
+.ut-tree input {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.ut-tree button {
+  width: 100%;
+  padding: 6px;
+  justify-content: flex-start;
+  font-weight: 600;
+  border-radius: 4px;
+}
+.ut-tree summary {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ut-tree summary button {
+  width: calc(100% - 24px);
+  vertical-align: middle;
+}
+.ut-tree .ut-leaf {
+  font-weight: 400;
+  padding-left: 28px;
+}
+.ut-counts button {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.ut-counts b {
+  font-variant-numeric: tabular-nums;
+}
+.ut-tree button:enabled:hover,
+.ut-counts button:hover,
+.ut-grid tbody tr:hover {
+  background: color-mix(in srgb, var(--green) 8%, transparent);
+}
+.ut-panel [aria-pressed='true'],
+.ut-grid .chosen {
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  box-shadow: inset 3px 0 var(--green);
+}
+.ut-intro {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 16px;
+  gap: 10px;
+  overflow: auto;
+}
+.ut-intro p {
+  max-width: 440px;
+  line-height: 1.55;
+  margin: 0;
+  color: var(--muted);
+}
+.ut-intro svg,
+.ut-passed,
+.ut-tree [aria-pressed='true'] {
+  color: var(--green);
+}
+.ut-note {
+  padding: 8px 12px;
+  margin: 0;
+  overflow: auto;
+  max-height: 25%;
+  white-space: pre-wrap;
+}
+.ut-bad,
+.ut-failure,
+.ut-error {
+  color: var(--ut-red);
+}
+.ut-skipped {
+  color: var(--muted);
+}
+.ut-grid,
+.ut-code {
+  overflow: auto;
+  flex: 1;
+}
+.ut-grid table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ut-grid th,
+.ut-grid td {
+  border-bottom: 1px solid var(--line);
+  padding: 6px 10px;
+}
+.ut-grid th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  font-weight: 600;
+}
+.ut-grid tbody tr {
+  cursor: pointer;
+}
+.ut-grid button {
+  padding: 0;
+}
+.ut-grid progress {
+  width: 75px;
+}
+.ut-detail {
+  border-top: 1px solid var(--line);
+  max-height: 40%;
+  overflow: auto;
+  padding: 12px;
+}
+.ut-detail pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 8px 0 0;
+  font: var(--sql-font-size)/1.5 var(--mono);
+}
+.ut-code {
+  background: var(--sql-background);
+  color: var(--sql-text);
+}
+.ut-code div {
+  width: max-content;
+  min-width: 100%;
+  white-space: pre;
+}
+.ut-code code,
+.ut-code div > span {
+  font: var(--sql-font-size)/1.5 var(--mono);
+}
+.ut-code div > span {
+  display: inline-block;
+  width: 10ch;
+  padding-right: 2ch;
+  text-align: right;
+  user-select: none;
+}
+.ut-code .hit {
+  background: #27ac7330;
+}
+.ut-code .miss {
+  background: #e8454533;
+}
+@container (max-width:620px) {
+  .ut-layout {
+    grid-template-columns: 100%;
+    grid-template-rows: 30% minmax(0, 1fr);
+  }
+  .ut-tree {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}

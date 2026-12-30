@@ -2,6 +2,7 @@ import { translate } from '../shared/i18n.js';
 import { fork } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createActivityState } from './query-activity.js';
+import { testTimeout } from './utplsql.js';
 
 export function createSessions({ timeout = 30000 } = {}) {
   const sessions = new Map();
@@ -112,7 +113,11 @@ export function createSessions({ timeout = 30000 } = {}) {
       session.busy = true;
       session.lastUsed = Date.now();
       const messageId = randomUUID();
-      const result = wait(session, messageId, timeout);
+      const duration =
+        method === 'utplsql' && args[0]?.action === 'run'
+          ? testTimeout + 30000
+          : timeout;
+      const result = wait(session, messageId, duration);
       session.worker.send({ id: messageId, method, args });
       try {
         return await result;

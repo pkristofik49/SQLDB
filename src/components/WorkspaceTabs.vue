@@ -20,6 +20,7 @@ defineEmits([
   'close',
   'new',
   'monitor',
+  'tests',
   'compare',
 ]);
 const root = ref(null);
@@ -28,6 +29,7 @@ const projectsList = computed(() => [
   ...props.projects,
 ]);
 function label(doc) {
+  if (doc.tests) return 'utPLSQL';
   if (doc.compare) return t('compare.title');
   if (doc.monitor) return t('monitor.title');
   return doc.object?.name ?? t('editor.tab', { number: doc.id });
@@ -162,17 +164,19 @@ watchPostEffect(() => {
           >
             <Icon
               :name="
-                doc.compare
-                  ? 'Columns2'
-                  : doc.monitor
-                    ? 'Activity'
-                    : objectKinds[doc.object?.type]?.icon || 'FileCode2'
+                doc.tests
+                  ? 'FlaskConical'
+                  : doc.compare
+                    ? 'Columns2'
+                    : doc.monitor
+                      ? 'Activity'
+                      : objectKinds[doc.object?.type]?.icon || 'FileCode2'
               "
               :size="14"
             />
             <span>{{ label(doc) }}</span>
             <Icon
-              v-if="doc.execution || doc.compare?.loading"
+              v-if="doc.execution || doc.compare?.loading || doc.tests?.loading"
               name="LoaderCircle"
               class="spinning"
               :size="12"
@@ -185,7 +189,7 @@ watchPostEffect(() => {
           </button>
           <button
             class="tab-close"
-            :disabled="!!doc.execution"
+            :disabled="!!doc.execution || doc.tests?.loading"
             :aria-label="closeLabel(doc)"
             :title="closeLabel(doc)"
             @click="$emit('close', doc)"
@@ -209,6 +213,20 @@ watchPostEffect(() => {
         />
       </button>
       <div class="spacer"></div>
+      <button
+        v-if="group.type === 'oracle'"
+        class="tests-open"
+        aria-label="utPLSQL"
+        :title="t(group.connected ? 'ut.title' : 'compare.connect')"
+        :disabled="!group.connected"
+        @click="$emit('tests')"
+      >
+        <Icon
+          name="FlaskConical"
+          :size="15"
+        />
+        <span>utPLSQL</span>
+      </button>
       <button
         class="compare-open"
         :aria-label="t('compare.title')"

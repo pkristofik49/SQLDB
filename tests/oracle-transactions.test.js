@@ -86,6 +86,8 @@ async function oracle(context, { readOnly = true, count = 4001 } = {}) {
         ]);
       if (sql.includes('all_tab_comments'))
         return result([{ comment: 'Table comment' }]);
+      if (sql.includes('ut_runner.get_suites_info'))
+        return result([{ suite: 'TEST_CALC', test_name: 'ADDS' }]);
       if (sql.includes('AS lob_column'))
         return result([
           {
@@ -219,6 +221,27 @@ test('compare Oracle DDL in one read-only transaction per batch', async (t) => {
     ['T1', 'T2'],
   );
   assert.ok(events.every((e) => e.source === 'internal'));
+});
+
+test('utPLSQL HTTP discovery and read-only execution guard', async (t) => {
+  const { adapter, calls } = await oracle(t);
+  const base = await serveOracle(t, adapter);
+  function request(action) {
+    return fetch(base + '/api/sessions/test/utplsql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, schema: 'APP', coverage: false }),
+    });
+  }
+  const response = await request('list');
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), [
+    { suite: 'TEST_CALC', test_name: 'ADDS' },
+  ]);
+  assert.deepEqual(transactions(calls), pair);
+  const count = calls.length;
+  assert.equal((await request('run')).status, 400);
+  assert.equal(calls.length, count);
 });
 
 test('Oracle system indexes use one read-only catalog query', async (t) => {

@@ -11,6 +11,7 @@ import { oracleStructure, postgresStructure } from './object-metadata.js';
 import { tableTriggers, tableIndexes } from './table-objects.js';
 import { browseSessions } from './session-browser.js';
 import { comparisonBatch } from './comparison.js';
+import { unitTests } from './utplsql.js';
 import { generateDefinition } from './definition-generator.js';
 import {
   oracleDefinition,
@@ -607,6 +608,7 @@ export async function connectAdapter(profile, password, onActivity) {
       }
     },
     schemas: (all) => oracleReadOnly(() => schemas(all)),
+    utplsql: (request) => unitTests(profile, request, records, db, activity),
     compare: (request) =>
       oracleReadOnly(() =>
         comparisonBatch(profile.type, request, records, details, objects),

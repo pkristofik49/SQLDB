@@ -752,6 +752,34 @@ panel sbalíte. SQLDB příkazy nespouští.
 Před použitím ověřte schéma, závislosti, oprávnění a případné dopady na data.
 **Opačný skript neobnovuje smazaná data.**
 
+## Jednotkové testy Oracle (utPLSQL)
+
+Na řádku otevřených dokumentů vedle **Porovnání** otevřete **utPLSQL**. Zvolte
+schéma s testy, poté celé schéma, balíček nebo konkrétní proceduru. Šipka u
+balíčku rozbalí jeho testy. Vyhledávání filtruje seznam, rozsah běhu určuje
+výběr zobrazený vedle tlačítka **Spustit testy**.
+
+Volba **Pokrytí kódu** přidá ke stejnému běhu měření pokrytí. Jako **Schéma
+kódu** lze vybrat i jiné schéma než to, ve kterém jsou testy. V přehledu
+klikněte na stav pro filtrování testů a na řádek pro detail. V pokrytí klikněte
+na objekt pro zobrazení aktuálního zdroje z ALL_SOURCE a značek ✓ a × z běhu.
+Pokud zdroj není viditelný, zůstanou dostupná čísla řádků. Ikona stažení uloží
+aktuální report jako JUnit XML nebo Sonar XML. Výsledky zůstanou v záložce do
+dalšího běhu, obnovy seznamu nebo odpojení.
+
+SQLDB očekává dostupné rozhraní utPLSQL 3 (podle verze 3.1.14), UT_RUNNER,
+UT_JUNIT_REPORTER a pro pokrytí UT_COVERAGE_SONAR_REPORTER. Podporuje běžné
+názvy identifikátorů bez uvozovek. Instalaci ani změny oprávnění v databázi
+neprovádí. Testy spouštějte na testovacím prostředí. Na spojení jen pro čtení je
+běh zakázán. Na konci běhu SQLDB provede ROLLBACK, který nevrátí změny již
+potvrzené testem. Limit volání je 15 minut, velikost každého XML reportu je
+omezena na 32 × 1024 × 1024 znaků.
+
+Viz
+[spuštění testů v utPLSQL](https://www.utplsql.org/utPLSQL/latest/userguide/running-unit-tests.html)
+a
+[pokrytí kódu](https://www.utplsql.org/utPLSQL/latest/userguide/coverage.html).
+
 ## Prohlížeč relací (Session Browser)
 
 Po připojení klikněte vpravo vedle záložek editorů na **Prohlížeč relací**. Na
