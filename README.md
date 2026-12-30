@@ -722,19 +722,30 @@ detailu zobrazí upravené rozložení. Pokud formátovač nedokáže zachovat v
 části kódu, výsledek se označí jako **Nelze porovnat**. V takovém případě
 porovnání zopakujte s vypnutým formátováním.
 
-Po kliknutí na **Porovnat** lze výsledky prohledávat a filtrovat podle stavu.
-Kliknutí na řádek otevře cíl vlevo a zdroj vpravo. Šipky v záhlaví přecházejí
-mezi rozdíly. U jednostranných objektů a kontroly názvů se definice načtou až
-při otevření detailu. Každý účet vidí pouze objekty dostupné v katalogu. Pokud
-vidí objekt bez přístupu k definici, porovnání jej označí jako **Nelze
-porovnat**. Během porovnání lze přejít na jinou záložku. Zrušení zastaví
-načítání po aktuální dávce. Porovnání nemění databáze a nečte řádky
-porovnávaných tabulek.
+U Oracle lze specifikaci a tělo balíčku porovnat jako jeden objekt. Stačí vybrat
+jeden z těchto typů a zapnout sloučení. Obě části se načtou, pokud existují, a
+zobrazí se v jednom detailu. Výchozí porovnání je samostatné.
+
+Výsledky lze seskupit podle typu objektu, výsledku nebo jejich kombinace.
+Zaškrtněte řádky nebo celé skupiny a použijte **Porovnat znovu (N)**. SQLDB
+načte aktuální katalog, přepočítá jen vybrané objekty a ostatní výsledky
+zachová. Výběr platí i při hledání a filtrování. Zaškrtávací políčko v záhlaví
+vybere všechny výsledky včetně skrytých. Při výběru všech nebo žádného řádku se
+zobrazí **Porovnat vše**.
+
+Kliknutí na řádek otevře zdroj vlevo a cíl vpravo. Sytější podklad označuje
+změněné znaky. Ikonou před šipkami zapnete zhuštěný pohled se třemi řádky
+kontextu před a po každé změně. Šipky v záhlaví přecházejí mezi rozdíly. U
+jednostranných objektů a kontroly názvů se definice načtou až při otevření
+detailu. Každý účet vidí pouze objekty dostupné v katalogu. Pokud vidí objekt
+bez přístupu k definici, porovnání jej označí jako **Nelze porovnat**. Během
+porovnání lze přejít na jinou záložku. Zrušení zastaví načítání po aktuální
+dávce. Porovnání nemění databáze a nečte řádky porovnávaných tabulek.
 
 ### Migrační skripty v detailu rozdílu
 
 Obě definice se posouvají společně vodorovně i svisle. Pod nimi je vlevo skript
-**Zdroj → Cíl**, který upravuje cíl podle zdroje, a vpravo **Cíl → Zdroj** pro
+**Cíl → Zdroj**, který upravuje zdroj podle cíle, a vpravo **Zdroj → Cíl** pro
 opačný směr. Každý skript můžete samostatně zkopírovat. Kliknutím na záhlaví
 panel sbalíte. SQLDB příkazy nespouští.
 

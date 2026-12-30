@@ -33,6 +33,7 @@ test('dismissing creation dialogs preserves the sidebar', async ({ page }) => {
   const header = page.locator('.connections-pane .sidebar-section-heading');
   const dialog = page.getByRole('dialog');
   await projects.getByRole('button', { name: 'Rozbalit projekty' }).click();
+  await expect(projects).not.toHaveClass(/moving-pane/);
   await search.fill('customers');
   const bounds = await explorer.boundingBox();
   for (const [name, action] of [

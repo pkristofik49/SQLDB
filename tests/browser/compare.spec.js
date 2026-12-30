@@ -123,6 +123,8 @@ async function mockOracle(page, onCompare = () => {}) {
           })),
           { schema, name: 'ISA_PK_COMMON', type: 'PACKAGE' },
           { schema, name: 'PK_CHANGED', type: 'PACKAGE' },
+          { schema, name: 'PK_CHANGED', type: 'PACKAGE BODY' },
+          { schema, name: 'ISA_PK_COMMON', type: 'PACKAGE BODY' },
           { schema, name: 'SEQ_COUNTER', type: 'SEQUENCE' },
           { schema, name: 'SEQ_MIN', type: 'SEQUENCE' },
           { schema, name: 'SEQ_CACHE', type: 'SEQUENCE' },
@@ -136,7 +138,8 @@ async function mockOracle(page, onCompare = () => {}) {
       });
     });
     await page.route(base + '/compare', async (r) => {
-      await onCompare();
+      const override = await onCompare(r.request().postDataJSON());
+      if (Array.isArray(override)) return r.fulfill({ json: override });
       const { schema, names, mode } = r.request().postDataJSON();
       if (mode === 'systemIndexKeys') {
         return r.fulfill({
@@ -284,6 +287,106 @@ test('match Oracle SYS indexes and remember strict comparison', async ({
   await expect(pane.locator('tr.different')).toContainText('INVOICES');
   await pane.getByRole('button', { name: /Shodné/ }).click();
   await expect(pane.locator('tr.equal')).toHaveCount(2);
+});
+
+test('merge packages, compact source and refresh only checked rows', async ({
+  page,
+}) => {
+  const calls = [];
+  let fixed = false;
+  await mockOracle(page, (body) => {
+    calls.push(body);
+    return body.names.map((name) => {
+      if (body.type === 'PACKAGE')
+        return { definition: 'PACKAGE ' + name + ' AS\nEND;' };
+      const n = fixed || body.schema === 'DEV' ? 123 : 129;
+      const lines = Array.from(
+        { length: 35 },
+        (_, i) =>
+          '  x' +
+          i +
+          ' constant number := ' +
+          ([10, 24].includes(i) ? n : i) +
+          ';',
+      );
+      return {
+        definition: ['PACKAGE BODY ' + name + ' AS', ...lines, 'END;'].join(
+          '\n',
+        ),
+      };
+    });
+  });
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await openOracleComparison(page);
+  const pane = page.locator('.comparison');
+  await pane.locator('.target select').last().selectOption('PROD');
+  await pane.getByText('Zrušit výběr', { exact: true }).click();
+  await pane.getByLabel('Balíčky', { exact: true }).check();
+  const merge = pane.getByLabel(/Porovnat specifikaci/);
+  await expect(merge).not.toBeChecked();
+  await merge.check();
+  await pane.getByRole('button', { name: 'Porovnat', exact: true }).click();
+  await expect(pane.locator('tr.different')).toHaveCount(2);
+  const item = pane.locator('tr.different').filter({ hasText: 'PK_CHANGED' });
+  await expect(item).toContainText('PACKAGE + BODY');
+  await item.click();
+  const dialog = page.getByRole('dialog');
+  const code = dialog.locator('.source .diff-code');
+  await expect(code).toContainText('PACKAGE PK_CHANGED');
+  await expect(code).toContainText('PACKAGE BODY PK_CHANGED');
+  await expect(code.locator('mark')).toHaveText(['3', '3']);
+  const compact = dialog.getByRole('button', { name: /Zhuštěné/ });
+  await compact.click();
+  await expect(code.locator('code')).toHaveCount(14);
+  await expect(code.locator('.diff-elision')).toHaveCount(3);
+  await expect(code.locator('code').first()).toContainText('x7 ');
+  await dialog.getByRole('button', { name: 'Další rozdíl' }).click();
+  await expect(code.locator('.focus')).toContainText('x24 ');
+  await compact.click();
+  await expect(code.locator('.focus')).toContainText('x24 ');
+  await expect(code.locator('code')).toHaveCount(40);
+  await page.keyboard.press('Escape');
+  const all = pane.getByRole('button', { name: 'Porovnat vše' });
+  await expect(all).toBeVisible();
+  await pane.locator('.compare-grouping input').check();
+  const group = pane.locator('.compare-group');
+  await expect(group).toContainText('PACKAGE + BODY (2)');
+  await group.locator('button').click();
+  await expect(item).toHaveCount(0);
+  await group.locator('button').click();
+  await group.locator('input').check();
+  await expect(all).toBeVisible();
+  await pane.locator('thead input').uncheck();
+  await item.locator('input').check();
+  await expect(dialog).toHaveCount(0);
+  const repeat = pane.getByRole('button', { name: 'Porovnat znovu (1)' });
+  await expect(repeat).toBeVisible();
+  await pane.locator('.compare-grouping select').selectOption('statusType');
+  await expect(group).toContainText('Rozdílné · PACKAGE + BODY');
+  fixed = true;
+  calls.length = 0;
+  await repeat.click();
+  await expect(pane.locator('tr.different')).toHaveCount(1);
+  await expect(pane.locator('tr.different')).toContainText('ISA_PK_COMMON');
+  expect(calls).toHaveLength(4);
+  expect(calls.every((c) => c.names.join() === 'PK_CHANGED')).toBe(true);
+  await pane.getByRole('button', { name: /^Vše 2/ }).click();
+  await pane.locator('.compare-grouping select').selectOption('status');
+  await expect(group).toHaveCount(2);
+  await expect(pane.locator('tr.equal')).toContainText('PK_CHANGED');
+  await pane.getByRole('button', { name: 'Sbalit vše' }).click();
+  await expect(pane.locator('tr.equal')).toHaveCount(0);
+  await pane.getByRole('button', { name: 'Rozbalit vše' }).click();
+  await expect(pane.locator('tr.equal')).toHaveCount(1);
+  await all.click();
+  await expect(pane.locator('tr.different')).toHaveCount(0);
+  await pane.getByText('Změnit nastavení').click();
+  await merge.uncheck();
+  await pane.getByLabel('Těla balíčků', { exact: true }).check();
+  await pane.getByRole('button', { name: 'Porovnat', exact: true }).click();
+  await pane.getByRole('button', { name: /^Vše 4/ }).click();
+  await expect(pane.locator('tr.equal')).toHaveCount(4);
 });
 
 test('sequence rules affect matching, detail and preview', async ({ page }) => {
@@ -464,7 +567,17 @@ test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
   await page.screenshot({ path: 'test-results/compare-results.png' });
   await pane.locator('tr.different').click();
   const modal = page.getByRole('dialog');
-  await expect(modal.locator('section').first()).toContainText('PROD');
+  await expect(modal.locator('.diff-grid section').first()).toContainText(
+    'DEV',
+  );
+  await expect(modal.locator('.diff-grid section').last()).toContainText(
+    'PROD',
+  );
+  await expect(modal.locator('.migration-grid section').first()).toHaveClass(
+    'migrate-source',
+  );
+  await expect(modal.locator('.source mark').first()).toHaveText('12');
+  await expect(modal.locator('.target mark').first()).toHaveText('8');
   await expect(modal.locator('.target .changed').first()).toContainText('8,2');
   await expect(modal.locator('.source .changed').first()).toContainText('12,2');
   await expect(modal.locator('.target')).toContainText('NO INMEMORY');
@@ -495,8 +608,8 @@ test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
   await expect(leftSql).toBeHidden();
   await modal.locator('.migration-bar').click();
   await expect(rightSql).toBeVisible();
-  const left = modal.locator('.target .diff-scroll');
-  const right = modal.locator('.source .diff-scroll');
+  const left = modal.locator('.source .diff-scroll');
+  const right = modal.locator('.target .diff-scroll');
   const offset = (pane) => pane.evaluate((el) => el.scrollLeft);
   await right.evaluate((el) => (el.scrollLeft = 800));
   await expect.poll(() => offset(left)).toBe(800);

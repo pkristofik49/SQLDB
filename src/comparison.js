@@ -42,6 +42,7 @@ export function comparisonPreferences(engine, value) {
     ignoreSchema: true,
     ignoreNoInmemory: true,
     ignoreSysIndexNames: true,
+    mergePackages: false,
     ignoreSpace: true,
     ignoreCase: false,
     ignoreComments: false,
@@ -133,26 +134,51 @@ function masks(input) {
     .filter(Boolean);
 }
 
+export const packageTypes = ['PACKAGE', 'PACKAGE BODY'];
+export const mergedPackage = 'PACKAGE + BODY';
+
+export function combinePackages(config) {
+  return (
+    config.engine === 'oracle' &&
+    config.mergePackages &&
+    config.mode !== 'structure' &&
+    packageTypes.some((type) =>
+      config.single ? config.type === type : config.types.includes(type),
+    )
+  );
+}
+
 export function matchObjects(source, target, settings) {
   const { single, types, type, mode } = settings;
+  const merge = combinePackages(settings);
   const include = masks(settings.pattern);
   const exclude = masks(settings.exclude);
   const index = new Map();
   for (const [side, objects] of Object.entries({ source, target })) {
     for (const item of objects) {
       if (mode === 'structure' && !relations.includes(item.type)) continue;
+      const combined = merge && packageTypes.includes(item.type);
       if (single) {
-        if (type !== item.type || item.name !== settings[side].name) continue;
+        if (
+          (!combined && type !== item.type) ||
+          item.name !== settings[side].name
+        )
+          continue;
       } else {
-        if (!types.includes(item.type)) continue;
+        if (!combined && !types.includes(item.type)) continue;
         const name = item.name.toUpperCase();
         if (include.length && !include.some((mask) => matches(mask, name)))
           continue;
         if (exclude.some((mask) => matches(mask, name))) continue;
       }
-      const key = single ? type : item.type + '\0' + item.name;
-      if (!index.has(key)) index.set(key, { type: item.type });
-      index.get(key)[side] = item;
+      const kind = combined ? mergedPackage : item.type;
+      const key = single ? kind : kind + '\0' + item.name;
+      if (!index.has(key)) index.set(key, { type: kind });
+      const row = index.get(key);
+      if (combined) {
+        row[side] ??= { name: item.name, parts: {} };
+        row[side].parts[item.type] = { ...item };
+      } else row[side] = item;
     }
   }
   return [...index.values()].sort(
@@ -201,6 +227,7 @@ export function comparisonKeys(
   schema,
   options,
   type = options.type,
+  onToken,
 ) {
   const omitted =
     engine === 'oracle' &&
@@ -248,6 +275,7 @@ export function comparisonKeys(
       } else if (options.ignoreCase && style !== 'string' && !quoted)
         value = token.toUpperCase();
     }
+    onToken?.(token, value, end);
     const parts = value.split('\n');
     const count = token.split('\n').length;
     for (let i = 0; i < count; i++) {

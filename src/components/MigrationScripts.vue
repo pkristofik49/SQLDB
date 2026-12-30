@@ -45,7 +45,7 @@ async function copy(script) {
       <span :class="{ warning: destructive }">{{ t(warning) }}</span>
     </button>
     <div
-      v-show="!collapsed"
+      :inert="collapsed"
       class="migration-grid"
     >
       <section
@@ -110,12 +110,13 @@ async function copy(script) {
   border-top: 1px solid var(--line);
   display: flex;
   flex-direction: column;
-  min-height: 0;
   flex: 0 0 35%;
+  transition: flex-basis 175ms ease;
+  min-height: min-content;
   font-size: 0.8125rem;
 }
 .migration.collapsed {
-  flex: none;
+  flex-basis: 0;
 }
 .migration-bar,
 .migration-heading {
@@ -157,6 +158,10 @@ async function copy(script) {
   grid-template-rows: minmax(0, 1fr);
   flex: 1;
   min-height: 0;
+  overflow: hidden;
+}
+.collapsed .migration-grid {
+  visibility: hidden;
 }
 section {
   display: flex;

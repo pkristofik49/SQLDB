@@ -55,9 +55,52 @@
 .compare-bar.results button {
   padding: 6px;
 }
-.compare-bar input {
+.compare-grouping {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-left: auto;
   max-width: 100%;
+}
+.compare-grouping label {
+  display: inline-flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+.compare-bar input[type='search'] {
+  max-width: 100%;
+}
+.compare-list .compare-check {
+  min-width: 34px;
+  width: 34px;
+}
+.compare-list input[type='checkbox'] {
+  margin: 0;
+  cursor: pointer;
+}
+.compare-group td {
+  background: var(--bg);
+}
+.compare-rows-enter-active,
+.compare-rows-leave-active {
+  transition:
+    opacity 130ms ease,
+    transform 130ms ease;
+}
+.compare-rows-enter-from,
+.compare-rows-leave-to {
+  opacity: 0;
+  transform: translateY(-5px);
+}
+.compare-rows-leave-active {
+  pointer-events: none;
+}
+.compare-list .compare-group button {
+  color: var(--green);
+  font-weight: 600;
+}
+.compare-list tr.checked td {
+  background: color-mix(in srgb, var(--green) 10%, var(--panel));
 }
 .compare-form {
   margin: 0;
@@ -247,7 +290,7 @@
   flex-direction: column;
   min-width: 0;
 }
-.diff-grid .target {
+.diff-grid .source {
   box-shadow: 1px 0 var(--line);
   z-index: 1;
 }
@@ -304,6 +347,23 @@
 }
 .diff-code .focus {
   box-shadow: inset 0 1px var(--sql-keyword);
+}
+.diff-code mark {
+  color: inherit;
+  background: #24b36967;
+}
+.target .diff-code mark {
+  background: #ed535364;
+}
+.compare-diff button[aria-pressed='true'] {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+}
+.diff-elision {
+  background: color-mix(in srgb, var(--sql-text) 8%, var(--sql-background));
+  color: var(--sql-gutter);
+  text-align: left;
+  padding-left: 1em;
 }
 @container (max-width:600px) {
   .compare-sides,

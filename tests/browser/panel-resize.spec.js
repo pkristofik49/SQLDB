@@ -118,6 +118,7 @@ test('touch and keyboard resizing fit a small viewport', async ({ page }) => {
     exact: true,
   });
   const before = (await size(sidebar)).width;
+  await expect.poll(async () => (await size(sidebar)).x).toBe(44);
   await touchDrag(page, widthHandle, 35, 0);
   await expect
     .poll(async () => (await size(sidebar)).width)
@@ -237,12 +238,18 @@ test('sidebar panes collapse independently without losing the split', async ({
   await expect(button('Rozbalit průzkumník databáze')).toBeVisible();
   expect((await size(explorer)).height).toBeLessThan(45);
   await button('Rozbalit připojení').click();
-  expect((await size(connections)).height).toBeGreaterThan(first.height);
+  await expect
+    .poll(async () => (await size(connections)).height)
+    .toBeGreaterThan(first.height);
   await button('Rozbalit průzkumník databáze').click();
   await expect(search).toHaveValue('customers');
   await expect(handle).toBeVisible();
-  expect((await size(connections)).height).toBe(first.height);
-  expect((await size(explorer)).height).toBe(second.height);
+  await expect
+    .poll(async () => (await size(connections)).height)
+    .toBe(first.height);
+  await expect
+    .poll(async () => (await size(explorer)).height)
+    .toBe(second.height);
   await button('Sbalit připojení').click();
   await page.reload();
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();

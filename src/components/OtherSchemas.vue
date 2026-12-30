@@ -1,4 +1,5 @@
 <script setup>
+import SlideBranch from './SlideBranch.vue';
 import { computed, watchEffect } from 'vue';
 import Icon from './AppIcon.vue';
 import SchemaObjects from './SchemaObjects.vue';
@@ -157,8 +158,8 @@ const branches = computed(() =>
       />
       <strong>{{ t('explorer.otherSchemas') }}</strong>
     </button>
-    <div
-      v-if="open"
+    <SlideBranch
+      :open="open"
       class="other-schema-list"
     >
       <p
@@ -203,7 +204,7 @@ const branches = computed(() =>
           />
           <strong>{{ name }}</strong><span>{{ t('explorer.schema') }}</span>
         </button>
-        <template v-if="branch">
+        <SlideBranch :open="!!branch">
           <p
             v-if="branch.loading"
             class="schema-message"
@@ -238,8 +239,8 @@ const branches = computed(() =>
           >
             {{ search ? t('explorer.noMatches') : t('explorer.noObjects') }}
           </p>
-        </template>
+        </SlideBranch>
       </div>
-    </div>
+    </SlideBranch>
   </div>
 </template>

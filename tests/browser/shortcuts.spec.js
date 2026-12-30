@@ -287,7 +287,12 @@ test('disconnected runs require consent and preserve the SQL range', async ({
   });
   const sql = 'SELECT 811;\nSELECT 812;\nSELECT 813;';
   await editor.fill(sql);
+  await expect(disconnect).toHaveText('');
+  await expect(disconnect.locator('svg')).toBeVisible();
   await disconnect.click();
+  const reconnect = page.locator('.worksheet-connect');
+  await expect(reconnect).toHaveText('');
+  await expect(reconnect.locator('svg')).toBeVisible();
   await caret(editor, sql.indexOf('812'));
   expect(await editor.evaluate((el) => el.selectionStart)).toBe(
     sql.indexOf('812'),

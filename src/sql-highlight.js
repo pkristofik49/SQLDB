@@ -54,10 +54,27 @@ const escapeHtml = (text) =>
 
 // Render text only: all source tokens are escaped before adding fixed markup.
 // This lexer also accepts incomplete tokens while the user is typing.
-export function highlightSql(source = '', dialect = '', splitLines = false) {
+export function highlightSql(
+  source = '',
+  dialect = '',
+  splitLines = false,
+  marks = [],
+) {
   const parts = [];
-  scanSql(source ?? '', dialect, (token, style) => {
-    let safe = escapeHtml(token);
+  let mark = 0;
+  scanSql(source ?? '', dialect, (token, style, end) => {
+    let start = end - token.length;
+    let safe = '';
+    while (mark < marks.length && marks[mark][0] < end) {
+      const [from, to] = marks[mark];
+      if (from > start) safe += escapeHtml(source.slice(start, from));
+      const part = source.slice(Math.max(from, start), Math.min(to, end));
+      safe += '<mark>' + escapeHtml(part) + '</mark>';
+      start = Math.min(end, to);
+      if (to > end) break;
+      mark++;
+    }
+    safe += escapeHtml(source.slice(start, end));
     if (splitLines && style && safe.includes('\n'))
       safe = safe.replaceAll('\n', `</span>\n<span class="syntax-${style}">`);
     parts.push(style ? `<span class="syntax-${style}">${safe}</span>` : safe);

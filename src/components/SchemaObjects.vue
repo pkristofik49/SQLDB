@@ -1,4 +1,5 @@
 <script setup>
+import SlideBranch from './SlideBranch.vue';
 import { computed, ref } from 'vue';
 import Icon from './AppIcon.vue';
 import { objectKinds, replaceObjectGroup } from '../explorer';
@@ -102,8 +103,8 @@ function toggleGroup(key) {
     >
       {{ messageText(errors.get(group.type)) }}
     </p>
-    <div
-      v-if="!closedGroups.has(`${schema.name}:${group.type}`)"
+    <SlideBranch
+      :open="!closedGroups.has(`${schema.name}:${group.type}`)"
       class="object-items"
     >
       <button
@@ -133,6 +134,6 @@ function toggleGroup(key) {
           class="object-arrow"
         />
       </button>
-    </div>
+    </SlideBranch>
   </div>
 </template>

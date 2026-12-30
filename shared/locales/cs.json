@@ -1,4 +1,11 @@
 {
+  "compare.runAll": "Porovnat vše",
+  "compare.selectAll": "Vybrat všechny výsledky včetně skrytých",
+  "compare.mergePackages": "Porovnat specifikaci a tělo balíčku jako jeden objekt",
+  "compare.statusType": "Výsledek + typ objektu",
+  "compare.compact": "Zhuštěné zobrazení se 3 řádky kontextu",
+  "compare.expand": "Zobrazit všechny řádky",
+  "compare.omitted": "⋯ Vynechané řádky ({count}) ⋯",
   "ut.title": "Jednotkové testy utPLSQL",
   "ut.refresh": "Znovu načíst testy",
   "ut.run": "Spustit testy",

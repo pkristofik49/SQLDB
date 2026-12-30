@@ -1,4 +1,5 @@
 <script setup>
+import SlideBranch from './SlideBranch.vue';
 import { ref, reactive, computed, onMounted } from 'vue';
 import { t, messageText } from '../preferences';
 import { api } from '../api';
@@ -102,6 +103,7 @@ function removed(id) {
 <template>
   <section
     class="projects-pane"
+    :class="{ collapsed }"
     aria-labelledby="projects-heading"
   >
     <div
@@ -128,10 +130,7 @@ function removed(id) {
         :collapse-label="t('layout.collapseProjects')"
       />
     </div>
-    <div
-      v-show="!collapsed"
-      class="projects-content"
-    >
+    <div class="projects-content">
       <div
         v-if="error"
         class="schema-message"
@@ -175,8 +174,8 @@ function removed(id) {
             />
           </button>
         </div>
-        <div
-          v-if="expanded.has(project.id)"
+        <SlideBranch
+          :open="expanded.has(project.id)"
           class="project-details"
         >
           <div
@@ -270,7 +269,7 @@ function removed(id) {
               :size="13"
             />{{ t('projects.add') }}
           </button>
-        </div>
+        </SlideBranch>
       </div>
     </div>
     <ProjectModal

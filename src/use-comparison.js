@@ -1,9 +1,20 @@
-import { computed, onBeforeUnmount, ref, watch, markRaw } from 'vue';
+import {
+  computed,
+  onBeforeUnmount,
+  ref,
+  watch,
+  markRaw,
+  shallowReactive,
+} from 'vue';
 import { projectAccountLabel } from './connection-tree';
+import { selectedScope } from './comparison-results';
 import {
   compareText,
   comparisonOptions,
   comparisonPreferences,
+  combinePackages,
+  mergedPackage,
+  packageTypes,
   displayText,
   matchObjects,
   engines,
@@ -76,6 +87,10 @@ export function useComparison(props, emit) {
   watch(loading, (value) => (ui.loading = value));
   const progress = ref(null);
   const detail = ref(null);
+  const checked = shallowReactive(new Set());
+  const partial = computed(
+    () => checked.size > 0 && checked.size < ui.report?.rows.length,
+  );
   const cancelled = ref(false);
   let closed = false;
   onBeforeUnmount(() => {
@@ -179,6 +194,22 @@ export function useComparison(props, emit) {
   async function fetchBatch(config, batch, key) {
     const { session, schema } = config[key];
     const objects = batch.map((row) => row[key]);
+    if (batch[0].type === mergedPackage) {
+      for (const type of packageTypes) {
+        const rows = objects
+          .filter((o) => o.parts[type])
+          .map((o) => ({ type, [key]: o.parts[type] }));
+        if (rows.length) await fetchBatch(config, rows, key);
+      }
+      for (const object of objects) {
+        const parts = packageTypes.map((t) => object.parts[t]).filter(Boolean);
+        const failure = parts.find((part) => part.error);
+        if (failure) object.error = failure.type + ' · ' + failure.error;
+        else
+          object.text = parts.map((part) => part.text.trimEnd()).join('\n/\n');
+      }
+      return;
+    }
     const data = await request(session, 'compare', {
       schema,
       type: batch[0].type,
@@ -234,30 +265,57 @@ export function useComparison(props, emit) {
           label: projectAccountLabel(state.profile),
         };
       }
-      const selected = options.value.filter((type) => ui.types.includes(type));
-      const type = ui.single
-        ? ui.type
-        : selected.length === 1
-          ? selected[0]
-          : undefined;
-      const source = await catalog(config.source, type);
+      const previous = ui.report?.rows;
+      const scope = partial.value ? selectedScope(previous, checked) : null;
+      const selected = scope
+        ? [...new Set([...checked].map((row) => row.type))]
+        : ui.single
+          ? [ui.type]
+          : options.value.filter((type) => ui.types.includes(type));
+      const kinds = new Set(selected);
+      if (
+        combinePackages(config) &&
+        (kinds.has(mergedPackage) ||
+          packageTypes.some((type) => kinds.has(type)))
+      ) {
+        kinds.delete(mergedPackage);
+        for (const type of packageTypes) kinds.add(type);
+      }
+      async function loadObjects(side) {
+        if (!scope && kinds.size > 1) return catalog(side);
+        const items = [];
+        for (const type of kinds) {
+          for (const object of await catalog(side, type))
+            if (object.type === type) items.push(object);
+        }
+        return items;
+      }
+      const source = await loadObjects(config.source);
       const same =
         config.source.session === config.target.session &&
         config.source.schema === config.target.schema;
-      const target = same ? source : await catalog(config.target, type);
-      const rows = await matchSystemIndexes(
-        matchObjects(source, target, config),
+      const target = same ? source : await loadObjects(config.target);
+      const matched = matchObjects(source, target, config);
+      const pairs = await matchSystemIndexes(
+        scope ? scope.candidates(matched) : matched,
         config,
         request,
       );
-      if (!rows.length) throw new Error(t('compare.noObjects'));
+      const rows = scope ? pairs.filter(scope.includes) : pairs;
+      if (!rows.length && !previous) throw new Error(t('compare.noObjects'));
       const pending = [];
       for (const row of rows) {
         if (row.status) continue;
         if (!row.source) row.status = 'missingSource';
         else if (!row.target) row.status = 'missingTarget';
-        else if (ui.mode === 'names') row.status = 'both';
-        else pending.push(row);
+        else if (ui.mode === 'names') {
+          const differs =
+            row.type === mergedPackage &&
+            packageTypes.some(
+              (type) => !!row.source.parts[type] !== !!row.target.parts[type],
+            );
+          row.status = differs ? 'different' : 'both';
+        } else pending.push(row);
       }
       const total = pending.length;
       const size = props.engine === 'oracle' ? 8 : 20;
@@ -291,13 +349,26 @@ export function useComparison(props, emit) {
         i = end;
       }
       ensureActive();
+      if (scope) {
+        for (const row of previous) if (!checked.has(row)) rows.push(row);
+      }
       rows.sort((a, b) => states.indexOf(a.status) - states.indexOf(b.status));
       ui.report = markRaw({ rows, config });
+      checked.clear();
+      if (scope) {
+        if (
+          !['all', 'changes'].includes(ui.filter) &&
+          !rows.some((row) => row.status === ui.filter)
+        )
+          ui.filter = 'all';
+        return;
+      }
       ui.search = '';
       ui.filter = config.single || ui.mode === 'names' ? 'all' : 'changes';
     });
   }
   function edit() {
+    checked.clear();
     ui.report = null;
     schemas.value = {};
     choices();
@@ -312,6 +383,8 @@ export function useComparison(props, emit) {
     loading,
     error,
     compare,
+    checked,
+    partial,
     progress,
     cancelled,
     detail,

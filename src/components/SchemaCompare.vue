@@ -4,7 +4,8 @@ import { projectAccountLabel } from '../connection-tree';
 import { objectKinds } from '../explorer';
 import { t, messageText } from '../preferences';
 import { useComparison, sides, states } from '../use-comparison';
-import { relations } from '../comparison';
+import { relations, packageTypes } from '../comparison';
+import { groupResults } from '../comparison-results';
 import Icon from './AppIcon.vue';
 import CompareDiff from './CompareDiff.vue';
 import '../compare.css';
@@ -29,6 +30,8 @@ const {
   loading,
   error,
   compare,
+  checked,
+  partial,
   progress,
   cancelled,
   detail,
@@ -36,6 +39,17 @@ const {
   edit,
 } = useComparison(props, emit);
 const limit = ref(200);
+const grouped = ref(false);
+const groupBy = ref('type');
+const closed = ref(new Set());
+// Animate opening/closing a group, but never leave stale rows in a new
+// search, grouping or report while their exit transition finishes.
+const tableVersion = ref(0);
+watch(
+  [grouped, groupBy, () => ui.filter, () => ui.search, () => ui.report],
+  () => tableVersion.value++,
+);
+watch([groupBy, () => ui.report], () => closed.value.clear());
 watch(
   () => [ui.filter, ui.search, ui.report],
   () => (limit.value = 200),
@@ -125,6 +139,39 @@ const filtered = computed(() => {
         )),
   );
 });
+const page = computed(() =>
+  grouped.value
+    ? groupResults(filtered.value, groupBy.value, closed.value, limit.value)
+    : {
+        visible: filtered.value.slice(0, limit.value).map((row) => ({ row })),
+        more: filtered.value.length > limit.value,
+      },
+);
+const allClosed = computed(() =>
+  page.value.ids?.every((id) => closed.value.has(id)),
+);
+const groupAction = computed(() =>
+  t(allClosed.value ? 'monitor.expand' : 'monitor.collapse'),
+);
+function toggleAll() {
+  closed.value = new Set(allClosed.value ? [] : page.value.ids);
+}
+function rowKey({ id, row }) {
+  return id ?? JSON.stringify([row.type, row.source?.name, row.target?.name]);
+}
+function toggleGroup(id) {
+  if (!closed.value.delete(id)) closed.value.add(id);
+}
+function selectRows(rows, enabled) {
+  for (const row of rows)
+    if (enabled) checked.add(row);
+    else checked.delete(row);
+}
+function groupLabel(group) {
+  return [group.status && t(`compare.${group.status}`), group.type]
+    .filter(Boolean)
+    .join(' · ');
+}
 </script>
 
 <template>
@@ -346,6 +393,21 @@ const filtered = computed(() => {
           </div>
           <p>{{ t('compare.masks') }}</p>
         </template>
+        <div
+          v-if="
+            engine === 'oracle' &&
+            relevant.some((type) => packageTypes.includes(type))
+          "
+          class="compare-modes"
+        >
+          <label>
+            <input
+              type="checkbox"
+              v-model="ui.mergePackages"
+            />
+            {{ t('compare.mergePackages') }}
+          </label>
+        </div>
         <template v-if="ui.mode !== 'names'">
           <strong>{{ t('compare.rules') }}</strong>
           <div class="compare-options rules">
@@ -447,7 +509,11 @@ const filtered = computed(() => {
           <Icon
             name="RefreshCw"
             :size="15"
-          />{{ t('compare.repeat') }}
+          />{{
+            partial
+              ? t('compare.repeat') + ' (' + checked.size + ')'
+              : t('compare.runAll')
+          }}
         </button>
       </div>
       <div class="compare-bar results">
@@ -459,6 +525,40 @@ const filtered = computed(() => {
         >
           {{ t(`compare.${item.key}`) }} <b>{{ item.count }}</b>
         </button>
+        <div class="compare-grouping">
+          <label
+            ><input
+              v-model="grouped"
+              type="checkbox"
+            />
+            {{ t('monitor.groupBy') }}</label
+          >
+          <select
+            v-model="groupBy"
+            :aria-label="t('monitor.groupField')"
+            @change="grouped = true"
+          >
+            <option
+              v-for="key in ['type', 'status', 'statusType']"
+              :key="key"
+              :value="key"
+            >
+              {{ t(`compare.${key}`) }}
+            </option>
+          </select>
+          <button
+            v-if="grouped && filtered.length"
+            class="icon-button"
+            :aria-label="groupAction"
+            :title="groupAction"
+            @click="toggleAll"
+          >
+            <Icon
+              :name="allClosed ? 'ChevronDown' : 'ChevronUp'"
+              :size="14"
+            />
+          </button>
+        </div>
         <input
           v-model="ui.search"
           type="search"
@@ -470,10 +570,21 @@ const filtered = computed(() => {
         <table class="result-table">
           <thead>
             <tr>
+              <th class="compare-check">
+                <input
+                  type="checkbox"
+                  :aria-label="t('compare.selectAll')"
+                  :title="t('compare.selectAll')"
+                  :checked="!!checked.size && !partial"
+                  :indeterminate="partial"
+                  :disabled="loading || !ui.report.rows.length"
+                  @change="selectRows(ui.report.rows, $event.target.checked)"
+                />
+              </th>
               <th>{{ t('compare.status') }}</th>
               <th>{{ t('compare.type') }}</th>
               <th
-                v-for="key in ['target', 'source']"
+                v-for="key in sides"
                 :key="key"
               >
                 {{ t(`compare.${key}`) }} · {{ ui.report.config[key].label }} ·
@@ -481,27 +592,83 @@ const filtered = computed(() => {
               </th>
             </tr>
           </thead>
-          <tbody>
-            <tr
-              v-for="(row, i) in filtered.slice(0, limit)"
-              :key="i"
-              :class="row.status"
-              @click="inspect(row)"
+          <TransitionGroup
+            :key="tableVersion"
+            tag="tbody"
+            name="compare-rows"
+            :css="grouped"
+          >
+            <template
+              v-for="item in page.visible"
+              :key="rowKey(item)"
             >
-              <td>
-                <button :disabled="loading">
-                  <Icon
-                    name="Columns2"
-                    :size="14"
+              <tr
+                v-if="!item.row"
+                class="compare-group"
+                @click="toggleGroup(item.id)"
+              >
+                <td @click.stop>
+                  <input
+                    type="checkbox"
+                    :aria-label="groupLabel(item)"
+                    :checked="item.rows.every((r) => checked.has(r))"
+                    :indeterminate="
+                      item.rows.some((r) => checked.has(r)) &&
+                      !item.rows.every((r) => checked.has(r))
+                    "
+                    :disabled="loading"
+                    @change="selectRows(item.rows, $event.target.checked)"
                   />
-                  {{ t(`compare.${row.status}`) }}
-                </button>
-              </td>
-              <td>{{ row.type }}</td>
-              <td>{{ row.target?.name ?? '—' }}</td>
-              <td>{{ row.source?.name ?? '—' }}</td>
-            </tr>
-          </tbody>
+                </td>
+                <td colspan="4">
+                  <button :aria-expanded="!closed.has(item.id)">
+                    <Icon
+                      :name="
+                        closed.has(item.id) ? 'ChevronRight' : 'ChevronDown'
+                      "
+                      :size="14"
+                    />
+                    {{ groupLabel(item) }} ({{ item.rows.length }})
+                  </button>
+                </td>
+              </tr>
+              <tr
+                v-else
+                :class="[item.row.status, { checked: checked.has(item.row) }]"
+                @click="inspect(item.row)"
+              >
+                <td @click.stop>
+                  <input
+                    type="checkbox"
+                    :checked="checked.has(item.row)"
+                    :disabled="loading"
+                    :aria-label="
+                      item.row.type +
+                      ' · ' +
+                      (item.row.source ?? item.row.target).name
+                    "
+                    @change="selectRows([item.row], $event.target.checked)"
+                  />
+                </td>
+                <td>
+                  <button :disabled="loading">
+                    <Icon
+                      name="Columns2"
+                      :size="14"
+                    />
+                    {{ t(`compare.${item.row.status}`) }}
+                  </button>
+                </td>
+                <td>{{ item.row.type }}</td>
+                <td
+                  v-for="key in sides"
+                  :key="key"
+                >
+                  {{ item.row[key]?.name ?? '—' }}
+                </td>
+              </tr>
+            </template>
+          </TransitionGroup>
         </table>
         <p v-if="!filtered.length">
           {{
@@ -513,7 +680,7 @@ const filtered = computed(() => {
           }}
         </p>
         <button
-          v-if="filtered.length > limit"
+          v-if="page.more"
           class="button secondary compact"
           @click="limit += 200"
         >

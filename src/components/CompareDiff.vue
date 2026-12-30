@@ -1,8 +1,8 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, computed, nextTick } from 'vue';
 import { t, messageText } from '../preferences';
 import { alignLines, comparisonKeys } from '../comparison';
-import { highlightSql } from '../sql-highlight';
+import { contextRows, paintDifferences } from '../diff-display';
 import { migrationScripts } from '../migrations';
 import { indexOptions } from '../oracle-indexes';
 import MigrationScripts from './MigrationScripts.vue';
@@ -13,26 +13,24 @@ const emit = defineEmits(['close']);
 const dialog = ref(null);
 const selected = ref(0);
 const { row, config } = props;
-const scripts = migrationScripts(row, config);
-const keys = ['target', 'source'];
+const scripts = migrationScripts(row, config)?.reverse();
+const compact = ref(false);
+const keys = ['source', 'target'];
 const sides = keys.map((key) => {
   const item = row[key];
-  const text = item?.text;
-  const lines =
-    text == null
-      ? []
-      : comparisonKeys(
-          text,
-          config.engine,
-          config[key].schema,
-          indexOptions(row, config),
-          row.type,
-        );
+  const args = [
+    item?.text ?? '',
+    config.engine,
+    config[key].schema,
+    indexOptions(row, config),
+    row.type,
+  ];
   return {
     key,
     item,
-    lines,
-    html: highlightSql(text, config.engine, true).split('\n'),
+    args,
+    lines: item?.text == null ? [] : comparisonKeys(...args),
+    html: [],
   };
 });
 const aligned = alignLines(sides[0].lines, sides[1].lines);
@@ -53,11 +51,22 @@ for (let i = 0; i < aligned.length; i++) {
   if (line[2] && !changed) blocks.push(i);
   changed = line[2];
 }
+paintDifferences(sides, aligned);
+const visible = computed(() => contextRows(aligned, compact.value));
+async function toggleCompact() {
+  compact.value = !compact.value;
+  await nextTick();
+  matchWidths();
+  move(0);
+}
 function move(step) {
   if (!blocks.length) return;
   selected.value = (selected.value + step + blocks.length) % blocks.length;
   for (const pane of dialog.value.querySelectorAll('.diff-scroll')) {
-    const line = pane.firstElementChild.children[blocks[selected.value]];
+    const line = pane.querySelector(
+      '[data-index="' + blocks[selected.value] + '"]',
+    );
+    if (!line) continue;
     pane.scrollTop = line.offsetTop - pane.clientHeight / 3;
   }
 }
@@ -74,6 +83,7 @@ function matchWidths() {
   if (!dialog.value) return;
   const code = [...dialog.value.querySelectorAll('.diff-code')];
   if (code.length !== 2) return;
+  for (const el of code) el.style.minWidth = '';
   // Both scrollbars need the same range, even when one side has short lines.
   const width = Math.max(...code.map((el) => el.scrollWidth));
   for (const el of code) el.style.minWidth = width + 'px';
@@ -96,6 +106,15 @@ onMounted(() => {
     <header>
       <h2 id="diff-title">{{ row.type }} · {{ t(`compare.${row.status}`) }}</h2>
       <template v-if="blocks.length">
+        <button
+          class="icon-button"
+          :aria-label="t('compare.compact')"
+          :aria-pressed="compact"
+          :title="t(compact ? 'compare.expand' : 'compare.compact')"
+          @click="toggleCompact"
+        >
+          <Icon :name="compact ? 'ChevronsUpDown' : 'ChevronsDownUp'" />
+        </button>
         <button
           class="icon-button"
           :aria-label="t('compare.prev')"
@@ -145,21 +164,32 @@ onMounted(() => {
           @scroll="sync"
         >
           <div class="diff-code">
-            <div
-              v-for="(pair, index) in aligned"
-              :key="index"
-              :class="{
-                changed: pair[2],
-                gap: pair[i] == null,
-                focus: blocks[selected] === index,
-              }"
+            <template
+              v-for="({ pair, index, skip }, n) in visible"
+              :key="n"
             >
-              <span>{{ pair[i] == null ? '' : pair[i] + 1 }}</span>
-              <code
-                v-if="pair[i] != null"
-                v-html="html[pair[i]]"
-              ></code>
-            </div>
+              <div
+                v-if="skip"
+                class="diff-elision"
+              >
+                {{ t('compare.omitted', { count: skip }) }}
+              </div>
+              <div
+                v-else
+                :data-index="index"
+                :class="{
+                  changed: pair[2],
+                  gap: pair[i] == null,
+                  focus: blocks[selected] === index,
+                }"
+              >
+                <span>{{ pair[i] == null ? '' : pair[i] + 1 }}</span>
+                <code
+                  v-if="pair[i] != null"
+                  v-html="html[pair[i]]"
+                ></code>
+              </div>
+            </template>
           </div>
         </div>
       </section>

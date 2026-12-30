@@ -1,4 +1,5 @@
 <script setup>
+import SlideBranch from './SlideBranch.vue';
 import { computed } from 'vue';
 import Icon from './AppIcon.vue';
 import SchemaObjects from './SchemaObjects.vue';
@@ -84,17 +85,18 @@ function toggleSchema(schema) {
       <strong>{{ schema.name }}</strong>
       <span>{{ t('explorer.schema') }}</span>
     </button>
-    <SchemaObjects
-      v-if="expanded(schema)"
-      :schema="schema"
-      :closed-groups="schema.accounts[0].closedGroups"
-      :accounts="schema.accounts"
-      :sources="catalog.sources"
-      :selected="selected"
-      :blocked="blocked"
-      @error="(error, session) => emit('error', error, session)"
-      @select="(object, state) => emit('select', object, state)"
-    />
+    <SlideBranch :open="expanded(schema)">
+      <SchemaObjects
+        :schema="schema"
+        :closed-groups="schema.accounts[0].closedGroups"
+        :accounts="schema.accounts"
+        :sources="catalog.sources"
+        :selected="selected"
+        :blocked="blocked"
+        @error="(error, session) => emit('error', error, session)"
+        @select="(object, state) => emit('select', object, state)"
+      />
+    </SlideBranch>
   </div>
   <p
     v-if="!tree.length && !loading && !errors.length"

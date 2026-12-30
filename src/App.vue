@@ -1291,9 +1291,13 @@ onBeforeUnmount(() => {
     </nav>
 
     <aside
-      v-show="sidebarOpen"
       class="sidebar"
-      :style="{ width: sidebarWidth + 'px' }"
+      :class="{ 'sidebar-hidden': !sidebarOpen }"
+      :inert="!sidebarOpen"
+      :style="{
+        width: sidebarWidth + 'px',
+        '--sidebar-width': sidebarWidth + 'px',
+      }"
     >
       <header class="sidebar-brand">
         <span>SQL<span>DB</span><sup>WORKSPACE</sup></span
@@ -2023,10 +2027,6 @@ onBeforeUnmount(() => {
           >
             <div class="worksheet-binding">
               <template v-if="tab.connectionId">
-                <Icon
-                  name="Plug"
-                  :size="13"
-                />
                 <strong>{{ tab.connectionName }}</strong>
                 <span
                   v-if="queryProfile"
@@ -2047,7 +2047,7 @@ onBeforeUnmount(() => {
                   class="icon-button worksheet-disconnect"
                   :aria-label="t('connections.disconnect')"
                   :title="t('connections.disconnectShort')"
-                  :disabled="busy || queryState?.exploring || !!connecting"
+                  :disabled="queryBlocked || !!connecting"
                   @click="disconnect(tab.connectionId)"
                 >
                   <Icon
@@ -2057,11 +2057,16 @@ onBeforeUnmount(() => {
                 </button>
                 <button
                   v-if="!querySession"
-                  class="button subtle compact"
+                  class="icon-button worksheet-connect"
+                  :title="t('connections.reconnectShort')"
+                  :aria-label="t('connections.reconnectShort')"
                   :disabled="!!connecting"
                   @click="reconnectWorksheet"
                 >
-                  {{ t('connections.reconnectShort') }}
+                  <Icon
+                    name="Plug"
+                    :size="14"
+                  />
                 </button>
               </template>
               <label v-else

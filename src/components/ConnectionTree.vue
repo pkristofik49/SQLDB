@@ -1,4 +1,5 @@
 <script setup>
+import SlideBranch from './SlideBranch.vue';
 import { ref, computed } from 'vue';
 import { t } from '../preferences';
 import Icon from './AppIcon.vue';
@@ -185,8 +186,8 @@ function addDatabase(folder) {
           </template>
         </div>
       </header>
-      <div
-        v-if="!collapsed.has('folder:' + folder.id)"
+      <SlideBranch
+        :open="!collapsed.has('folder:' + folder.id)"
         class="folder-databases"
       >
         <p
@@ -322,8 +323,8 @@ function addDatabase(folder) {
               </button>
             </div>
           </header>
-          <div
-            v-if="database.users.length && !collapsed.has(database.id)"
+          <SlideBranch
+            :open="!!database.users.length && !collapsed.has(database.id)"
             class="database-users"
           >
             <div
@@ -391,8 +392,8 @@ function addDatabase(folder) {
                   @add-proxies="$emit('open-proxy', { user })"
                 />
               </div>
-              <div
-                v-if="user.proxies.length && !collapsed.has(user.id)"
+              <SlideBranch
+                :open="!!user.proxies.length && !collapsed.has(user.id)"
                 class="proxy-connections"
               >
                 <div
@@ -443,11 +444,11 @@ function addDatabase(folder) {
                     @remove="$emit('remove-user', $event)"
                   />
                 </div>
-              </div>
+              </SlideBranch>
             </div>
-          </div>
+          </SlideBranch>
         </section>
-      </div>
+      </SlideBranch>
     </section>
   </div>
 </template>
