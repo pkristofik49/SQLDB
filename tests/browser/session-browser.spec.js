@@ -1,0 +1,180 @@
+import { test, expect } from './fixtures';
+
+test('SQLite monitor shows local SQL and files in its own tab', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const open = page.getByRole('button', {
+    name: 'Prohlížeč relací',
+    exact: true,
+  });
+  await open.click();
+  const pane = page.locator('.session-browser');
+  await expect(pane.locator('.session-row')).toContainText('Demo');
+  await pane.getByRole('button', { name: 'Poslední SQL' }).click();
+  await expect(pane.locator('code')).toContainText('FROM customers');
+  await pane.getByRole('button', { name: 'Připojené soubory' }).click();
+  await expect(pane.locator('.monitor-sub')).toContainText('demo.sqlite');
+  await expect(page.locator('.query-activity:visible')).toContainText(
+    'PRAGMA database_list',
+  );
+  await page.screenshot({ path: 'test-results/session-local.png' });
+  await page.keyboard.press('F9');
+  await open.click();
+  await expect(page.locator('.query-tab')).toHaveCount(2);
+  await page.locator('.new-tab-button').click();
+  await expect(page.locator('.worksheet-binding')).toContainText('Demo');
+  await page.getByRole('tab', { name: 'Prohlížeč relací' }).click();
+  await expect(pane.locator('.monitor-sub')).toContainText('demo.sqlite');
+  await page
+    .locator('.connection-select')
+    .filter({ hasText: 'Demo' })
+    .locator('..')
+    .locator('.account-disconnect')
+    .first()
+    .click();
+  await expect(pane).toHaveCount(0);
+  await expect(open).toBeDisabled();
+  await expect(page.locator('.query-tab')).toHaveCount(2);
+});
+
+test('Oracle monitor groups, filters and refreshes sessions', async ({
+  page,
+}) => {
+  const profile = {
+    id: 'monitor-oracle',
+    type: 'oracle',
+    name: 'Reporting',
+    username: 'SALES',
+    host: 'db.test',
+    port: 1521,
+    database: 'DEMO',
+    readOnly: true,
+    hasSavedPassword: true,
+  };
+  await page.route('**/api/connections', async (route) => {
+    const data = await (await route.fetch()).json();
+    await route.fulfill({ json: [...data, profile] });
+  });
+  const calls = [];
+  await page.route(
+    '**/api/connections/monitor-oracle/connect',
+    async (route) => {
+      const response = await page.request.post(
+        '/api/connections/demo-sqlite/connect',
+        { data: {} },
+      );
+      const { sessionId } = await response.json();
+      await page.route('**/sessions/' + sessionId + '/monitor', async (req) => {
+        const body = req.request().postDataJSON();
+        calls.push(body);
+        const rows = ['BATCH', 'SALES', 'ADMIN', 'ETL'].map((username, i) => ({
+          username,
+          sid: 45 + i,
+          serial_no: 32 + i,
+          status: i === 1 ? 'ACTIVE' : 'INACTIVE',
+          program: i === 3 ? 'JDBC' : 'SQL Developer',
+          machine: 'db-demo',
+          osuser: 'operator',
+          server: 'DEDICATED',
+          terminal: 'unknown',
+          type: 'USER',
+          sql_id: '5ab' + i,
+        }));
+        if (body.view === 'cursors')
+          return req.fulfill({
+            status: 400,
+            json: { error: 'ORA-00942: view missing' },
+          });
+        if (body.session)
+          return req.fulfill({
+            json: {
+              rows: [
+                {
+                  statement_text:
+                    'SELECT * FROM orders WHERE id = ' + body.session.sid,
+                },
+              ],
+            },
+          });
+        return req.fulfill({
+          json: { rows: body.view === 'locks' ? [] : rows },
+        });
+      });
+      await route.fulfill({ json: { profile, sessionId } });
+    },
+  );
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await page
+    .locator('.connection-select')
+    .filter({ hasText: 'Reporting' })
+    .click();
+  await expect(page.locator('.worksheet-binding')).toContainText('Reporting');
+  await page.locator('.monitor-open').click();
+  const pane = page.locator('.session-browser');
+  const rows = pane.locator('.session-row');
+  await expect(rows).toHaveCount(4);
+  expect(calls).toEqual([{ view: 'sessions' }]);
+  await pane.getByRole('button', { name: 'Sbalit vše' }).click();
+  await expect(rows).toHaveCount(0);
+  await pane.getByRole('button', { name: 'Rozbalit vše' }).click();
+  await expect(rows).toHaveCount(4);
+  await pane.getByRole('button', { name: /JDBC/ }).click();
+  await expect(rows).toHaveCount(3);
+  await rows.filter({ hasText: 'SALES' }).click();
+  await pane.getByRole('button', { name: 'Aktuální SQL' }).click();
+  const code = pane.locator('code');
+  await expect(code).toContainText('id = 46');
+  await expect(code.locator('.syntax-keyword').first()).toHaveText('SELECT');
+  expect(calls.at(-1)).toEqual({
+    view: 'statement',
+    session: { sid: 46, serial_no: 33 },
+  });
+  await page.screenshot({ path: 'test-results/session-oracle.png' });
+  await pane.getByLabel('Jen aktivní').check();
+  await expect(rows).toHaveCount(1);
+  await pane.getByLabel('Jen aktivní').uncheck();
+  await pane.getByRole('searchbox').fill('ADMIN');
+  await expect(code).toContainText('id = 47');
+  await pane.getByRole('searchbox').fill('');
+  await pane.getByRole('button', { name: 'Obnovit relace' }).click();
+  await expect(code).toContainText('id = 47');
+  await pane.getByRole('button', { name: 'Otevřené kurzory' }).click();
+  await expect(pane.getByRole('alert')).toContainText('ORA-00942');
+  await expect(rows).toHaveCount(3);
+  await pane.getByLabel('Načítat detail').uncheck();
+  await pane.locator('.monitor-controls').getByText('Zámky').click();
+  await expect(pane).toContainText('Žádné záznamy');
+  await pane
+    .locator('.monitor-controls')
+    .getByText('Relace', { exact: true })
+    .click();
+  await expect(rows).toHaveCount(4);
+  await page.getByRole('combobox', { name: 'Jazyk' }).selectOption('en');
+  await expect(
+    page.getByRole('tab', { name: 'Session Browser' }),
+  ).toBeVisible();
+  await page.locator('.theme-toggle').click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Hide sidebar' }).click();
+  await expect(page.locator('.monitor-open')).toBeInViewport({ ratio: 1 });
+  await pane.getByLabel('Fetch details').check();
+  await pane.getByRole('button', { name: 'Current statement' }).click();
+  await expect(code).toBeVisible();
+  await page.screenshot({ path: 'test-results/session-mobile.png' });
+  await page.clock.install();
+  await pane.getByLabel('Interval in seconds').fill('5');
+  const count = calls.length;
+  await pane.getByLabel('Auto refresh').check();
+  await page.clock.fastForward(5100);
+  await expect.poll(() => calls.length, { timeout: 8500 }).toBe(count + 2);
+  await page.getByRole('tab', { name: /Query/ }).first().click();
+  await expect(pane).toHaveCount(0);
+  await page.clock.fastForward(6000);
+  expect(calls).toHaveLength(count + 2);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});

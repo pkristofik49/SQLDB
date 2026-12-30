@@ -84,7 +84,7 @@ export function restoreWorksheets(saved, defaultSql) {
 
 export function saveWorksheets(tabs) {
   return tabs
-    .filter((tab) => !tab.object)
+    .filter((tab) => typeof tab.sql === 'string')
     .map((tab) => ({
       projectId: tab.projectId,
       sql: tab.sql,

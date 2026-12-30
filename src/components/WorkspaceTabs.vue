@@ -13,13 +13,14 @@ const props = defineProps({
   group: Object,
   tab: Object,
 });
-defineEmits(['project', 'group', 'select', 'close', 'new']);
+defineEmits(['project', 'group', 'select', 'close', 'new', 'monitor']);
 const root = ref(null);
 const projectsList = computed(() => [
   { id: '', name: t('workspace.general') },
   ...props.projects,
 ]);
 function label(doc) {
+  if (doc.monitor) return t('monitor.title');
   return doc.object?.name ?? t('editor.tab', { number: doc.id });
 }
 function title(doc) {
@@ -151,7 +152,11 @@ watchPostEffect(() => {
             @click="$emit('select', doc)"
           >
             <Icon
-              :name="objectKinds[doc.object?.type]?.icon || 'FileCode2'"
+              :name="
+                doc.monitor
+                  ? 'Activity'
+                  : objectKinds[doc.object?.type]?.icon || 'FileCode2'
+              "
               :size="14"
             />
             <span>{{ label(doc) }}</span>
@@ -193,6 +198,19 @@ watchPostEffect(() => {
         />
       </button>
       <div class="spacer"></div>
+      <button
+        class="monitor-open"
+        :aria-label="t('monitor.title')"
+        :title="t(group.connected ? 'monitor.title' : 'monitor.connect')"
+        :disabled="!group.connected"
+        @click="$emit('monitor')"
+      >
+        <Icon
+          name="Activity"
+          :size="15"
+        />
+        <span>{{ t('monitor.title') }}</span>
+      </button>
       <span class="editor-dialect">{{
         databaseNames[tab.databaseType] || 'SQL'
       }}</span>

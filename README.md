@@ -639,6 +639,38 @@ sdílejí živé spojení, ale mají vlastní editory, výsledky a detaily. Odpo
 zavře detaily daného účtu ve všech projektech. Po odebrání účtu z projektu nebo
 smazání projektu najdete rozepsané SQL pod **Bez projektu**.
 
+## Prohlížeč relací (Session Browser)
+
+Po připojení klikněte vpravo vedle záložek editorů na **Prohlížeč relací**. Na
+úzké obrazovce má tlačítko podobu pulzní křivky. Okno patří k vybranému projektu
+a účtu. Odpojením účtu se zavře. Sledování neukončuje relace ani nemění jejich
+nastavení.
+
+V horní tabulce klikněte na řádek a dole vyberte detail. Záhlaví sloupců mění
+řazení. Seznam lze prohledávat, seskupovat podle programu nebo omezit na aktivní
+relace. Tažením předělu změníte výšku detailu. Přehledy a detaily mají limit 5
+000 řádků na dotaz. Pokud je odpověď delší, zobrazí se upozornění. Filtry
+pracují nad načtenými řádky.
+
+- **Oracle** používá `V$SESSION` v aktuální instanci. Zámky, UNDO a čekání mají
+  samostatné přehledy. Detail ověřuje `SID` i `SERIAL#`. Aktivní a předchozí SQL
+  pochází z `V$SQL`, pokud je tam příkaz stále dostupný. Další záložky čtou
+  podle potřeby `V$PROCESS`, `V$SESS_IO`, `V$OPEN_CURSOR`, `V$ACCESS`, `V$LOCK`,
+  `V$TRANSACTION`, `V$SESSION_LONGOPS`, `V$SESSTAT` a `V$STATNAME`. Nejsou-li
+  dané pohledy účtu přístupné, zobrazí se chyba u příslušného přehledu nebo
+  detailu.
+- **PostgreSQL** používá `pg_stat_activity`, `pg_locks` a `pg_blocking_pids`.
+  Detail rozlišuje procesy podle PID a času spuštění. Dostupnost údajů o jiných
+  uživatelích závisí na oprávněních přihlášeného účtu.
+- **SQLite** zobrazuje pouze spojení v tomto okně SQLDB se stejnou cestou k
+  souboru, jejich poslední uživatelský dotaz a připojené soubory.
+
+Obnovení spustíte ručně nebo zapnutím volby **Automaticky obnovovat**. Interval
+lze nastavit od 5 do 3 600 sekund, výchozí je 120 sekund. Pravidelné dotazy se
+spouštějí pouze ve viditelné záložce s volným spojením. Vypnutím **Načítat
+detail** omezíte obnovu na horní přehled. Systémové dotazy jsou vidět ve spodní
+aktivitě SQL.
+
 ## Více databází současně
 
 Kliknutím na další uložené připojení otevřete další databázi, aniž se předchozí

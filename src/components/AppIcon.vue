@@ -1,5 +1,6 @@
 <script setup>
 import {
+  Activity,
   Sun,
   Moon,
   Palette,
@@ -58,6 +59,7 @@ import {
 } from '@lucide/vue';
 defineProps({ name: String, size: { type: Number, default: 18 } });
 const icons = {
+  Activity,
   Sun,
   Moon,
   Palette,

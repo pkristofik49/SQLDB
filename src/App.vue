@@ -38,6 +38,7 @@ import { api } from './api';
 import { connectionTarget, worksheetConnection } from './workspace';
 import { useWorkspaceTabs } from './workspace-tabs';
 import WorkspaceTabs from './components/WorkspaceTabs.vue';
+import SessionBrowser from './components/SessionBrowser.vue';
 import { tableQuery } from './utils';
 import { highlightSql } from './sql-highlight';
 import {
@@ -148,6 +149,7 @@ const {
   selectTab,
   selectConnection,
   newTab,
+  openMonitor,
   openDetail,
   closeTab,
   closeDetails,
@@ -297,6 +299,7 @@ function isQueryBusy(id) {
 function isConnectionBusy(id) {
   return (
     !!databases.value.get(id)?.refreshingGroup ||
+    databases.value.get(id)?.monitoring ||
     databases.value.get(id)?.exporting ||
     tabs.value.some(
       (item) =>
@@ -1112,6 +1115,7 @@ function globalKey(e) {
   if (
     action &&
     !tab.value.empty &&
+    !tab.value.monitor &&
     !selectedObject.value &&
     !showHistory.value
   ) {
@@ -1571,9 +1575,11 @@ onBeforeUnmount(() => {
           ><strong>{{
             showHistory
               ? t('nav.history')
-              : selectedObject
-                ? selectedObject.name
-                : t('editor.title')
+              : tab.monitor
+                ? t('monitor.title')
+                : selectedObject
+                  ? selectedObject.name
+                  : t('editor.title')
           }}</strong>
         </div>
         <div class="topbar-right">
@@ -1811,6 +1817,7 @@ onBeforeUnmount(() => {
           @select="selectTab"
           @close="closeTab"
           @new="newQuery"
+          @monitor="querySession && openMonitor(queryProfile)"
         />
         <div
           v-if="tab.empty"
@@ -1823,6 +1830,16 @@ onBeforeUnmount(() => {
           <p>{{ t('workspace.empty') }}</p>
         </div>
 
+        <SessionBrowser
+          v-else-if="tab.monitor && querySession"
+          :key="tab.id"
+          :settings="tab.monitor"
+          :state="queryState"
+          :states="databaseStates"
+          :blocked="queryBlocked"
+          @expired="activityClosed"
+          @notify="notify"
+        />
         <section
           v-else-if="selectedObject"
           :key="tab.id"

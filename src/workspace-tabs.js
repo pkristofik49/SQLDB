@@ -43,7 +43,9 @@ export function useWorkspaceTabs({
   const project = computed(() =>
     projects.value.find((item) => item.id === projectId.value),
   );
-  const worksheets = computed(() => tabs.value.filter((doc) => !doc.object));
+  const worksheets = computed(() =>
+    tabs.value.filter((doc) => typeof doc.sql === 'string'),
+  );
 
   function projectFor(profile) {
     return project.value?.connectionIds.includes(profile.id)
@@ -153,6 +155,34 @@ export function useWorkspaceTabs({
     selectTab({ ...createWorksheet(0, '', id), empty: true });
   }
 
+  function openMonitor(profile) {
+    const id = projectId.value;
+    const existing = tabs.value.find(
+      (doc) =>
+        doc.monitor && doc.projectId === id && sameConnection(doc, tab.value),
+    );
+    if (existing) return selectTab(existing);
+    const item = {
+      id: nextId++,
+      projectId: id,
+      monitor: {
+        view: 'sessions',
+        detail: 'sessions',
+        selected: '',
+        auto: false,
+        seconds: 120,
+        details: true,
+        ratio: 55,
+        search: '',
+        activeOnly: false,
+        grouped: profile.type !== 'sqlite',
+      },
+    };
+    bindWorksheet(item, profile);
+    tabs.value.push(item);
+    selectTab(item);
+  }
+
   function openDetail(object, profile) {
     const id = projectFor(profile);
     const target = connectionTarget(profile);
@@ -212,7 +242,7 @@ export function useWorkspaceTabs({
     removeTabs((doc) => doc === item);
   }
   function closeDetails(id) {
-    removeTabs((doc) => doc.object && doc.connectionId === id);
+    removeTabs((doc) => (doc.object || doc.monitor) && doc.connectionId === id);
   }
 
   // Preserve drafts when a project or a membership is removed.
@@ -251,6 +281,7 @@ export function useWorkspaceTabs({
     selectTab,
     selectConnection,
     newTab,
+    openMonitor,
     openDetail,
     closeTab,
     closeDetails,

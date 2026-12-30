@@ -9,6 +9,7 @@ import { listOracleObjects, oracleObjectExists } from './oracle-catalog.js';
 import { createQueryObserver } from './query-activity.js';
 import { oracleStructure, postgresStructure } from './object-metadata.js';
 import { tableTriggers, tableIndexes } from './table-objects.js';
+import { browseSessions } from './session-browser.js';
 import { generateDefinition } from './definition-generator.js';
 import {
   oracleDefinition,
@@ -598,6 +599,8 @@ export async function connectAdapter(profile, password, onActivity) {
       }
     },
     schemas: () => oracleReadOnly(schemas),
+    monitor: (request) =>
+      oracleReadOnly(() => browseSessions(profile, request, records)),
     objects: (schema, type) => oracleReadOnly(() => objects(schema, type)),
     details: (...args) => oracleReadOnly(() => details(...args)),
     close: () => (profile.type === 'postgres' ? db.end() : db.close()),

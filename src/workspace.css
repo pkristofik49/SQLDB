@@ -63,6 +63,9 @@
   border-bottom: 0;
   height: 34px;
 }
+.workspace-tabs .query-tabs {
+  flex-shrink: 1;
+}
 .workspace-tabs .query-tab {
   min-width: 126px;
   max-width: 260px;
