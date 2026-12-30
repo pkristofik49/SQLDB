@@ -1603,7 +1603,7 @@ onBeforeUnmount(() => {
           <div class="preference-controls">
             <label class="language-control"
               ><Icon
-                name="Languages"
+                name="Globe"
                 :size="14"
               /><select
                 v-model="locale"
