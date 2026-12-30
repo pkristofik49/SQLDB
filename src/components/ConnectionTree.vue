@@ -4,6 +4,7 @@ import { t } from '../preferences';
 import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
 import AccountActions from './AccountActions.vue';
+import ConnectionToggle from './ConnectionToggle.vue';
 import {
   accountLogin,
   databaseFolders,
@@ -15,6 +16,7 @@ const props = defineProps({
   states: Map,
   activeId: String,
   connecting: String,
+  connectingDatabase: String,
   manage: Boolean,
   busy: Function,
   folders: { type: Array, default: () => [] },
@@ -23,6 +25,7 @@ const props = defineProps({
 const emit = defineEmits([
   'connect',
   'disconnect',
+  'connect-database',
   'disconnect-database',
   'edit-database',
   'add-user',
@@ -275,22 +278,15 @@ function addDatabase(folder) {
                   :size="13"
                 />
               </button>
-              <button
-                class="icon-button database-disconnect"
-                :title="t('hierarchy.disconnectAll', { name: database.name })"
-                :aria-label="
-                  t('hierarchy.disconnectAll', { name: database.name })
-                "
-                :disabled="
-                  !!connecting || !liveConnectionIds(database, states).length
-                "
-                @click="$emit('disconnect-database', database)"
-              >
-                <Icon
-                  name="Unplug"
-                  :size="14"
-                />
-              </button>
+              <ConnectionToggle
+                database
+                :name="database.name"
+                :connected="!!liveConnectionIds(database, states).length"
+                :disabled="!!connecting || !database.users.length"
+                :pending="connectingDatabase === database.id"
+                @connect="$emit('connect-database', database)"
+                @disconnect="$emit('disconnect-database', database)"
+              />
               <button
                 class="icon-button"
                 :title="t('hierarchy.editDatabase', { name: database.name })"
@@ -387,6 +383,7 @@ function addDatabase(folder) {
                   :connecting="connecting"
                   :busy="busy(user.id)"
                   :manage="manage"
+                  @connect="$emit('connect', $event)"
                   @disconnect="$emit('disconnect', $event)"
                   @edit="$emit('edit-user', { database, user })"
                   @remove="$emit('remove-user', $event)"
@@ -439,6 +436,7 @@ function addDatabase(folder) {
                     :connecting="connecting"
                     :busy="busy(proxy.id)"
                     :manage="manage"
+                    @connect="$emit('connect', $event)"
                     @disconnect="$emit('disconnect', $event)"
                     @edit="$emit('open-proxy', { user, proxy })"
                     @remove="$emit('remove-user', $event)"

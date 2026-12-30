@@ -89,6 +89,7 @@ const {
 } = useWorkspaceLayout();
 const initializing = ref(true),
   connecting = ref(''),
+  connectingDatabase = ref(''),
   error = ref(''),
   toast = ref('');
 const modalOpen = ref(false),
@@ -579,7 +580,6 @@ function requestConnect(profile, options = {}) {
     sideMode.value = 'explorer';
     return selected;
   }
-  pendingTabId.value = preferred;
   if (profile.type === 'sqlite' || profile.hasSavedPassword)
     return connect(profile, undefined, undefined, preferred);
   return promptPassword(profile, '', preferred);
@@ -590,7 +590,41 @@ async function promptPassword(profile, message = '', preferred = null) {
   password.value = '';
   passwordError.value = message;
   rememberPassword.value = !!profile.hasSavedPassword;
-  return (await showDialog(passwordDialog.value)) === 'connected';
+  try {
+    const result = await showDialog(passwordDialog.value);
+    if (result === 'batch')
+      return { password: password.value, savePassword: rememberPassword.value };
+    return result === 'connected';
+  } finally {
+    password.value = '';
+    pendingConnection.value = null;
+    pendingTabId.value = null;
+  }
+}
+async function openSession(profile, body = {}) {
+  const data = await api(`/connections/${profile.id}/connect`, {
+    method: 'POST',
+    body,
+  });
+  databases.value.set(profile.id, {
+    profile: data.profile,
+    sessionId: data.sessionId,
+    objects: [],
+    loaded: false,
+    exploring: false,
+    error: '',
+    closedGroups: new Set(),
+    closedSchemas: new Set(),
+    otherSchemas: createSchemaBrowser(),
+  });
+  connections.value = connections.value.map((item) =>
+    item.id === profile.id
+      ? data.profile
+      : item.credentialId && item.credentialId === data.profile.credentialId
+        ? { ...item, hasSavedPassword: data.profile.hasSavedPassword }
+        : item,
+  );
+  return data.profile;
 }
 async function connect(
   profile,
@@ -604,36 +638,13 @@ async function connect(
     const body = {};
     if (secret !== undefined) body.password = secret;
     if (remember !== undefined) body.savePassword = remember;
-    const data = await api(`/connections/${profile.id}/connect`, {
-      method: 'POST',
-      body,
-    });
-    databases.value.set(profile.id, {
-      profile: data.profile,
-      sessionId: data.sessionId,
-      objects: [],
-      loaded: false,
-      exploring: false,
-      error: '',
-      closedGroups: new Set(),
-      closedSchemas: new Set(),
-      otherSchemas: createSchemaBrowser(),
-    });
-    connections.value = connections.value.map((item) =>
-      item.id === profile.id
-        ? data.profile
-        : item.credentialId && item.credentialId === data.profile.credentialId
-          ? { ...item, hasSavedPassword: data.profile.hasSavedPassword }
-          : item,
-    );
-    const selected = selectConnection(data.profile, preferred);
+    const opened = await openSession(profile, body);
+    const selected = selectConnection(opened, preferred);
     sideMode.value = 'explorer';
     password.value = '';
     await refreshObjects(profile.id);
     if (passwordDialog.value?.open)
       passwordDialog.value.close(selected ? 'connected' : '');
-    pendingConnection.value = null;
-    pendingTabId.value = null;
     notify('connections.connectedTo', { name: profile.name });
     return selected;
   } catch (e) {
@@ -644,6 +655,56 @@ async function connect(
   } finally {
     connecting.value = '';
   }
+}
+async function connectDatabase(database) {
+  if (connecting.value || connectingDatabase.value || !database.users.length)
+    return;
+  const total = database.users.reduce(
+    (count, user) => count + 1 + user.proxies.length,
+    0,
+  );
+  connectingDatabase.value = database.id;
+  let failure;
+  try {
+    // Keep the worksheet in place and load each catalog only when selected.
+    users: for (const user of database.users) {
+      let credentials;
+      if (user.type !== 'sqlite' && !user.hasSavedPassword) {
+        credentials = await promptPassword(user);
+        if (!credentials) break;
+      }
+      for (const account of [user, ...user.proxies]) {
+        if (databases.value.get(account.id)?.sessionId) continue;
+        connecting.value = account.id;
+        try {
+          const opened = await openSession(account, credentials);
+          if (credentials)
+            credentials = opened.hasSavedPassword
+              ? undefined
+              : { password: credentials.password };
+        } catch (cause) {
+          const message = messageText(cause.message);
+          failure ??= { account: account.name, error: message };
+          if (message === t('error.connectionLimit')) break users;
+          // Avoid repeating a rejected Oracle password for every proxy.
+          if (/ORA-(01017|28000)\b/.test(message)) break;
+        } finally {
+          connecting.value = '';
+        }
+      }
+    }
+  } finally {
+    connectingDatabase.value = '';
+  }
+  const ids = liveConnectionIds(database, databases.value);
+  if (ids.includes(tab.value.connectionId) && querySession.value)
+    selectTab(tab.value.id);
+  notify(failure ? 'hierarchy.connectFailure' : 'hierarchy.connectSummary', {
+    name: database.name,
+    count: ids.length,
+    total,
+    ...failure,
+  });
 }
 async function closeSession(id) {
   const session = databases.value.get(id)?.sessionId;
@@ -1349,9 +1410,11 @@ onBeforeUnmount(() => {
               :states="databases"
               :active-id="active?.id"
               :connecting="connecting"
+              :connecting-database="connectingDatabase"
               :manage="sideMode === 'connections'"
               :busy="isFamilyBusy"
               @connect="requestConnect"
+              @connect-database="connectDatabase"
               @disconnect="disconnect"
               @disconnect-database="disconnectDatabase"
               @edit-database="(item) => hierarchyModal('database', null, item)"
@@ -2597,11 +2660,6 @@ onBeforeUnmount(() => {
       ref="passwordDialog"
       class="modal password-modal connection-settings"
       aria-labelledby="password-title"
-      @close="
-        password = '';
-        pendingConnection = null;
-        pendingTabId = null;
-      "
       @cancel.prevent="!connecting && passwordDialog.close()"
     >
       <header class="modal-heading">
@@ -2635,8 +2693,18 @@ onBeforeUnmount(() => {
       >
         {{ t('hierarchy.proxyPassword', { name: pendingConnection.username }) }}
       </p>
+      <p
+        v-if="connectingDatabase && pendingConnection?.proxies?.length"
+        class="field-help"
+      >
+        {{ t('hierarchy.batchPassword') }}
+      </p>
       <form
-        @submit.prevent="connect(pendingConnection, password, rememberPassword)"
+        @submit.prevent="
+          connectingDatabase
+            ? passwordDialog.close('batch')
+            : connect(pendingConnection, password, rememberPassword)
+        "
       >
         <label class="field"
           >{{ t('connection.password')
@@ -2752,7 +2820,11 @@ onBeforeUnmount(() => {
         role="status"
       >
         <Icon
-          name="CircleCheck"
+          :name="
+            toast.key === 'hierarchy.connectFailure'
+              ? 'CircleAlert'
+              : 'CircleCheck'
+          "
           :size="17"
         />{{ t(toast.key, toast.params) }}
       </div></Transition

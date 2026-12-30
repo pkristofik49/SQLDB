@@ -126,7 +126,7 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
     });
     await expect(disconnect).toBeEnabled();
     await disconnect.click();
-    await expect(disconnect).toBeDisabled();
+    await expect(group.locator('.database-connect')).toBeEnabled();
     await expect(page.locator('.toast-message')).toContainText(
       'odpojeno 2 spojení',
     );
@@ -262,7 +262,7 @@ test('user and proxy actions apply to the selected row', async ({ page }) => {
         exact: true,
       });
     for (const account of [user, hr, sales]) {
-      await expect(action('Odpojit', account)).toBeDisabled();
+      await expect(action('Připojit', account)).toBeEnabled();
       const label = account.proxySchema
         ? `GATEWAY[${account.proxySchema}]`
         : 'GATEWAY';
@@ -272,13 +272,14 @@ test('user and proxy actions apply to the selected row', async ({ page }) => {
       });
       await expect(row).toHaveText(label);
       await expect(row).toHaveAttribute('title', account.name);
-      await row.click();
+      await action('Připojit', account).click();
       await expect(action('Odpojit', account)).toBeEnabled();
+      expect(sessions.size).toBe([user, hr, sales].indexOf(account) + 1);
     }
     await group.screenshot({ path: 'test-results/account-actions.png' });
     for (const account of [user, hr]) {
       await action('Odpojit', account).click();
-      await expect(action('Odpojit', account)).toBeDisabled();
+      await expect(action('Připojit', account)).toBeEnabled();
       const path = `/api/sessions/${sessions.get(account.id)}/objects`;
       await expect
         .poll(async () => (await page.request.get(path)).status())
@@ -316,6 +317,105 @@ test('user and proxy actions apply to the selected row', async ({ page }) => {
   }
 });
 
+test('database toggle connects all users and proxies in place', async ({
+  page,
+}) => {
+  const post = async (path, data) =>
+    (await page.request.post('/api/' + path, { data })).json();
+  const name = 'All ' + Date.now();
+  const { database } = await post('databases', {
+    name,
+    type: 'oracle',
+    host: 'db.test',
+    database: 'SERVICE',
+  });
+  try {
+    const users = `databases/${database.id}/users`;
+    const { profile: user } = await post(users, { username: 'GATEWAY' });
+    const { profiles: proxies } = await post(`connections/${user.id}/proxies`, {
+      schemas: ['HR', 'SALES'],
+    });
+    const { profile: reader } = await post(users, {
+      username: 'READER',
+      savePassword: true,
+      password: 'stored',
+    });
+    const accounts = [user, ...proxies, reader];
+    const calls = [];
+    let rejectProxy = false;
+    for (const profile of accounts) {
+      await page.route(
+        `**/api/connections/${profile.id}/connect`,
+        async (route) => {
+          calls.push([profile.id, route.request().postDataJSON()]);
+          if (rejectProxy && profile.proxySchema === 'HR')
+            return route.fulfill({
+              status: 400,
+              json: { error: 'No proxy access' },
+            });
+          const { sessionId } = await post(
+            'connections/demo-sqlite/connect',
+            {},
+          );
+          await route.fulfill({ json: { sessionId, profile } });
+        },
+      );
+    }
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    const group = page.locator(`[data-database-id="${database.id}"]`);
+    const connect = group.getByRole('button', {
+      name: `Připojit všechny uživatele a proxy k databázi ${name}`,
+    });
+    const disconnect = group.locator('.database-disconnect');
+    const dialog = page.getByRole('dialog');
+    await connect.click();
+    await dialog.getByRole('button', { name: 'Zrušit' }).click();
+    await expect(connect).toBeEnabled();
+    expect(calls).toHaveLength(0);
+    const connectAll = async () => {
+      await connect.click();
+      await dialog.getByLabel('Heslo', { exact: true }).fill('temporary');
+      await dialog
+        .getByRole('button', { name: 'Připojit', exact: true })
+        .click();
+      await expect(disconnect).toBeEnabled();
+    };
+    await group.locator('.database-group-toggle').click();
+    await connectAll();
+    expect(calls).toEqual([
+      [user.id, { password: 'temporary', savePassword: false }],
+      [proxies[0].id, { password: 'temporary' }],
+      [proxies[1].id, { password: 'temporary' }],
+      [reader.id, {}],
+    ]);
+    await expect(page.locator('.worksheet-binding')).toContainText('Demo');
+    await group.locator('.database-group-toggle').click();
+    await expect(group.locator('.live-dot')).toHaveCount(4);
+    await expect(page.locator('.toast-message')).toContainText('4 z 4');
+    await disconnect.click();
+    await expect(connect).toBeEnabled();
+    await expect(group.locator('.live-dot')).toHaveCount(0);
+    rejectProxy = true;
+    await connectAll();
+    await expect(group.locator('.live-dot')).toHaveCount(3);
+    await expect(page.locator('.toast-message')).toContainText(
+      'No proxy access',
+    );
+    await expect(group.locator('.account-connect')).toHaveCount(1);
+    await expect(group.locator('.account-connect')).toHaveAttribute(
+      'aria-label',
+      'Připojit ' + proxies[0].name,
+    );
+    await group.screenshot({ path: 'test-results/connect-accounts.png' });
+    await disconnect.click();
+    await expect(group.locator('.live-dot')).toHaveCount(0);
+    await expect(page.locator('.worksheet-disconnect')).toBeEnabled();
+  } finally {
+    await page.request.delete(`/api/databases/${database.id}`, { data: {} });
+  }
+});
+
 test('database edits isolate sessions and SQL bindings', async ({ page }) => {
   const profiles = await (await page.request.get('/api/connections')).json();
   const demo = profiles.find((item) => item.id === 'demo-sqlite');
@@ -336,7 +436,8 @@ test('database edits isolate sessions and SQL bindings', async ({ page }) => {
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
     const group = page.locator(`[data-database-id="${database.id}"]`);
     const disconnect = group.locator('.database-disconnect');
-    await expect(disconnect).toBeDisabled();
+    const connect = group.locator('.database-connect');
+    await expect(connect).toBeEnabled();
     const connectBoth = async () => {
       for (const name of ['First', 'Second']) {
         await group
@@ -349,8 +450,9 @@ test('database edits isolate sessions and SQL bindings', async ({ page }) => {
         2,
       );
     };
-    await connectBoth();
-    await page.locator('.query-tab').first().getByRole('tab').click();
+    await connect.click();
+    await expect(group.locator('.connection-select .live-dot')).toHaveCount(2);
+    await expect(disconnect).toBeEnabled();
     await expect(page.locator('.worksheet-binding')).toContainText('Demo');
     await disconnect.click();
     await expect(group.locator('.connection-select .live-dot')).toHaveCount(0);

@@ -574,10 +574,17 @@ spojení. Výběr jiného profilu otevře jeho vlastní SQL záložku. Přepnut�
 záložky přepne i průzkumník a zobrazenou aktivitu na její databázi. Výsledky,
 chyby a běžící dotazy zůstávají u příslušné záložky.
 
-Ikona odpojení v řádku databáze ukončí všechna její otevřená spojení v tomto
-okně SQLDB, včetně spojení přes proxy. Zastaví také probíhající dotazy. Záložky
-s rozepsaným SQL zůstanou otevřené. Ikona tužky otevře nastavení databáze přímo
-z průzkumníku.
+Ikona zástrčky na řádku odpojené databáze připojí postupně všechny její
+uživatele i proxy schémata. SQLDB si vyžádá chybějící heslo jednou pro daného
+uživatele a jeho proxy. Zrušení výzvy zastaví další připojování. Již otevřená
+spojení zůstanou aktivní. Hromadné připojení zachová aktuální SQL záložku. Po
+dokončení se zobrazí počet připojených účtů.
+
+Jakmile je připojený alespoň jeden účet, ikona na řádku databáze umožní odpojit
+všechna její spojení v tomto okně SQLDB. Ikona u konkrétního uživatele nebo
+proxy schématu připojí či odpojí jen tento účet. Odpojení zastaví probíhající
+dotazy na příslušném spojení. Záložky s rozepsaným SQL zůstanou otevřené. Ikona
+tužky otevře nastavení přímo z průzkumníku.
 
 V různých databázích mohou běžet dotazy současně. V rámci jednoho spojení
 probíhá vždy jedna operace. Zavření SQL záložky neodpojí databázi; odpojení nebo

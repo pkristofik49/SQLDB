@@ -120,6 +120,7 @@
   height: 24px;
   padding: 4px;
 }
+.hierarchy-actions .connection-toggle:enabled:hover,
 .hierarchy-actions :is(.database-disconnect, .account-disconnect):enabled {
   color: var(--green);
 }

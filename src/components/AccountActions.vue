@@ -1,6 +1,7 @@
 <script setup>
 import { t } from '../preferences';
 import Icon from './AppIcon.vue';
+import ConnectionToggle from './ConnectionToggle.vue';
 
 defineProps({
   account: Object,
@@ -9,7 +10,7 @@ defineProps({
   busy: Boolean,
   manage: Boolean,
 });
-defineEmits(['disconnect', 'edit', 'remove', 'add-proxies']);
+defineEmits(['connect', 'disconnect', 'edit', 'remove', 'add-proxies']);
 </script>
 <template>
   <div class="hierarchy-actions">
@@ -24,18 +25,13 @@ defineEmits(['disconnect', 'edit', 'remove', 'add-proxies']);
         :size="13"
       />
     </button>
-    <button
-      class="icon-button account-disconnect"
-      :title="t('connections.disconnectNamed', { name: account.name })"
-      :aria-label="t('connections.disconnectNamed', { name: account.name })"
-      :disabled="!!connecting || !connected"
-      @click="$emit('disconnect', account.id)"
-    >
-      <Icon
-        name="Unplug"
-        :size="14"
-      />
-    </button>
+    <ConnectionToggle
+      :name="account.name"
+      :connected="connected"
+      :disabled="!!connecting"
+      @connect="$emit('connect', account)"
+      @disconnect="$emit('disconnect', account.id)"
+    />
     <button
       class="icon-button"
       :title="t('connections.editNamed', { name: account.name })"
