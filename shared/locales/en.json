@@ -171,6 +171,7 @@
   "connection.password": "Password",
   "connection.passwordSession": "Your password is used only for this connection and is never saved to disk.",
   "explorer.heading": "DATABASE EXPLORER",
+  "explorer.database": "Explorer database",
   "projects.heading": "PROJECTS",
   "projects.new": "New project",
   "projects.edit": "Edit project",

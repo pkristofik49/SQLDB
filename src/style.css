@@ -486,6 +486,7 @@ strong {
   font-size: 0.6875rem;
   letter-spacing: 1.05px;
 }
+.explorer-database,
 .explorer-search {
   display: flex;
   align-items: center;
@@ -499,6 +500,23 @@ strong {
   color: var(--theme-ink-70807f, #70807f);
   flex-shrink: 0;
 }
+.explorer-database {
+  margin-block: 0 2px;
+  padding-right: 5px;
+}
+.explorer-database select {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.explorer-pane .explorer-search {
+  margin-bottom: 5px;
+}
+.explorer-database:focus-within,
 .explorer-search:focus-within {
   border-color: var(--theme-border-6b9a7d, #6b9a7d);
 }
@@ -536,8 +554,26 @@ strong {
   color: var(--theme-ink-b0c7b9, #b0c7b9);
 }
 .schema-heading > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--theme-ink-c6d3cb, #c6d3cb);
   font-weight: 500;
+}
+.account-heading > strong {
+  color: var(--green);
+  font-weight: 600;
+}
+.account-heading .spinning {
+  margin-left: auto;
+}
+.explorer-account + .explorer-account {
+  border-top: 1px solid var(--line);
+}
+.account-schemas {
+  margin-left: 14px;
+  border-left: 1px solid var(--line);
+  padding-left: 3px;
 }
 .schema-heading > span {
   font-size: 0.5rem;
@@ -2254,6 +2290,7 @@ h1 {
     letter-spacing: 0.6px;
     font-size: 0.625rem;
   }
+  .explorer-database,
   .explorer-search {
     margin-left: 13px;
     margin-right: 13px;

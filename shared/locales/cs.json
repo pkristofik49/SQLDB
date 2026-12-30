@@ -171,6 +171,7 @@
   "connection.password": "Heslo",
   "connection.passwordSession": "Heslo se použije pouze pro toto připojení a neukládá se na disk.",
   "explorer.heading": "PRŮZKUMNÍK DATABÁZE",
+  "explorer.database": "Databáze v průzkumníku",
   "projects.heading": "PROJEKTY",
   "projects.new": "Nový projekt",
   "projects.edit": "Upravit projekt",

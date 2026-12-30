@@ -23,6 +23,7 @@ const props = defineProps({
   moving: Boolean,
 });
 const emit = defineEmits([
+  'activate',
   'connect',
   'disconnect',
   'connect-database',
@@ -357,7 +358,7 @@ function addDatabase(folder) {
                   :disabled="!!connecting"
                   :title="user.name"
                   :aria-label="userDescription(user)"
-                  @click="$emit('connect', user)"
+                  @click="$emit('activate', user, database.id)"
                 >
                   <Icon
                     name="KeyRound"
@@ -408,7 +409,7 @@ function addDatabase(folder) {
                     :disabled="!!connecting"
                     :title="proxy.name"
                     :aria-label="accountLogin(proxy)"
-                    @click="$emit('connect', proxy)"
+                    @click="$emit('activate', proxy, database.id)"
                   >
                     <Icon
                       name="Layers"

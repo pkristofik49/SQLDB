@@ -12,7 +12,7 @@ import Icon from './components/AppIcon.vue';
 import DatabaseIcon from './components/DatabaseIcon.vue';
 import ConnectionModal from './components/ConnectionModal.vue';
 import ConnectionTree from './components/ConnectionTree.vue';
-import OtherSchemas from './components/OtherSchemas.vue';
+import ExplorerAccount from './components/ExplorerAccount.vue';
 import ProxyModal from './components/ProxyModal.vue';
 import DatabaseGroupModal from './components/DatabaseGroupModal.vue';
 import WorkspaceSplitter from './components/WorkspaceSplitter.vue';
@@ -61,7 +61,8 @@ import {
 const connections = ref([]),
   catalog = ref([]),
   folders = ref([]),
-  active = ref(null),
+  worksheetProfile = ref(null),
+  objectProfile = ref(null),
   history = ref([]);
 const {
   sidebarWidth,
@@ -125,6 +126,7 @@ const resultView = ref('results'),
   selectedObject = ref(null),
   objectDetails = ref(null),
   objectView = ref('structure');
+const active = computed(() => objectProfile.value ?? worksheetProfile.value);
 const loadedObjectViews = ref(new Set()),
   objectLoadError = ref('');
 const { definitionSettings, saveDefinitionSettings, optionsForDefinition } =
@@ -177,12 +179,6 @@ const tab = computed(
     tabs.value.find((item) => item.id === currentTabId.value) || tabs.value[0],
 );
 const databases = ref(new Map());
-const idle = ref({
-  objects: [],
-  exploring: false,
-  closedGroups: new Set(),
-  closedSchemas: new Set(),
-});
 const activeState = computed(() => databases.value.get(active.value?.id));
 const sessionId = computed(() => activeState.value?.sessionId ?? '');
 const objects = computed(() => activeState.value?.objects ?? []);
@@ -191,14 +187,6 @@ const exploring = computed(
     !!activeState.value?.exploring ||
     schemaBrowserBusy(activeState.value?.otherSchemas),
 );
-const closedGroups = computed({
-  get: () => (activeState.value ?? idle.value).closedGroups,
-  set: (value) => ((activeState.value ?? idle.value).closedGroups = value),
-});
-const closedSchemas = computed({
-  get: () => (activeState.value ?? idle.value).closedSchemas,
-  set: (value) => ((activeState.value ?? idle.value).closedSchemas = value),
-});
 const busy = computed(() => !!tab.value.execution);
 const databaseBusy = computed(() => isConnectionBusy(active.value?.id));
 const scriptProgress = computed(() => tab.value.execution?.progress);
@@ -236,6 +224,48 @@ const databaseStates = computed(() => [...databases.value.values()]);
 const connectionGroups = computed(() =>
   connectionTree(catalog.value, connections.value),
 );
+const explorerId = ref('');
+const explorerOptions = computed(() =>
+  connectionGroups.value
+    .map((db) => ({
+      id: db.id,
+      name: db.name,
+      type: db.type,
+      states: liveConnectionIds(db, databases.value).map((key) =>
+        databases.value.get(key),
+      ),
+    }))
+    .filter((option) => option.states.length),
+);
+const explorerDatabase = computed(
+  () =>
+    explorerOptions.value.find((db) => db.id === explorerId.value) ??
+    explorerOptions.value[0],
+);
+const explorerStates = computed(() => explorerDatabase.value?.states ?? []);
+const explorerBusy = computed(() =>
+  explorerStates.value.some((state) => isQueryBusy(state.profile.id)),
+);
+watch(explorerOptions, (options) => {
+  if (!options.some((db) => db.id === explorerId.value))
+    explorerId.value = options[0]?.id ?? '';
+});
+watch(
+  () =>
+    explorerStates.value.filter(
+      (state) =>
+        !state.loaded && !state.catalogError && !isQueryBusy(state.profile.id),
+    ),
+  (states) => {
+    for (const state of states) refreshObjects(state.profile.id);
+  },
+);
+function refreshExplorer() {
+  for (const state of explorerStates.value) refreshObjects(state.profile.id);
+}
+async function activateAccount(profile, databaseId) {
+  if (await requestConnect(profile)) explorerId.value = databaseId;
+}
 const activityConnection = computed(
   () => active.value?.id ?? tab.value.connectionId,
 );
@@ -283,16 +313,9 @@ const objectSubtitle = computed(() => {
   const object = selectedObject.value;
   if (!object) return t('editor.subtitle');
   const kind = groupNames.value[object.type] || object.type;
-  return `${object.schema} / ${kind}`;
+  return `${active.value.name} / ${object.schema} / ${kind}`;
 });
 const objectIcon = (type) => objectKinds[type]?.icon || 'FileCode2';
-const tree = computed(() =>
-  buildObjectTree(objects.value, {
-    databaseType: active.value?.type,
-    search: objectSearch.value,
-    locale: locale.value,
-  }),
-);
 const filteredHistory = computed(() =>
   history.value.filter((item) =>
     `${item.sql} ${item.connectionName} ${item.error || ''}`
@@ -307,16 +330,6 @@ function notify(key, params = {}) {
   toast.value = { key, params };
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (toast.value = ''), 3500);
-}
-function toggleGroup(key) {
-  const next = new Set(closedGroups.value);
-  next.has(key) ? next.delete(key) : next.add(key);
-  closedGroups.value = next;
-}
-function toggleSchema(key) {
-  const next = new Set(closedSchemas.value);
-  next.has(key) ? next.delete(key) : next.add(key);
-  closedSchemas.value = next;
 }
 function hierarchyModal(mode, database = null, profile = null) {
   newDatabaseGroupId.value = null;
@@ -390,7 +403,8 @@ async function reloadConnections(affectedIds = []) {
     );
     if (profile) item.connectionName = profile.name;
   }
-  if (affectedIds.includes(active.value?.id)) active.value = null;
+  if (affectedIds.includes(worksheetProfile.value?.id))
+    worksheetProfile.value = null;
 }
 async function hierarchySaved(result) {
   modalOpen.value = false;
@@ -419,6 +433,7 @@ async function removeDatabase(database) {
 }
 function clearObject() {
   selectedObject.value = null;
+  objectProfile.value = null;
   objectRequest++;
 }
 function selectTab(id) {
@@ -428,7 +443,7 @@ function selectTab(id) {
   clearObject();
   showHistory.value = false;
   const state = worksheetConnection(item, databases.value);
-  active.value =
+  worksheetProfile.value =
     state?.profile ??
     connections.value.find(
       (profile) =>
@@ -437,14 +452,6 @@ function selectTab(id) {
     ) ??
     null;
   error.value = state?.error ?? '';
-  if (
-    !connecting.value &&
-    state?.sessionId &&
-    !state.loaded &&
-    !state.exploring &&
-    !isConnectionBusy(item.connectionId)
-  )
-    refreshObjects(item.connectionId);
 }
 function selectConnection(profile, preferredId = null) {
   let item = tabs.value.find((entry) => entry.id === preferredId);
@@ -494,7 +501,7 @@ function invalidateConnection(id, expectedSession) {
       item.execution = null;
     }
   }
-  if (active.value?.id === id) clearObject();
+  if (objectProfile.value?.id === id) clearObject();
 }
 async function removeConnection(profile) {
   const key = connections.value.some((item) => item.parentUserId === profile.id)
@@ -506,7 +513,8 @@ async function removeConnection(profile) {
       method: 'DELETE',
     });
     await reloadConnections(result.affectedIds ?? [profile.id]);
-    if (active.value?.id === profile.id) active.value = null;
+    if (worksheetProfile.value?.id === profile.id)
+      worksheetProfile.value = null;
     notify('connections.removed');
   } catch (e) {
     error.value = e.message;
@@ -585,6 +593,8 @@ async function openSession(profile, body = {}) {
     sessionId: data.sessionId,
     objects: [],
     loaded: false,
+    catalogError: '',
+    collapsed: false,
     exploring: false,
     error: '',
     closedGroups: new Set(),
@@ -616,7 +626,8 @@ async function connect(
     const selected = selectConnection(opened, preferred);
     sideMode.value = 'explorer';
     password.value = '';
-    await refreshObjects(profile.id);
+    if (explorerStates.value.includes(databases.value.get(profile.id)))
+      await refreshObjects(profile.id);
     if (passwordDialog.value?.open)
       passwordDialog.value.close(selected ? 'connected' : '');
     notify('connections.connectedTo', { name: profile.name });
@@ -640,7 +651,6 @@ async function connectDatabase(database) {
   connectingDatabase.value = database.id;
   let failure;
   try {
-    // Keep the worksheet in place and load each catalog only when selected.
     users: for (const user of database.users) {
       let credentials;
       if (user.type !== 'sqlite' && !user.hasSavedPassword) {
@@ -684,7 +694,7 @@ async function closeSession(id) {
   const session = databases.value.get(id)?.sessionId;
   if (!session) return;
   invalidateConnection(id, session);
-  if (active.value?.id === id) active.value = null;
+  if (worksheetProfile.value?.id === id) worksheetProfile.value = null;
   await api(`/sessions/${session}`, { method: 'DELETE' });
 }
 async function disconnect(id = active.value?.id) {
@@ -713,6 +723,7 @@ async function refreshObjects(id = active.value?.id) {
   )
     return;
   state.exploring = true;
+  state.catalogError = '';
   state.otherSchemas = createSchemaBrowser();
   try {
     const previousGroups = new Set(
@@ -740,7 +751,8 @@ async function refreshObjects(id = active.value?.id) {
       state.closedGroups = collapsed;
     }
   } catch (e) {
-    handleError(e, id, session);
+    if (state.sessionId === session) state.catalogError = e.message;
+    if (e.status === 410) handleError(e, id, session);
   } finally {
     state.exploring = false;
   }
@@ -972,8 +984,10 @@ async function loadExportRows(result) {
   }
 }
 
-async function openObject(object) {
-  if (databaseBusy.value || exploring.value || connecting.value) return;
+async function openObject(object, state = activeState.value) {
+  if (!state?.sessionId || isQueryBusy(state.profile.id) || connecting.value)
+    return;
+  objectProfile.value = state.profile;
   selectedObject.value = object;
   objectDetails.value = { columns: [], definition: '', comment: null };
   loadedObjectViews.value = new Set();
@@ -1376,6 +1390,7 @@ onBeforeUnmount(() => {
               :connecting-database="connectingDatabase"
               :manage="sideMode === 'connections'"
               :busy="isFamilyBusy"
+              @activate="activateAccount"
               @connect="requestConnect"
               @connect-database="connectDatabase"
               @disconnect="disconnect"
@@ -1424,13 +1439,13 @@ onBeforeUnmount(() => {
                 class="icon-button"
                 :title="t('explorer.refresh')"
                 :aria-label="t('explorer.refresh')"
-                :disabled="!sessionId || exploring || databaseBusy"
-                @click="refreshObjects"
+                :disabled="!explorerDatabase || explorerBusy"
+                @click="refreshExplorer"
               >
                 <Icon
                   name="RefreshCw"
                   :size="14"
-                  :class="{ spinning: exploring }"
+                  :class="{ spinning: explorerStates.some((s) => s.exploring) }"
                 />
               </button>
               <PaneToggle
@@ -1439,6 +1454,37 @@ onBeforeUnmount(() => {
                 :collapse-label="t('layout.collapseExplorer')"
               />
             </div>
+            <label class="explorer-database">
+              <DatabaseIcon
+                v-if="explorerDatabase"
+                :type="explorerDatabase.type"
+                :size="15"
+              />
+              <select
+                :aria-label="t('explorer.database')"
+                :disabled="!explorerDatabase"
+                :value="explorerDatabase?.id ?? ''"
+                :title="explorerDatabase?.name"
+                @change="
+                  clearObject();
+                  explorerId = $event.target.value;
+                "
+              >
+                <option
+                  v-if="!explorerDatabase"
+                  value=""
+                >
+                  {{ t('status.noConnection') }}
+                </option>
+                <option
+                  v-for="db in explorerOptions"
+                  :key="db.id"
+                  :value="db.id"
+                >
+                  {{ db.name }}
+                </option>
+              </select>
+            </label>
             <label class="explorer-search"
               ><Icon
                 name="Search"
@@ -1449,116 +1495,25 @@ onBeforeUnmount(() => {
                 :aria-label="t('explorer.search')"
               /><kbd>⌕</kbd></label
             >
-            <div class="database-tree">
-              <template v-if="sessionId"
-                ><div
-                  v-for="schema in tree"
-                  :key="schema.name"
-                  class="schema-group"
-                >
-                  <button
-                    class="schema-heading"
-                    :aria-expanded="!closedSchemas.has(schema.name)"
-                    @click="toggleSchema(schema.name)"
-                  >
-                    <Icon
-                      :name="
-                        closedSchemas.has(schema.name)
-                          ? 'ChevronRight'
-                          : 'ChevronDown'
-                      "
-                      :size="13"
-                    /><Icon
-                      name="Database"
-                      :size="14"
-                    /><strong>{{ schema.name }}</strong
-                    ><span>{{ t('explorer.schema') }}</span>
-                  </button>
-                  <div v-if="!closedSchemas.has(schema.name)">
-                    <div
-                      v-for="group in schema.groups"
-                      :key="group.type"
-                      class="object-group"
-                    >
-                      <button
-                        class="object-group-heading"
-                        :aria-expanded="
-                          !closedGroups.has(`${schema.name}:${group.type}`)
-                        "
-                        @click="toggleGroup(`${schema.name}:${group.type}`)"
-                      >
-                        <Icon
-                          :name="
-                            closedGroups.has(`${schema.name}:${group.type}`)
-                              ? 'ChevronRight'
-                              : 'ChevronDown'
-                          "
-                          :size="12"
-                        /><Icon
-                          :name="objectIcon(group.type)"
-                          :size="14"
-                        /><span>{{ groupNames[group.type] || group.type }}</span
-                        ><small>{{ group.items.length }}</small>
-                      </button>
-                      <div
-                        v-if="!closedGroups.has(`${schema.name}:${group.type}`)"
-                        class="object-items"
-                      >
-                        <button
-                          v-for="object in group.items"
-                          :key="object.name"
-                          :class="[
-                            'object-item',
-                            {
-                              selected:
-                                selectedObject?.schema === object.schema &&
-                                selectedObject?.name === object.name &&
-                                selectedObject?.type === object.type,
-                            },
-                          ]"
-                          :title="`${object.schema}.${object.name}`"
-                          :disabled="databaseBusy || exploring || !!connecting"
-                          @click="openObject(object)"
-                        >
-                          <Icon
-                            :name="objectIcon(object.type)"
-                            :size="13"
-                          /><span>{{ object.name }}</span
-                          ><Icon
-                            name="ChevronRight"
-                            :size="11"
-                            class="object-arrow"
-                          />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div
-                  v-if="!tree.length && !exploring"
-                  class="sidebar-empty"
-                >
-                  {{
-                    objectSearch
-                      ? t('explorer.noMatches')
-                      : t('explorer.noObjects')
-                  }}
-                </div>
-                <OtherSchemas
-                  v-if="active?.type !== 'sqlite' && activeState?.otherSchemas"
-                  :key="sessionId"
-                  :cache="activeState.otherSchemas"
-                  :session-id="sessionId"
-                  :database-type="active.type"
-                  :search="objectSearch"
-                  :selected="selectedObject"
-                  :disabled="databaseBusy || exploring || !!connecting"
-                  @select="openObject"
-                  @error="schemaError"
-                />
-              </template>
+            <div
+              :key="explorerDatabase?.id"
+              class="database-tree"
+            >
+              <ExplorerAccount
+                v-for="state in explorerStates"
+                :key="state.sessionId"
+                :state="state"
+                :search="objectSearch"
+                :selected="
+                  objectProfile?.id === state.profile.id ? selectedObject : null
+                "
+                :disabled="isQueryBusy(state.profile.id) || !!connecting"
+                @select="openObject($event, state)"
+                @retry="refreshObjects(state.profile.id)"
+                @error="schemaError"
+              />
               <div
-                v-else
+                v-if="!explorerDatabase"
                 class="sidebar-empty"
               >
                 <Icon
@@ -1958,7 +1913,7 @@ onBeforeUnmount(() => {
             ><button
               class="icon-button"
               :aria-label="t('explorer.closeObject')"
-              @click="selectedObject = null"
+              @click="clearObject"
             >
               <Icon
                 name="X"

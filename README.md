@@ -486,7 +486,18 @@ oprávněních zkusí `ALL_SOURCE`. PL/SQL se posílá jako jeden blok. Režim p
 pro čtení připouští SELECT; pro spuštění PL/SQL a zápisů ho v nastavení profilu
 vypněte.
 
-V Oracle a PostgreSQL obsahuje DB explorer také složku **Ostatní schémata**
+V horní části **Průzkumníku databáze** se každá připojená databáze nabízí
+jednou. Výchozí je první připojená databáze. Kliknutím na název uživatele v
+panelu **Připojení** otevřete jeho SQL záložku i jeho databázi v průzkumníku.
+Samotná změna databáze v rozbalovací nabídce nemění spojení SQL záložky. Po
+odpojení posledního účtu vybrané databáze se vybere první zbývající.
+
+Každý připojený účet včetně proxy má vlastní rozbalovací větev. Hledání a
+**Obnovit objekty** platí pro všechny účty vybrané databáze. Detail objektu se
+načte přes účet, pod kterým byl vybrán. **Zobrazit data** otevře novou SQL
+záložku svázanou s tímto účtem.
+
+V Oracle a PostgreSQL obsahuje každá větev také složku **Ostatní schémata**
 (**Other schemas**). Její rozbalení načte dostupná schémata a teprve rozbalení
 konkrétního schématu načte jeho objekty. Oracle nabízí vlastníky objektů
 viditelných přes `ALL_OBJECTS`; PostgreSQL nesystémová schémata s oprávněním
@@ -572,8 +583,8 @@ profilu použije jeho existující spojení. Celkový limit serveru je 12 spojen
 Každá SQL záložka je pevně svázaná s jedním profilem a jeho databázovým cílem.
 Jméno připojení je uvedeno v záložce, pod ní je také adresa databáze a stav
 spojení. Výběr jiného profilu otevře jeho vlastní SQL záložku. Přepnutí SQL
-záložky přepne i průzkumník a zobrazenou aktivitu na její databázi. Výsledky,
-chyby a běžící dotazy zůstávají u příslušné záložky.
+záložky přepne zobrazenou aktivitu a zachová výběr databáze v průzkumníku.
+Výsledky, chyby a běžící dotazy zůstávají u příslušné záložky.
 
 Ikona zástrčky na řádku odpojené databáze připojí postupně všechny její
 uživatele i proxy schémata. SQLDB si vyžádá chybějící heslo jednou pro daného
