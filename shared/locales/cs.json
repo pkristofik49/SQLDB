@@ -540,7 +540,6 @@
   "status.ready": "Vše připraveno",
   "status.noConnection": "Bez připojení",
   "status.chooseConnection": "Vyberte databázové připojení",
-  "status.private": "Vaše data zůstávají u vás",
   "status.update": "Je dostupná nová verze aplikace. Zavřete všechna okna SQLDB a znovu ji otevřete.",
   "status.closeNotice": "Zavřít oznámení",
   "status.offline": "Jste offline. Rozepsané dotazy zůstávají uložené; databáze vyžadují dostupný server.",

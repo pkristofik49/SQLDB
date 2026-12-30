@@ -1,5 +1,37 @@
 import { test, expect, openPostgresUser } from './fixtures';
 
+test('footer shows the version after SQLDB on desktop and mobile', async ({
+  page,
+}) => {
+  const build = await (await page.request.get('/api/health')).json();
+  const embedded = build.commit
+    ? `${build.version} · ${build.commit}`
+    : build.version;
+  const footer = page.locator('.statusbar');
+  const version = footer.locator('.status-brand + .status-version');
+  await page.route('**/api/health', (route) => route.abort());
+  await page.goto('/');
+  await expect(version).toHaveText(embedded);
+  await expect(page.locator('.sidebar-bottom')).toHaveCount(0);
+  await expect(footer.locator('svg')).toHaveCount(0);
+  await page.route('**/api/health', (route) =>
+    route.fulfill({ json: { ok: true, version: '1.029', commit: '8c57372' } }),
+  );
+  await page.reload();
+  await expect(version).toHaveText('1.029 · 8c57372');
+  await expect(footer.locator('.status-brand')).toHaveText('SQLDB');
+  for (const width of [1440, 1024, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    if (width === 390) {
+      await page.reload();
+      await expect(page.locator('.sidebar')).toBeHidden();
+      await expect(version).toHaveText('1.029 · 8c57372');
+    }
+    await expect(version).toBeInViewport({ ratio: 1 });
+    await footer.screenshot({ path: `test-results/version-${width}.png` });
+  }
+});
+
 test('editor scrollbars keep SQL highlighting aligned', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();

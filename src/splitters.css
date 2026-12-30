@@ -113,9 +113,6 @@
   z-index: 17;
   pointer-events: none;
 }
-.sidebar-bottom {
-  margin-top: auto;
-}
 .connections-pane .hierarchical-connections {
   flex: 1 1 auto;
   min-height: 0;

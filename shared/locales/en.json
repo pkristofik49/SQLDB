@@ -540,7 +540,6 @@
   "status.ready": "Ready",
   "status.noConnection": "Not connected",
   "status.chooseConnection": "Select a database connection",
-  "status.private": "Your data stays with you",
   "status.update": "A new version is available. Close all SQLDB windows and reopen the app.",
   "status.closeNotice": "Dismiss notification",
   "status.offline": "You are offline. Query drafts stay saved; databases require an available server.",

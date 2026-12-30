@@ -58,6 +58,11 @@ import {
   statementsFromCursorLine,
 } from './sql-statements';
 
+const build = ref(import.meta.env.SQLDB_BUILD);
+const version = computed(() => {
+  const { version, commit } = build.value;
+  return commit ? `${version} · ${commit}` : version;
+});
 const connections = ref([]),
   catalog = ref([]),
   folders = ref([]),
@@ -1212,6 +1217,12 @@ function closeAllConnections(event) {
   }
 }
 onMounted(async () => {
+  // Keep the embedded build version offline or without a server checkout.
+  api('/health')
+    .then((health) => {
+      if (health.commit) build.value = health;
+    })
+    .catch(() => {});
   window.addEventListener('pagehide', closeAllConnections);
   window.addEventListener('beforeinstallprompt', installEvent);
   window.addEventListener('online', connectivity);
@@ -1630,10 +1641,6 @@ onBeforeUnmount(() => {
           />
         </template>
       </SidebarPanes>
-      <div class="sidebar-bottom">
-        <span class="local-dot"></span><span>{{ t('nav.localWorkspace') }}</span
-        ><span class="version">v1.0</span>
-      </div>
       <WorkspaceSplitter
         v-model="sidebarWidth"
         class="sidebar-splitter"
@@ -2548,12 +2555,8 @@ onBeforeUnmount(() => {
           }}</span>
         </div>
         <div>
-          <Icon
-            name="ShieldCheck"
-            :size="12"
-          /><span>{{ t('status.private') }}</span
-          ><span class="statusbar-separator">/</span
-          ><span class="status-brand">SQLDB</span>
+          <span class="status-brand">SQLDB</span>
+          <span class="status-version">{{ version }}</span>
         </div>
       </footer>
     </main>

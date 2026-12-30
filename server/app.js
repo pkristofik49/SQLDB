@@ -16,6 +16,7 @@ import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { validateProfile } from './store.js';
+import { readVersion } from './version.js';
 import {
   validateCredentialOptions,
   sameCredentialTarget,
@@ -52,8 +53,8 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     next();
   });
   app.use(express.json({ limit: '256kb' }));
-  app.get('/api/health', (req, res) =>
-    res.json({ ok: true, version: '1.0.0' }),
+  app.get('/api/health', async (req, res) =>
+    res.json({ ok: true, ...(await readVersion()) }),
   );
   app.get('/api/connections', (req, res) => res.json(store.list()));
   registerHierarchy(app, store, sessions);

@@ -30,6 +30,13 @@ Otevřete **http://127.0.0.1:3001**. Při prvním spuštění server vytvoří s
 `data/` a ukázkovou databázi. Rozhraní se připojí k ukázkovému e-shopu v režimu
 čtení. Pokud je v editoru výchozí ukázkový dotaz, také ho spustí.
 
+Vpravo dole za SQLDB je verze ve formátu `1.029 · 8c57372`. První číslo je
+hlavní verze z `package.json`, další číslo je počet commitů v historii aktuální
+revize a za prostřední tečkou je prvních sedm znaků jejího hashe. Po commitu
+stačí obnovit stránku. Offline používá PWA verzi ze sestavení. Pro správné
+číslování použijte úplný klon repozitáře. Při sestavení bez Gitu a jeho historie
+se použije verze balíčku.
+
 Vývoj s automatickým obnovením:
 
 ```sh

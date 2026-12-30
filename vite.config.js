@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readVersion } from './server/version.js';
 
 export default defineConfig({
+  define: {
+    'import.meta.env.SQLDB_BUILD': JSON.stringify(await readVersion()),
+  },
   plugins: [
     vue(),
     VitePWA({
