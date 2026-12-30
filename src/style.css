@@ -1080,7 +1080,7 @@ h1 {
 .code-highlight,
 .code-input,
 .definition-view pre {
-  font: var(--sql-font-size) / 1.5 var(--mono);
+  font: var(--sql-font-size) / var(--sql-leading, 1.5) var(--mono);
 }
 .editor-gutter {
   position: relative;
@@ -1099,7 +1099,7 @@ h1 {
 }
 .editor-gutter > div {
   position: relative;
-  height: 1.5em;
+  height: 1lh;
 }
 .statement-mark {
   position: absolute;
@@ -1109,10 +1109,10 @@ h1 {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #22b667;
+  background: var(--mark-ok, #22b667);
 }
 .statement-mark.failed {
-  background: #ef4848;
+  background: var(--mark-error, #ef4848);
 }
 .code-container {
   position: relative;
@@ -1747,7 +1747,7 @@ h1 {
   font-size: var(--sql-font-size);
   white-space: pre-wrap;
   color: var(--theme-ink-aecab6, #aecab6);
-  line-height: 1.8;
+  line-height: var(--sql-leading, 1.8);
   max-height: 100px;
   overflow: auto;
 }
@@ -1821,7 +1821,7 @@ h1 {
 }
 .history-entry pre {
   font-size: var(--sql-font-size);
-  line-height: 1.9;
+  line-height: var(--sql-leading, 1.9);
   color: var(--theme-ink-b1cbb8, #b1cbb8);
   white-space: pre-wrap;
   max-height: 145px;

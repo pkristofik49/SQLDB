@@ -58,6 +58,16 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   );
   app.get('/api/connections', (req, res) => res.json(store.list()));
   app.get('/api/settings', (req, res) => res.json(store.getSettings()));
+  app.get('/api/themes', (req, res) => res.json(store.themes()));
+  app.post('/api/themes', (req, res) =>
+    res.status(201).json(store.saveTheme(req.body)),
+  );
+  app.put('/api/themes/:id', (req, res) =>
+    res.json(store.saveTheme(req.body, req.params.id)),
+  );
+  app.delete('/api/themes/:id', (req, res) =>
+    res.json(store.deleteTheme(req.params.id)),
+  );
   app.get('/api/legacy-ids', (req, res) => res.json(store.legacyIds()));
   app.put('/api/settings/:name', (req, res) =>
     res.json(store.saveSetting(req.params.name, req.body?.value)),

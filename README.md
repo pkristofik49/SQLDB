@@ -454,8 +454,8 @@ poměr připojení a DB exploreru.
 
 ## Jazyk a vzhled
 
-Ozubené kolečko nad ikonou instalace v levém panelu otevře **Nastavení**. Změny
-v tomto dialogu se okamžitě ukládají do tabulky `app_settings` v
+Ozubené kolečko nad ikonou instalace v levém panelu otevře **Nastavení**.
+Přepínače v částech **Obecné** a **SQL editor** se ukládají do `app_settings` v
 `data/sqldb.sqlite`. Všechna okna SQLDB na stejném serveru načítají tyto volby
 při spuštění. Ukládá se i ukázková volba v části **Obecné**.
 
@@ -463,15 +463,25 @@ V části **SQL editor** můžete vypnout **Zobrazovat čísla řádků** pro v�
 záložky. Výchozí stav je zapnuto. Barevné značky výsledků příkazů zůstanou
 viditelné i při skrytém číslování.
 
-V horní liště je volba **Čeština / English** a tlačítko se sluncem nebo měsícem
-pro **světlý / tmavý režim**. Změny jsou okamžité a nevyžadují nové databázové
-připojení. Volby se ukládají do `localStorage` jako `sqldb-locale` a
-`sqldb-theme` a fungují i offline. Výchozí nastavení je čeština a tmavý vzhled.
+V části **Zobrazení** vyberte světlý, tmavý nebo vlastní motiv. Tlačítkem **Nová
+varianta** získáte pojmenovatelnou kopii aktuálního náhledu. Můžete upravit
+barvy, písma, velikosti a řádkování SQL. Hledání prochází všechny skupiny. Barvy
+lze zadat i jako `#RRGGBB` nebo `#RRGGBBAA` s průhledností. Šipka u hodnoty
+obnoví její výchozí stav. **Obnovit výchozí** vrátí všechny vlastnosti podle
+světlého či tmavého základu. Změny potvrďte volbou **Uložit a použít**. Server
+zapisuje motivy do tabulky `display_themes` ve stejné SQLite databázi. Vestavěné
+motivy lze upravit, smazat lze jen vlastní varianty.
+
+V horní liště je volba **Čeština / English** a rozbalovací nabídka motivů.
+Slunce a měsíc rychle přepínají vestavěné motivy. Volba jazyka a motivu platí
+pro tento prohlížeč (`sqldb-locale`, `sqldb-theme-id`, `sqldb-theme`). Kopie
+motivů v `sqldb-theme-cache` umožňuje přepínání i offline.
 
 V nabídce **Zvýraznění syntaxe SQL** s ikonou palety můžete vybrat **Výchozí
 světlé** nebo **Výchozí tmavé** nezávisle na vzhledu aplikace. Barvy včetně
 pozadí se změní v SQL editoru, definicích i aktivitě databáze. Volba **Podle
-režimu** zachovává původní chování. Výběr se ukládá do `sqldb-syntax-theme`.
+režimu** používá barvy SQL z aktivního motivu. Výběr se ukládá do
+`sqldb-syntax-theme`.
 
 Paleta **SQL Navigator** používá bílé pozadí, modrá klíčová slova, fialové
 datové typy, zelené komentáře a červenou interpunkci. Řádek s kurzorem v SQL
@@ -480,7 +490,7 @@ editoru je světle zelený.
 Texty aplikace jsou v samostatných souborech **`shared/locales/cs.json`** a
 **`shared/locales/en.json`** se shodnými klíči. Překlady podporují parametry
 jako `{name}` a `{count}`. Společná logika je v `shared/i18n.js`, předvolby
-rozhraní v `src/preferences.js` a světlá paleta v `src/themes.css`. Aplikační
+rozhraní v `src/preferences.js` a palety v `shared/theme-colors.json`. Aplikační
 hlášení z API se překládají při zobrazení; původní databázové chyby zůstávají
 beze změny. Názvy uživatelských připojení, objektů, data a uložené SQL se
 nepřekládají.

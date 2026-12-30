@@ -8,6 +8,7 @@ import { validTnsAlias } from '../shared/oracle-settings.js';
 import { createDatabaseGroups } from './database-groups.js';
 import { createProjects } from './projects.js';
 import { createSettings } from './settings.js';
+import { createThemes } from './themes.js';
 import { createSqliteFile } from './sqlite-file.js';
 import {
   createConnectionHierarchy,
@@ -49,6 +50,7 @@ export function createStore(directory = dataDir) {
     ...groups,
     ...createProjects(db, connectionKey),
     ...createSettings(db),
+    ...createThemes(db),
     list: () => hierarchy.allUsers().map(hierarchy.resolve),
     get,
     legacyIds: () => db.prepare('SELECT * FROM legacy_ids').all(),

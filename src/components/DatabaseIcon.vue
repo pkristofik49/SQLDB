@@ -65,21 +65,12 @@ defineProps({
 
 <style>
 .database-icon[data-type='sqlite'] {
-  color: #43d5cb;
+  color: var(--icon-sqlite, #43d5cb);
 }
 .database-icon[data-type='postgres'] {
-  color: #80baff;
+  color: var(--icon-postgres, #80baff);
 }
 .database-icon[data-type='oracle'] {
-  color: #ff7468;
-}
-:root[data-theme='light'] .database-icon[data-type='sqlite'] {
-  color: #007d78;
-}
-:root[data-theme='light'] .database-icon[data-type='postgres'] {
-  color: #28609b;
-}
-:root[data-theme='light'] .database-icon[data-type='oracle'] {
-  color: #c53828;
+  color: var(--icon-oracle, #ff7468);
 }
 </style>

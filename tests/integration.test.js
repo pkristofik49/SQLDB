@@ -44,6 +44,48 @@ after(async () => {
   });
 });
 
+test('themes persist and only accept supported attributes', async () => {
+  const url = '/themes';
+  const list = async () => (await request(url)).data;
+  const original = await list();
+  assert.deepEqual(
+    original.map((i) => i.id),
+    ['dark', 'light'],
+  );
+  const values = { codeSize: 18, 'sql-text': '#112233', lineHeight: 1.6 };
+  const input = { name: 'Ocean', base: 'light', values };
+  for (const bad of [
+    { name: ' ' },
+    { name: 'Light mode' },
+    { base: 'unknown' },
+    { values: { codeSize: -1 } },
+    { values: { 'sql-text': 'url(foo)' } },
+    { values: { margin: '#123456' } },
+    { values: { codeFont: 'Cursive' } },
+  ]) {
+    const r = await request(url, 'POST', { ...input, ...bad });
+    assert.equal(r.status, 400);
+  }
+  const added = await request(url, 'POST', input);
+  assert.equal(added.status, 201);
+  const id = added.data.id;
+  assert.match(id, /^\d+$/);
+  assert.equal((await request(url, 'POST', input)).status, 400);
+  assert.equal((await request(url + '/dark', 'DELETE')).status, 400);
+  assert.equal((await request(url + '/dark', 'PUT', input)).status, 400);
+  const light = { ...original[1], values };
+  assert.equal((await request(url + '/light', 'PUT', light)).status, 200);
+  const second = createStore(directory);
+  try {
+    assert.deepEqual(second.themes(), [original[0], light, { ...input, id }]);
+  } finally {
+    second.close();
+  }
+  await request(url + '/light', 'PUT', original[1]);
+  await request(url + '/' + id, 'DELETE');
+  assert.deepEqual(await list(), original);
+});
+
 test('SQLite settings persist and validate individual switches', async () => {
   const path = '/settings';
   const initial = {

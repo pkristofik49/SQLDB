@@ -10,10 +10,7 @@
 .ut-panel {
   font-size: 0.8125rem;
   container-type: inline-size;
-  --ut-red: #ff9b96;
-}
-:root[data-theme='light'] .ut-panel {
-  --ut-red: #af2821;
+  --ut-red: var(--test-error, #ff9b96);
 }
 .ut-tools,
 .ut-tools label {
@@ -183,7 +180,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   margin: 8px 0 0;
-  font: var(--sql-font-size)/1.5 var(--mono);
+  font: var(--sql-font-size) / var(--sql-leading, 1.5) var(--mono);
 }
 .ut-code {
   background: var(--sql-background);
@@ -196,7 +193,7 @@
 }
 .ut-code code,
 .ut-code div > span {
-  font: var(--sql-font-size)/1.5 var(--mono);
+  font: var(--sql-font-size) / var(--sql-leading, 1.5) var(--mono);
 }
 .ut-code div > span {
   display: inline-block;
@@ -206,10 +203,10 @@
   user-select: none;
 }
 .ut-code .hit {
-  background: #27ac7330;
+  background: var(--test-covered, #27ac7330);
 }
 .ut-code .miss {
-  background: #e8454533;
+  background: var(--test-uncovered, #e8454533);
 }
 @container (max-width:620px) {
   .ut-layout {

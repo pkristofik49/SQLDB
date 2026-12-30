@@ -4,6 +4,33 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { messages, translate, translateMessage } from '../shared/i18n.js';
 import { objectKinds, buildObjectTree } from '../src/explorer.js';
+import {
+  colorFields,
+  colorGroups,
+  typography,
+  validAttribute,
+} from '../shared/themes.js';
+
+test('all theme colors are editable, valid and translated', () => {
+  for (const key of [
+    ...Object.keys(colorGroups),
+    ...Object.keys(colorFields),
+    ...Object.keys(typography),
+  ]) {
+    assert.ok(messages.cs['display.' + key], key);
+    assert.ok(messages.en['display.' + key], key);
+  }
+  for (const [key, values] of Object.entries(colorFields)) {
+    assert.equal(values.length, 2);
+    for (const value of values) assert.ok(validAttribute(key, value), key);
+  }
+  for (const file of readdirSync('src', { recursive: true })) {
+    if (!/\.(css|vue)$/.test(file)) continue;
+    const source = readFileSync(join('src', file), 'utf8');
+    for (const [, key] of source.matchAll(/var\(\s*--(theme-[\w-]+)/g))
+      assert.ok(colorFields[key], file + ' ' + key);
+  }
+});
 
 test(
   'English has every Czech key and the same ' + 'interpolation ' + 'parameters',

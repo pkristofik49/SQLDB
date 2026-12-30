@@ -1,0 +1,135 @@
+import { test, expect } from './fixtures';
+
+async function open(page) {
+  await page
+    .locator('.activity-bottom')
+    .getByRole('button', { name: 'Nastavení', exact: true })
+    .click();
+  const dialog = page.locator('.app-settings');
+  await dialog.getByRole('button', { name: 'Zobrazení' }).click();
+  return dialog;
+}
+
+test('custom theme, syntax, fonts, reload, rename and delete', async ({
+  page,
+}) => {
+  const name = 'Ocean ' + Date.now();
+  const picker = page.getByRole('combobox', { name: 'Motiv rozhraní' });
+  const root = page.locator('html');
+  const code = page.locator('.code-input');
+  const keyword = page.locator('.code-highlight .syntax-keyword').first();
+  const group = page.getByLabel('Skupina vlastností');
+  const save = page.getByRole('button', { name: 'Uložit a použít' });
+  let id;
+  try {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await code.fill('SELECT 1;\nSELECT 2;');
+    await picker.selectOption('light');
+    const dialog = await open(page);
+    await dialog.getByRole('button', { name: 'Nová varianta' }).click();
+    await dialog.getByLabel('Název motivu').fill(name);
+    await dialog.getByLabel('Základ motivu').selectOption('dark');
+    await dialog.locator('#field-theme-accent-a4e7bd').fill('#5cccff');
+    await expect(root).toHaveAttribute('data-theme', 'dark');
+    await dialog.screenshot({ path: 'test-results/theme-dark.png' });
+    await group.selectOption('typography');
+    await dialog.locator('#field-codeSize').selectOption('18');
+    await dialog.locator('#field-lineHeight').selectOption('1.8');
+    await expect(code).toHaveCSS('font-size', '18px');
+    await expect(code).toHaveCSS('line-height', '32.4px');
+    await expect(page.locator('.editor-gutter')).toHaveCSS(
+      'line-height',
+      '32.4px',
+    );
+    await dialog.getByRole('searchbox').fill('klíčová');
+    await dialog.locator('#field-sql-keyword').fill('invalid');
+    await expect(save).toBeDisabled();
+    await dialog.locator('#field-sql-keyword').fill('#ea7788');
+    await expect(keyword).toHaveCSS('color', 'rgb(234, 119, 136)');
+    await save.click();
+    await expect(dialog.getByRole('status')).toBeVisible();
+    id = await picker.inputValue();
+    expect(id).toMatch(/^\d+$/);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await page.evaluate(() => localStorage.removeItem('sqldb-theme-cache'));
+    await page.reload();
+    await expect(picker).toHaveValue(id);
+    await expect(code).toHaveValue('SELECT 1;\nSELECT 2;');
+    await expect(keyword).toHaveCSS('color', 'rgb(234, 119, 136)');
+    await picker.selectOption('light');
+    await expect(code).toHaveCSS('font-size', '14px');
+    await expect(root).toHaveAttribute('data-theme', 'light');
+    await picker.selectOption({ label: name });
+    await expect(code).toHaveCSS('font-size', '18px');
+    const syntax = page.locator('.syntax-control select');
+    await syntax.selectOption('navigator');
+    await expect(keyword).toHaveCSS('color', 'rgb(0, 0, 255)');
+    await syntax.selectOption('auto');
+    await expect(keyword).toHaveCSS('color', 'rgb(234, 119, 136)');
+    await open(page);
+    await dialog.getByLabel('Název motivu').fill(name + ' 2');
+    await save.click();
+    await expect(picker.locator('option:checked')).toHaveText(name + ' 2');
+    page.once('dialog', (d) => d.accept());
+    await dialog.getByRole('button', { name: 'Smazat motiv' }).click();
+    await expect(picker).toHaveValue('dark');
+    await expect(picker.locator(`option[value="${id}"]`)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(code).toHaveCSS('font-size', '14px');
+  } finally {
+    if (id && /^\d+$/.test(id))
+      await page.request.delete('/api/themes/' + id, { data: {} });
+  }
+});
+
+test('light theme preview can be cancelled on a narrow screen', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.locator('.result-table tbody tr').first()).toBeVisible();
+  const dialog = await open(page);
+  await dialog.getByLabel('Upravovaný motiv').selectOption('light');
+  await dialog.locator('#field-theme-surface-101416').fill('#000088');
+  await expect(page.locator('html')).toHaveCSS(
+    'background-color',
+    'rgb(0, 0, 136)',
+  );
+  await dialog.screenshot({ path: 'test-results/theme-mobile.png' });
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+    0,
+  );
+  await dialog.getByRole('button', { name: 'Zrušit' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('built-in themes can be customized and restored', async ({ page }) => {
+  const list = await (await page.request.get('/api/themes')).json();
+  const original = list.find((item) => item.id === 'dark');
+  try {
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    const dialog = await open(page);
+    const field = dialog.locator('#field-theme-accent-a4e7bd');
+    await field.fill('#123456');
+    const save = dialog.getByRole('button', { name: 'Uložit a použít' });
+    await save.click();
+    await expect(dialog.getByRole('status')).toBeVisible();
+    await page.reload();
+    const button = page.locator('.run-button');
+    await expect(button).toHaveCSS('background-color', 'rgb(18, 52, 86)');
+    await open(page);
+    await dialog
+      .getByRole('button', { name: 'Obnovit výchozí', exact: true })
+      .click();
+    await expect(field).toHaveValue('#a4e7bd');
+    await save.click();
+    await expect(dialog.getByRole('status')).toBeVisible();
+    await expect(button).toHaveCSS('background-color', 'rgb(164, 231, 189)');
+  } finally {
+    await page.request.put('/api/themes/dark', { data: original });
+  }
+});

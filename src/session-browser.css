@@ -287,7 +287,7 @@
   color: var(--sql-text);
 }
 .monitor-sql :is(pre, code) {
-  font: var(--sql-font-size)/1.5 var(--mono);
+  font: var(--sql-font-size) / var(--sql-leading, 1.5) var(--mono);
   white-space: pre;
 }
 @container (max-width:680px) {

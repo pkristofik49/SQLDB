@@ -1,6 +1,9 @@
 <script setup>
-import { nextTick, onMounted, ref } from 'vue';
-import { t, messageText } from '../preferences';
+import { computed, nextTick, onMounted, ref } from 'vue';
+import ThemeSettings from './ThemeSettings.vue';
+import { themeStyles } from '../appearance';
+import { builtins } from '../../shared/themes';
+import { t, theme, messageText } from '../preferences';
 import { api } from '../api';
 import Icon from './AppIcon.vue';
 
@@ -19,6 +22,7 @@ const sections = [
       },
     ],
   },
+  { title: 'display.title', icon: 'Palette' },
   {
     title: 'editor.title',
     icon: 'FileCode2',
@@ -34,14 +38,36 @@ const sections = [
 ];
 const dialog = ref(null);
 const section = ref(sections[0]);
+const display = computed(() => section.value.title === 'display.title');
+const editor = ref(null);
+// Keep the controls legible even while previewing low-contrast colors.
+const controls = computed(() => {
+  if (!display.value) return null;
+  const base = builtins.find((item) => item.id === theme.value);
+  const vars = themeStyles(base);
+  return {
+    ...vars,
+    colorScheme: base.base,
+    '--line': vars['--theme-border-293033'],
+    '--green': vars['--theme-accent-a4e7bd'],
+    '--muted': vars['--theme-ink-7f8a8b'],
+    '--panel': vars['--theme-surface-151a1d'],
+  };
+});
 const saving = ref(false);
 const saveError = ref('');
 onMounted(() => dialog.value.showModal());
 
 function close() {
-  if (!saving.value) emit('close');
+  if (!saving.value && (!editor.value || editor.value.canLeave()))
+    emit('close');
 }
 async function select(item) {
+  if (
+    editor.value &&
+    (item.title === section.value.title || !editor.value.canLeave())
+  )
+    return;
   section.value = item;
   saveError.value = '';
   await nextTick();
@@ -69,6 +95,8 @@ async function save(key, input) {
   <dialog
     ref="dialog"
     class="modal app-settings"
+    :class="{ 'display-settings': display }"
+    :style="controls"
     aria-labelledby="app-settings-title"
     @cancel.prevent="close"
     @click.self="close"
@@ -107,7 +135,13 @@ async function save(key, input) {
           {{ t(item.title) }}
         </button>
       </nav>
-      <section>
+      <ThemeSettings
+        v-if="display"
+        ref="editor"
+        v-model:saving="saving"
+        @close="emit('close')"
+      />
+      <section v-else>
         <h3>{{ t(section.title) }}</h3>
         <template v-if="loadError">
           <p role="alert">{{ messageText(loadError) }}</p>
@@ -159,7 +193,10 @@ async function save(key, input) {
         </template>
       </section>
     </div>
-    <footer class="modal-footer">
+    <footer
+      v-if="!display"
+      class="modal-footer"
+    >
       <p
         v-if="settings && !saveError"
         role="status"
@@ -181,6 +218,28 @@ async function save(key, input) {
 .app-settings {
   width: 760px;
   padding: 0;
+}
+.app-settings.display-settings {
+  width: 1040px;
+  max-height: 94dvh;
+}
+.display-settings .settings-body {
+  grid-template-columns: minmax(140px, 21%) minmax(0, 1fr);
+  min-height: 0;
+}
+@media (max-width: 700px) {
+  .display-settings .settings-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .display-settings nav {
+    display: flex;
+    padding: 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .display-settings nav button {
+    justify-content: center;
+    font-size: 0.75rem;
+  }
 }
 .modal-heading {
   gap: 10px;

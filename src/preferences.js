@@ -40,10 +40,8 @@ watch(
   { immediate: true, flush: 'sync' },
 );
 watch(
-  [syntaxTheme, theme],
-  ([palette, mode]) => {
-    document.documentElement.dataset.syntax =
-      palette === 'auto' ? mode : palette;
+  syntaxTheme,
+  (palette) => {
     try {
       localStorage.setItem('sqldb-syntax-theme', palette);
     } catch {}
@@ -53,10 +51,6 @@ watch(
 watch(
   theme,
   (value) => {
-    document.documentElement.dataset.theme = value;
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', value === 'light' ? '#f5f8f6' : '#101619');
     try {
       localStorage.setItem('sqldb-theme', value);
     } catch {}

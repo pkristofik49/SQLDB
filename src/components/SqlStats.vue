@@ -182,6 +182,6 @@ pre {
 }
 pre,
 code {
-  font: var(--sql-font-size)/1.5 var(--mono);
+  font: var(--sql-font-size) / var(--sql-leading, 1.5) var(--mono);
 }
 </style>

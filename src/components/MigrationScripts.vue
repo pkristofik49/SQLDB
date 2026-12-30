@@ -184,7 +184,7 @@ pre {
   padding: 8px 12px;
   background: var(--sql-background);
   color: var(--sql-text);
-  font: var(--sql-font-size) / 1.5 var(--mono);
+  font: var(--sql-font-size) / var(--sql-leading, 1.5) var(--mono);
   white-space: pre;
 }
 @media (max-width: 650px) {

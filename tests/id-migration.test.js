@@ -92,10 +92,15 @@ test('integer migration preserves relations and never reuses IDs', (t) => {
       assert.equal(row.id, 1);
       assert.equal(JSON.parse(row.profile).parentUserId, 2);
       assert.equal(db.prepare('PRAGMA foreign_key_check').get(), undefined);
-      assert.equal(
-        db.prepare('SELECT count(*) n FROM sqlite_sequence').get().n,
-        5,
-      );
+      const sequences = db.prepare('SELECT name FROM sqlite_sequence').all();
+      assert.deepEqual(sequences.map((row) => row.name).sort(), [
+        'connections',
+        'database_groups',
+        'databases',
+        'display_themes',
+        'history',
+        'projects',
+      ]);
     } finally {
       db.close();
     }

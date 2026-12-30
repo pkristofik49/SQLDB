@@ -1,6 +1,13 @@
 <script setup>
 import { t, locale, theme, syntaxTheme, messageText } from './preferences';
 import {
+  themes,
+  selectedTheme,
+  activeTheme,
+  loadThemes,
+  themeName,
+} from './appearance';
+import {
   ref,
   computed,
   watch,
@@ -1250,6 +1257,7 @@ onMounted(async () => {
         api('/databases'),
         api('/database-groups'),
         loadSettings(),
+        loadThemes(),
       ]);
     const restored = tab.value;
     const demo = connections.value.find(
@@ -1733,20 +1741,37 @@ onBeforeUnmount(() => {
                 </option>
               </select>
             </label>
-            <button
-              class="icon-button theme-toggle"
-              :aria-label="
-                t(theme === 'dark' ? 'settings.light' : 'settings.dark')
-              "
-              :title="t(theme === 'dark' ? 'settings.light' : 'settings.dark')"
-              :aria-pressed="theme === 'light'"
-              @click="theme = theme === 'dark' ? 'light' : 'dark'"
-            >
-              <Icon
-                :name="theme === 'dark' ? 'Sun' : 'Moon'"
-                :size="17"
-              />
-            </button>
+            <div class="theme-picker">
+              <button
+                class="icon-button theme-toggle"
+                :aria-label="
+                  t(theme === 'dark' ? 'settings.light' : 'settings.dark')
+                "
+                :title="
+                  t(theme === 'dark' ? 'settings.light' : 'settings.dark')
+                "
+                :aria-pressed="theme === 'light'"
+                @click="selectedTheme = theme === 'dark' ? 'light' : 'dark'"
+              >
+                <Icon
+                  :name="theme === 'dark' ? 'Sun' : 'Moon'"
+                  :size="17"
+                />
+              </button>
+              <select
+                v-model="selectedTheme"
+                :aria-label="t('display.theme')"
+                :title="themeName(activeTheme)"
+              >
+                <option
+                  v-for="item in themes"
+                  :key="item.id"
+                  :value="item.id"
+                >
+                  {{ themeName(item) }}
+                </option>
+              </select>
+            </div>
           </div>
           <span
             v-if="!online"

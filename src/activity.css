@@ -219,7 +219,7 @@ td.activity-row-count {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font: var(--sql-font-size) / 1.6 var(--mono);
+  font: var(--sql-font-size) / var(--sql-leading, 1.6) var(--mono);
 }
 .activity-history-list small {
   display: block;
@@ -356,6 +356,7 @@ td.activity-row-count {
 }
 .activity-detail-code {
   font-size: var(--sql-font-size);
+  line-height: var(--sql-leading, 1.9);
   color-scheme: var(--sql-scheme);
   color: var(--sql-text);
   background: var(--sql-background);
