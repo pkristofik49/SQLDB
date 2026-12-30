@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, ref, watch, markRaw } from 'vue';
 import { projectAccountLabel } from './connection-tree';
 import {
   compareText,
+  comparisonOptions,
   displayText,
   matchObjects,
   engines,
@@ -158,9 +159,16 @@ export function useComparison(props, emit) {
         ignoreSchema: config.ignoreSchema,
       },
     });
+    const format = config.formatBefore
+      ? (await import('./format-statement')).formatForComparison
+      : null;
     objects.forEach((object, i) => {
       if (data[i].error) object.error = data[i].error;
-      else object.text = displayText(data[i], config);
+      else {
+        const text = displayText(data[i], config);
+        object.text = format ? format(text) : text;
+        if (object.text == null) object.error = t('compare.formatError');
+      }
     });
   }
   async function inspect(row) {
@@ -175,7 +183,11 @@ export function useComparison(props, emit) {
 
   function compare() {
     return run(async () => {
-      const config = { ...ui, engine: props.engine, report: null };
+      const config = {
+        ...comparisonOptions(ui, props.engine),
+        engine: props.engine,
+        report: null,
+      };
       for (const key of sides) {
         const state = find(ui[key].session);
         if (!state) throw new Error(t('compare.disconnected'));

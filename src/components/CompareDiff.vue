@@ -30,7 +30,15 @@ const blocks = [];
 let changed = false;
 for (let i = 0; i < aligned.length; i++) {
   const line = aligned[i];
-  if (row.status === 'equal' || row.source?.error || row.target?.error)
+  const ignored =
+    config.ignoreSpace &&
+    sides.every((side, k) => line[k] == null || !side.lines[line[k]]);
+  if (
+    ignored ||
+    row.status === 'equal' ||
+    row.source?.error ||
+    row.target?.error
+  )
     line[2] = false;
   if (line[2] && !changed) blocks.push(i);
   changed = line[2];

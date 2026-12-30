@@ -2,12 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   comparisonSettings,
+  comparisonOptions,
+  comparisonKeys,
   compareText,
   matchObjects,
   displayText,
   alignLines,
 } from '../src/comparison.js';
 import { comparisonBatch } from '../server/comparison.js';
+import { formatForComparison } from '../src/format-statement.js';
 
 const settings = {
   ...comparisonSettings('dev'),
@@ -43,6 +46,58 @@ test('SQL comparison respects literals and token boundaries', () => {
       engine: 'postgres',
     }),
   );
+});
+
+test('Oracle package headers use the same rules in results and diff', () => {
+  const options = comparisonOptions(settings, 'oracle');
+  const a = 'PACKAGE "ISA_PK_COMMON"\nAS';
+  const b = 'PACKAGE isa_pk_common\nAS';
+  assert.ok(compareText(a, b, options));
+  assert.deepEqual(
+    comparisonKeys(a, 'oracle', 'PROD', options),
+    comparisonKeys(b, 'oracle', 'DEV', options),
+  );
+  assert.ok(!compareText(a, b, { ...options, ignoreQuotes: false }));
+  const strict = comparisonOptions(
+    {
+      ...settings,
+      oracleCode: { ...settings.oracleCode, caseSensitive: true },
+    },
+    'oracle',
+  );
+  assert.ok(!compareText(a, b, strict));
+  assert.ok(compareText(a, b.toUpperCase(), strict));
+  assert.ok(compareText('PROCEDURE "P";', 'procedure p;', options));
+  assert.ok(!compareText('PACKAGE "P.Q"', 'PACKAGE P.Q', options));
+  assert.ok(!compareText("x := 'A';", "x := 'a';", options));
+  assert.ok(!compareText(`x := '"ABC"';`, "x := 'ABC';", options));
+  assert.ok(!compareText(a + ' -- old', b + ' -- new', options));
+  const ignore = { ...options, ignoreComments: true };
+  assert.ok(compareText(a + ' -- old', b + ' /* new */', ignore));
+  assert.ok(!compareText("x:=q'[-- A]';", "x:=q'[-- a]';", ignore));
+  assert.ok(
+    !compareText(a, b.replace(' ', '  '), { ...options, ignoreSpace: false }),
+  );
+  assert.ok(!compareText(a, b, comparisonOptions(settings, 'postgres')));
+  const structure = comparisonOptions(
+    { ...settings, mode: 'structure' },
+    'oracle',
+  );
+  assert.ok(!compareText('"ID" NUMBER', '"id" NUMBER', structure));
+});
+
+test('formatting before comparison preserves Oracle source tokens', () => {
+  const a = 'PACKAGE p AS a NUMBER:=1; END p;';
+  const b = 'PACKAGE p AS\n  a NUMBER := 1;\nEND p;';
+  assert.equal(formatForComparison(a), formatForComparison(b));
+  assert.match(formatForComparison(a), /\nEND p;/);
+  const source = `PACKAGE BODY p AS
+  app varchar2(42) := upper($$plsql_unit);
+  msg varchar2(20) := q'[x "y"   --]';
+  END p;`;
+  const formatted = formatForComparison(source);
+  assert.ok(formatted.includes('$$plsql_unit'));
+  assert.ok(formatted.includes(`q'[x "y"   --]'`));
 });
 
 test('match by object name and kind, with include and exclude masks', () => {

@@ -659,6 +659,19 @@ i různé databáze. SQLite používá schéma `main`.
   triggery zvolte jako samostatné typy. Při ignorování vlastního schématu se
   vynechají jeho kvalifikátory. Řetězce se zachovají.
 
+U definic Oracle, včetně PL/SQL, pohledů a omezení CHECK, se ve výchozím
+nastavení ignorují mezery, zalomení, dvojité uvozovky kolem identifikátorů a
+velikost písmen. Proto `PACKAGE "ISA_PK_COMMON"` a `PACKAGE isa_pk_common`
+vyjdou shodně. Pokud používáte záměrně odlišné názvy jako `"Id"` a `"ID"`,
+vypněte ignorování uvozovek nebo zapněte **Rozlišovat velikost písmen**. Hodnoty
+v apostrofech a literály `q'[...]'` se vždy porovnávají přesně. Komentáře v kódu
+můžete vynechat samostatně.
+
+Volba **Formátovat před porovnáním** formátuje obě strany v prohlížeči a v
+detailu zobrazí upravené rozložení. Pokud formátovač nedokáže zachovat všechny
+části kódu, výsledek se označí jako **Nelze porovnat**. V takovém případě
+porovnání zopakujte s vypnutým formátováním.
+
 Po kliknutí na **Porovnat** lze výsledky prohledávat a filtrovat podle stavu.
 Kliknutí na řádek otevře cíl vlevo a zdroj vpravo. Šipky v záhlaví přecházejí
 mezi rozdíly. U jednostranných objektů a kontroly názvů se definice načtou až

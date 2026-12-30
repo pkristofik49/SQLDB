@@ -44,6 +44,13 @@ export function comparisonSettings(session, object) {
     ignoreSpace: true,
     ignoreCase: false,
     ignoreComments: false,
+    oracleCode: {
+      ignoreSpace: true,
+      ignoreQuotes: true,
+      ignoreComments: false,
+      caseSensitive: false,
+      formatBefore: false,
+    },
     includeStorage: false,
     includeConstraints: true,
     includeComments: false,
@@ -112,6 +119,17 @@ export function matchObjects(source, target, settings) {
   );
 }
 
+// Share the same options between the comparison and its side-by-side view.
+export function comparisonOptions(settings, engine) {
+  const { oracleCode, mode } = settings;
+  if (engine !== 'oracle' || mode !== 'definition') return settings;
+  return {
+    ...settings,
+    ...oracleCode,
+    ignoreCase: !oracleCode.caseSensitive,
+  };
+}
+
 // Normalize only SQL tokens. Never fold case or spaces inside data literals.
 export function comparisonKeys(text, engine, schema, options) {
   const lines = [[]];
@@ -138,6 +156,8 @@ export function comparisonKeys(text, engine, schema, options) {
       ) {
         skipDot = true;
         value = '';
+      } else if (quoted && options.ignoreQuotes && token.endsWith('"')) {
+        value = options.ignoreCase ? identifier.toUpperCase() : identifier;
       } else if (options.ignoreCase && style !== 'string' && !quoted)
         value = token.toUpperCase();
     }

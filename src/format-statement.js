@@ -1,10 +1,15 @@
 import { formatDialect, plsql, postgresql, sqlite } from 'sql-formatter';
 import { tokenize } from './sql-statements.js';
+import { scanSql } from './sql-highlight.js';
 
 const oracle = {
   ...plsql,
   tokenizerOptions: {
     ...plsql.tokenizerOptions,
+    variableTypes: [
+      ...plsql.tokenizerOptions.variableTypes,
+      { regex: '\\$\\$[A-Za-z_][A-Za-z0-9_$#]*' },
+    ],
     reservedDataTypePhrases: [
       ...plsql.tokenizerOptions.reservedDataTypePhrases,
       'WITH TIME ZONE',
@@ -84,4 +89,29 @@ export function formatStatement(sql, engine) {
     dialect: dialects[engine],
     linesBetweenQueries: engine === 'oracle' ? 0 : 1,
   });
+}
+
+// Only accept layout changes. Formatting must never hide an actual edit to
+// a literal, identifier, directive or comment in a comparison.
+export function formatForComparison(text) {
+  const tokens = (source) => {
+    const parts = [];
+    scanSql(source, 'oracle', (token) => {
+      if (token.trim()) parts.push(token);
+    });
+    return parts;
+  };
+  try {
+    const formatted = formatStatement(text, 'oracle');
+    const before = tokens(text);
+    const after = tokens(formatted);
+    if (
+      before.length === after.length &&
+      before.every((token, i) => token === after[i])
+    )
+      return formatted;
+  } catch {
+    // Unknown PL/SQL extensions cannot be safely formatted.
+  }
+  return null;
 }

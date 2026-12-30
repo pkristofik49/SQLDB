@@ -56,8 +56,13 @@ const valid = computed(
       ui.source.schema !== ui.target.schema ||
       (ui.single && ui.source.name !== ui.target.name)),
 );
+const oracleDdl = computed(
+  () => props.engine === 'oracle' && ui.mode === 'definition',
+);
 const flags = computed(() => {
-  const keys = ['ignoreSpace', 'ignoreCase', 'ignoreComments'];
+  const keys = oracleDdl.value
+    ? []
+    : ['ignoreSpace', 'ignoreCase', 'ignoreComments'];
   if (props.engine !== 'sqlite') {
     keys.unshift('ignoreSchema');
     if (relevant.value.some((type) => relations.includes(type)))
@@ -356,6 +361,24 @@ const filtered = computed(() => {
               }}
             </label>
           </div>
+          <fieldset
+            v-if="oracleDdl"
+            class="compare-code-rules"
+          >
+            <legend>{{ t('compare.oracleCode') }}</legend>
+            <div class="compare-options rules">
+              <label
+                v-for="(_, key) in ui.oracleCode"
+                :key="key"
+              >
+                <input
+                  v-model="ui.oracleCode[key]"
+                  type="checkbox"
+                />
+                {{ t(`compare.oracleCode.${key}`) }}
+              </label>
+            </div>
+          </fieldset>
         </template>
       </fieldset>
       <div class="compare-actions">

@@ -107,11 +107,15 @@ test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
         schema === 'DEV' ? 'NEW_SALES' : 'OLD_SALES',
       ];
       return r.fulfill({
-        json: names.map((name) => ({
-          schema,
-          name,
-          type: 'TABLE',
-        })),
+        json: [
+          ...names.map((name) => ({
+            schema,
+            name,
+            type: 'TABLE',
+          })),
+          { schema, name: 'ISA_PK_COMMON', type: 'PACKAGE' },
+          { schema, name: 'PK_CHANGED', type: 'PACKAGE' },
+        ],
       });
     });
     await page.route(base + '/compare', async (r) => {
@@ -119,6 +123,24 @@ test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
       if (hold) await hold;
       const { schema, names } = r.request().postDataJSON();
       const json = names.map((name) => {
+        if (name === 'PK_CHANGED') {
+          const target = schema === 'PROD';
+          const pkg = target ? '"PK_CHANGED"' : 'pk_changed';
+          const literal = target ? 'ABC' : 'abc';
+          return {
+            definition: `PACKAGE ${pkg}
+AS
+  msg CONSTANT VARCHAR2(10) := '${literal}';
+END;`,
+          };
+        }
+        if (name === 'ISA_PK_COMMON')
+          return {
+            definition:
+              schema === 'DEV'
+                ? 'PACKAGE isa_pk_common\nAS\n  PROCEDURE p; END;'
+                : 'PACKAGE "ISA_PK_COMMON"\nAS\n  PROCEDURE p; END;',
+          };
         if (name === 'ARCHIVE' && schema === 'DEV')
           return { error: 'ORA-01031' };
         const changed = schema === 'DEV' && name === 'INVOICES';
@@ -149,6 +171,54 @@ test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
   await page.locator('.compare-open').click();
   const pane = page.locator('.comparison');
   await pane.locator('.target select').last().selectOption('PROD');
+  await pane.getByText('Zrušit výběr', { exact: true }).click();
+  await pane.getByLabel('Balíčky', { exact: true }).check();
+  const rules = pane.locator('.compare-code-rules');
+  const submit = pane.getByRole('button', { name: 'Porovnat', exact: true });
+  const edit = pane.getByText('Změnit nastavení');
+  const quotes = rules.getByLabel('Ignorovat dvojité uvozovky');
+  const sensitive = rules.getByLabel('Rozlišovat velikost písmen');
+  const format = rules.getByLabel('Formátovat před porovnáním');
+  await expect(quotes).toBeChecked();
+  await expect(sensitive).not.toBeChecked();
+  await expect(rules.getByLabel('Ignorovat mezery')).toBeChecked();
+  await expect(rules.getByLabel('Ignorovat komentáře')).not.toBeChecked();
+  await expect(format).not.toBeChecked();
+  await page.screenshot({ path: 'test-results/compare-plsql.png' });
+  await submit.click();
+  await pane.locator('tr.different').click();
+  const changed = page.locator('.compare-diff .source .changed');
+  await expect(changed).toHaveCount(1);
+  await expect(changed).toContainText("'abc'");
+  await page.keyboard.press('Escape');
+  await pane.getByRole('button', { name: /Shodné/ }).click();
+  await expect(pane.locator('tr.equal')).toContainText('ISA_PK_COMMON');
+  await edit.click();
+  await sensitive.check();
+  await submit.click();
+  const common = pane
+    .locator('tr.different')
+    .filter({ hasText: 'ISA_PK_COMMON' });
+  await expect(common).toBeVisible();
+  await edit.click();
+  await sensitive.uncheck();
+  await quotes.uncheck();
+  await format.check();
+  await submit.click();
+  await common.click();
+  await expect(
+    page.locator('.source .diff-code .changed').first(),
+  ).toContainText('isa_pk_common AS');
+  await page.keyboard.press('Escape');
+  await edit.click();
+  await quotes.check();
+  await submit.click();
+  await expect(pane.getByRole('button', { name: /Shodné/ })).toBeVisible();
+  await edit.click();
+  await format.uncheck();
+  await pane.getByLabel('Balíčky', { exact: true }).uncheck();
+  await pane.getByLabel('Tabulky', { exact: true }).check();
+  await pane.getByLabel('Pohledy', { exact: true }).check();
   await pane.getByLabel('Vynechat názvy').fill('TMP_*');
   await page.screenshot({ path: 'test-results/compare-form.png' });
   await pane.getByRole('button', { name: 'Porovnat', exact: true }).click();

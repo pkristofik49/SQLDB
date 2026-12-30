@@ -131,6 +131,17 @@
   grid-template-columns: repeat(auto-fit, minmax(min(285px, 100%), 1fr));
   margin-top: 10px;
 }
+.compare-code-rules {
+  min-width: 0;
+  padding: 4px 12px 12px;
+  margin: 16px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.compare-code-rules legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
 .compare-options label,
 .compare-modes label {
   gap: 6px;
