@@ -39,6 +39,40 @@ npm run dev
 Rozhraní běží na http://127.0.0.1:5173, Vite předává `/api` lokálnímu serveru na
 portu 3001. Na Windows lze použít také `./start.ps1 -Dev`.
 
+## Testovací PostgreSQL v Dockeru
+
+Spusťte Docker Desktop s linuxovými kontejnery. V kořenové složce projektu před
+prvním spuštěním vytvořte místní hesla a spusťte databázi.
+
+```powershell
+node scripts/prepare-postgres.js
+docker compose up -d --wait
+```
+
+Příkaz `node` lze na Windows nahradit cestou
+`.tools\node-v24.24.0-win-x64\node.exe`. Skript stávající hesla nepřepisuje.
+Soubory v `data/postgres/` obsahují hesla v otevřené podobě. Uchovávejte je
+lokálně mimo Git. Inicializace používá hesla jen při vytvoření databáze.
+
+V SQLDB nastavte **PostgreSQL Local** s typem PostgreSQL, serverem `127.0.0.1`,
+portem `5432`, databází `testdb` a vypnutým SSL. Pro přístupy použijte
+následující hodnoty.
+
+| Uživatel       | Soubor s heslem        | Pouze pro čtení |
+| -------------- | ---------------------- | --------------- |
+| `sqldb`        | `data/postgres/writer` | Ne              |
+| `sqldb_reader` | `data/postgres/reader` | Ano             |
+
+Schéma `public` obsahuje 2 000 zákazníků, 250 produktů, 25 000 objednávek a 75
+000 položek. V **Ostatních schématech** najdete `reporting` s přehledy prodejů a
+`audit` s historií změn stavu objednávek. Dotazy pro vyzkoušení jsou v souboru
+[postgres/examples.sql](postgres/examples.sql).
+
+Databázi zastavíte pomocí `docker compose stop` a znovu spustíte příkazem
+`docker compose up -d`. Data zůstávají ve svazku `sqldb-pgdata`.
+[Inicializační SQL](postgres/init.sql) se provádí jen při prvním spuštění s
+prázdným svazkem. Soubor `data/postgres/admin` patří účtu `postgres`.
+
 ## Funkce
 
 - V projektu lze vybrat místní složku nebo zadat její úplnou cestu na počítači,

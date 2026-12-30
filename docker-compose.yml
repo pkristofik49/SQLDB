@@ -1,0 +1,33 @@
+name: sqldb
+services:
+  postgres:
+    image: postgres:18
+    container_name: sqldb-postgres
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:5432:5432'
+    environment:
+      POSTGRES_DB: testdb
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin
+    secrets:
+      - admin
+      - writer
+      - reader
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/10-demo.sql:ro
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U postgres -d testdb
+      interval: 3s
+      timeout: 5s
+      retries: 30
+volumes:
+  pgdata:
+    name: sqldb-pgdata
+secrets:
+  admin:
+    file: ./data/postgres/admin
+  writer:
+    file: ./data/postgres/writer
+  reader:
+    file: ./data/postgres/reader
