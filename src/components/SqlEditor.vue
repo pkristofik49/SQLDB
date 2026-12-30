@@ -4,6 +4,7 @@ import { highlightSql } from '../sql-highlight';
 import { computed, ref, watch, nextTick, onMounted } from 'vue';
 const props = defineProps({
   modelValue: String,
+  databaseType: String,
   disabled: Boolean,
   marks: Object,
   batchCursor: Number,
@@ -21,7 +22,9 @@ const input = ref(null),
 const lines = computed(() =>
   Math.max((props.modelValue || '').split('\n').length, 9),
 );
-const html = computed(() => highlightSql(props.modelValue) + '\n');
+const html = computed(
+  () => highlightSql(props.modelValue, props.databaseType) + '\n',
+);
 function sync() {
   highlight.value.scrollTop = input.value.scrollTop;
   highlight.value.scrollLeft = input.value.scrollLeft;

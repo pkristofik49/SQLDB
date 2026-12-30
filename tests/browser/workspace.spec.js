@@ -260,6 +260,8 @@ test(
     const trigger = `CREATE TRIGGER TRG_CUSTOMERS BEFORE INSERT ON T_CUSTOMERS
 FOR EACH ROW
 DECLARE
+  prog_name CONSTANT VARCHAR2(128) := upper($$plsql_unit);
+  prog_user CONSTANT VARCHAR2(12) := substr(prog_name, 1, 12);
   v_count NUMBER := 42;
 BEGIN
   -- Keep the original text
@@ -290,6 +292,17 @@ END;`;
       .getByRole('button', { name: /Oracle catalog UI Oracle/ })
       .click();
     await page.getByRole('button', { name: 'Připojit', exact: true }).click();
+    await expect(page.getByRole('dialog')).not.toBeVisible();
+    await page.locator('.code-input').fill(trigger);
+    const checkOracleSyntax = async (code) => {
+      await expect(
+        code.locator('.syntax-keyword').filter({ hasText: '$$plsql_unit' }),
+      ).toHaveText('$$plsql_unit');
+      await expect(
+        code.locator('.syntax-function').filter({ hasText: 'substr' }),
+      ).toHaveText('substr');
+    };
+    await checkOracleSyntax(page.locator('.code-highlight'));
     for (const name of [
       'Pohledy 1',
       'Triggery 1',
@@ -315,10 +328,11 @@ END;`;
     );
     const definition = page.locator('.definition-view pre');
     await expect(definition).toHaveText(trigger);
+    await checkOracleSyntax(definition);
     await expect(
       definition.locator('.syntax-keyword').filter({ hasText: /^EXCEPTION$/ }),
     ).toBeVisible();
-    await expect(definition.locator('.syntax-number')).toHaveText('42');
+    await expect(definition.locator('.syntax-number').last()).toHaveText('42');
     await expect(definition.locator('.syntax-comment')).toContainText(
       'Keep the original text',
     );

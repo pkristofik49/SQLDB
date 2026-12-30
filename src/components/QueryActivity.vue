@@ -16,6 +16,7 @@ import SqlCode from './SqlCode.vue';
 
 const props = defineProps({
   sessionId: String,
+  databaseType: String,
   connectionName: String,
   paused: Boolean,
 });
@@ -266,7 +267,10 @@ onBeforeUnmount(() => {
       class="query-activity-sql"
       :title="query?.sql"
     >
-      <SqlCode :sql="query?.sql || t('activity.empty')" />
+      <SqlCode
+        :sql="query?.sql || t('activity.empty')"
+        :database-type="databaseType"
+      />
     </span>
     <span class="query-activity-count">{{ summary }}</span>
     <span
@@ -366,7 +370,10 @@ onBeforeUnmount(() => {
                     :aria-pressed="entry.id === selectedId"
                     @click="selectedId = entry.id"
                   >
-                    <SqlCode :sql="entry.sql" />
+                    <SqlCode
+                      :sql="entry.sql"
+                      :database-type="databaseType"
+                    />
                     <small>{{ t(activitySource(entry)) }}</small>
                   </button>
                 </td>
@@ -410,6 +417,7 @@ onBeforeUnmount(() => {
           v-if="detail"
           ref="runsViewer"
           :session-id="context.id"
+          :database-type="databaseType"
           :group="detail"
           :search="search"
           :source="filter"

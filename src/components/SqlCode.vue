@@ -2,8 +2,11 @@
 import { computed } from 'vue';
 import { highlightSql } from '../sql-highlight';
 
-const props = defineProps({ sql: { type: String, default: '' } });
-const html = computed(() => highlightSql(props.sql));
+const props = defineProps({
+  sql: { type: String, default: '' },
+  databaseType: String,
+});
+const html = computed(() => highlightSql(props.sql, props.databaseType));
 </script>
 
 <template>

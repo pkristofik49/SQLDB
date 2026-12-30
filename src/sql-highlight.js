@@ -54,7 +54,7 @@ const escapeHtml = (text) =>
 
 // Render text only: all source tokens are escaped before adding fixed markup.
 // This lexer also accepts incomplete tokens while the user is typing.
-export function highlightSql(source = '') {
+export function highlightSql(source = '', dialect = '') {
   const text = source ?? '',
     parts = [];
   const word = /[\p{L}_][\p{L}\p{N}_$#]*/uy,
@@ -106,13 +106,27 @@ export function highlightSql(source = '') {
       const prefix =
         (char === 'q' || char === 'Q' || char === 'n' || char === 'N') &&
         match(alternative, i);
-      const tag = char === '$' && match(dollar, i);
+      // Oracle inquiry directives and PostgreSQL strings both start with $$.
+      // For unbound SQL, prefer a complete dollar-quoted literal.
+      const tag =
+        char === '$' &&
+        (!dialect || dialect === 'postgres') &&
+        match(dollar, i);
+      const inquiry =
+        char === '$' &&
+        text[i + 1] === '$' &&
+        (dialect === 'oracle' || (!dialect && text.indexOf('$$', i + 2) < 0)) &&
+        match(word, i + 2);
       if (prefix) {
         const open = text[i + prefix.length],
           close = { '[': ']', '{': '}', '(': ')', '<': '>' }[open] || open;
         const end = text.indexOf(`${close}'`, i + prefix.length + 1);
         i = end < 0 ? text.length : end + 2;
         style = 'string';
+      } else if (inquiry) {
+        i += 2 + inquiry.length;
+        style = 'keyword';
+        routineName = false;
       } else if (tag) {
         const end = text.indexOf(tag, i + tag.length);
         i = end < 0 ? text.length : end + tag.length;

@@ -52,6 +52,62 @@ END example;\n/`;
   },
 );
 
+test('Oracle inquiry directives leave later PL/SQL declarations intact', () => {
+  const sql = [
+    'CREATE OR REPLACE EDITIONABLE PACKAGE "ISA_PK_CRC" AS',
+    '  prog_name CONSTANT isa_error_log.err_prog%type := upper($$plsql_unit);',
+    '  prog_user CONSTANT isa_error_log.err_prog%type := ' +
+      'substr(prog_name,1,12);',
+    '  gold_debug NUMBER(1) := 1;',
+    '  PROCEDURE process;',
+    'END;',
+  ].join('\n');
+  for (const dialect of ['oracle', '']) {
+    const html = highlightSql(sql, dialect);
+    assert.equal(plain(html), sql);
+    assert.match(html, /syntax-keyword">\$\$plsql_unit<\/span>/);
+    assert.match(html, /prog_user <span class="syntax-keyword">CONSTANT/);
+    assert.match(html, /syntax-function">substr<\/span>/);
+    assert.match(html, /syntax-type">NUMBER<\/span>/);
+    assert.match(html, /syntax-function">process<\/span>/);
+  }
+});
+
+test('Oracle directives respect comment and string boundaries', () => {
+  const sql = [
+    "v := $$PLSQL_UNIT || ':' || $$PLSQL_LINE;",
+    "$IF $$debug $THEN log('$$literal'); $END",
+    '-- $$ignored',
+    'END;',
+  ].join('\n');
+  const html = highlightSql(sql, 'oracle');
+  assert.equal(plain(html), sql);
+  for (const name of ['PLSQL_UNIT', 'PLSQL_LINE', 'debug']) {
+    assert.ok(
+      html.includes('<span class="syntax-keyword">$$' + name + '</span>'),
+    );
+  }
+  assert.match(html, /syntax-string">&#39;\$\$literal&#39;<\/span>/);
+  assert.match(html, /syntax-comment">-- \$\$ignored<\/span>/);
+  assert.match(html, /syntax-keyword">END<\/span>/);
+});
+
+test('PostgreSQL dollar quotes still protect their contents', () => {
+  for (const literal of ['$$plsql_unit; SELECT$$', '$tag$BEGIN; END$tag$']) {
+    const sql = 'SELECT ' + literal + ' AS code;';
+    const html = highlightSql(sql, 'postgres');
+    assert.equal(plain(html), sql);
+    assert.ok(
+      html.includes('<span class="syntax-string">' + literal + '</span>'),
+    );
+    assert.match(html, /syntax-keyword">AS<\/span>/);
+  }
+  assert.match(
+    highlightSql('SELECT $$plsql_unit; END', 'postgres'),
+    /syntax-string">\$\$plsql_unit; END<\/span>/,
+  );
+});
+
 test('routine names stand out from keywords, types and parameters', () => {
   const sql = 'PROCEDURE REMOVE(num_log IN NUMBER) ;';
   assert.equal(

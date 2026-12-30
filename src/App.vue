@@ -137,7 +137,10 @@ const definitionText = computed(() => {
     : sql;
 });
 const definitionHtml = computed(() =>
-  highlightSql(definitionText.value || t('explorer.definitionUnavailable')),
+  highlightSql(
+    definitionText.value || t('explorer.definitionUnavailable'),
+    active.value?.type,
+  ),
 );
 const editor = ref(null),
   rowLimit = ref(1000),
@@ -2288,6 +2291,7 @@ onBeforeUnmount(() => {
               :key="tab.id"
               ref="editor"
               :model-value="tab.sql"
+              :database-type="tab.databaseType"
               :marks="tab.marks"
               :batch-cursor="tab.batchCursor"
               :disabled="busy"
@@ -2457,6 +2461,7 @@ onBeforeUnmount(() => {
       >
         <QueryActivity
           :session-id="state.sessionId"
+          :database-type="state.profile.type"
           :connection-name="state.profile.name"
           :paused="activityConnection !== state.profile.id"
           @closed="activityClosed"

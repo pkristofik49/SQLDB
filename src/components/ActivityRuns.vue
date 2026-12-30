@@ -7,6 +7,7 @@ import SqlCode from './SqlCode.vue';
 
 const props = defineProps({
   sessionId: String,
+  databaseType: String,
   group: Object,
   search: String,
   source: String,
@@ -110,7 +111,10 @@ function duration(entry) {
   >
     <h3>{{ t('activity.details') }} #{{ group.sequence }}</h3>
     <p class="muted">{{ t(activitySource(group)) }}</p>
-    <pre class="activity-detail-code"><SqlCode :sql="group.sql" /></pre>
+    <pre class="activity-detail-code"><SqlCode
+      :sql="group.sql"
+      :database-type="databaseType"
+    /></pre>
     <h3>{{ t('activity.runsTitle', { count: group.runCount }) }}</h3>
     <p
       v-if="error"
