@@ -3,6 +3,51 @@ import { existsSync, mkdtempSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+test('opening, saving and collapsing projects keeps others open', async ({
+  page,
+}) => {
+  const ids = [];
+  const first = 'First ' + Date.now();
+  const second = 'Second ' + Date.now();
+  const pane = page.locator('.projects-pane');
+  const button = (name) => pane.getByRole('button', { name, exact: true });
+  const dialog = page.getByRole('dialog');
+  const save = dialog.getByRole('button', { name: 'Uložit projekt' });
+  const details = pane.locator('.project-details');
+  try {
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    for (const name of [first, second]) {
+      await button('Nový projekt').click();
+      await dialog.getByLabel('Název projektu').fill(name);
+      const saved = page.waitForResponse(
+        (res) => res.url().endsWith('/projects') && res.status() === 201,
+      );
+      await save.click();
+      ids.push((await (await saved).json()).id);
+      await expect(button(name)).toHaveAttribute('aria-expanded', 'true');
+    }
+    await expect(details).toHaveCount(2);
+    await button(first).click();
+    await expect(button(first)).toHaveAttribute('aria-expanded', 'false');
+    await expect(button(second)).toHaveAttribute('aria-expanded', 'true');
+    await expect(details).toHaveCount(1);
+    await button(first).click();
+    await expect(details).toHaveCount(2);
+    await button('Upravit projekt ' + second).click();
+    await dialog.getByLabel('Název patche').fill('patch_2');
+    await save.click();
+    await expect(details).toHaveCount(2);
+    await expect(pane).toContainText('patch_2');
+    await button(second).click();
+    await expect(button(first)).toHaveAttribute('aria-expanded', 'true');
+    await expect(details).toHaveCount(1);
+  } finally {
+    for (const id of ids)
+      await page.request.delete('/api/projects/' + id, { data: {} });
+  }
+});
+
 test('projects save accounts and open their connections', async ({ page }) => {
   const post = async (path, data) => {
     const result = await page.request.post('/api/' + path, { data });

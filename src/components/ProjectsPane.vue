@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { t, messageText } from '../preferences';
 import { api } from '../api';
 import { projectAccountLabel } from '../connection-tree';
@@ -17,7 +17,7 @@ const props = defineProps({
 const collapsed = defineModel({ type: Boolean, required: true });
 const emit = defineEmits(['connect', 'notify']);
 const projects = ref([]);
-const expanded = ref('');
+const expanded = reactive(new Set());
 const draft = ref(null);
 const error = ref('');
 const loading = ref(false);
@@ -59,6 +59,10 @@ async function load() {
   }
 }
 onMounted(load);
+function toggleProject(id) {
+  if (expanded.has(id)) expanded.delete(id);
+  else expanded.add(id);
+}
 async function openDirectory(project) {
   if (opening.value) return;
   opening.value = project.id;
@@ -76,7 +80,7 @@ function saved(project) {
     project,
     ...projects.value.filter((item) => item.id !== project.id),
   ];
-  expanded.value = project.id;
+  expanded.add(project.id);
   directoryError.value = null;
   collapsed.value = false;
   error.value = '';
@@ -85,6 +89,7 @@ function saved(project) {
 }
 function removed(id) {
   projects.value = projects.value.filter((item) => item.id !== id);
+  expanded.delete(id);
   draft.value = null;
   emit('notify', 'projects.removed');
 }
@@ -144,12 +149,12 @@ function removed(id) {
         <div class="project-row">
           <button
             class="project-name"
-            :aria-expanded="expanded === project.id"
+            :aria-expanded="expanded.has(project.id)"
             :title="project.name"
-            @click="expanded = expanded === project.id ? '' : project.id"
+            @click="toggleProject(project.id)"
           >
             <Icon
-              :name="expanded === project.id ? 'ChevronDown' : 'ChevronRight'"
+              :name="expanded.has(project.id) ? 'ChevronDown' : 'ChevronRight'"
               :size="14"
             />
             <strong>{{ project.name }}</strong>
@@ -167,7 +172,7 @@ function removed(id) {
           </button>
         </div>
         <div
-          v-if="expanded === project.id"
+          v-if="expanded.has(project.id)"
           class="project-details"
         >
           <div
