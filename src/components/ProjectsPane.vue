@@ -5,17 +5,20 @@ import { api } from '../api';
 import { projectAccountLabel } from '../connection-tree';
 import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
+import ConnectionToggle from './ConnectionToggle.vue';
 import PaneToggle from './PaneToggle.vue';
 import ProjectModal from './ProjectModal.vue';
 import '../projects.css';
 
 const props = defineProps({
   groups: Array,
+  states: Map,
   activeId: String,
-  connecting: Boolean,
+  connecting: String,
 });
 const collapsed = defineModel({ type: Boolean, required: true });
-const emit = defineEmits(['connect', 'notify']);
+const emit = defineEmits(['connect', 'disconnect', 'notify']);
+const connected = (id) => !!props.states.get(id)?.sessionId;
 const projects = ref([]);
 const expanded = reactive(new Set());
 const draft = ref(null);
@@ -221,18 +224,38 @@ function removed(id) {
           >
             {{ messageText(directoryError.message) }}
           </div>
-          <button
+          <div
             v-for="profile in project.accounts"
             :key="profile.id"
-            class="project-account"
-            :class="{ active: activeId === profile.id }"
-            :disabled="connecting"
-            :title="projectAccountLabel(profile)"
-            @click="emit('connect', profile)"
+            class="project-row project-connection"
           >
-            <DatabaseIcon :type="profile.type" />
-            <span>{{ projectAccountLabel(profile) }}</span>
-          </button>
+            <button
+              class="project-account"
+              :class="{
+                active: activeId === profile.id && connected(profile.id),
+              }"
+              :disabled="!!connecting"
+              :title="projectAccountLabel(profile)"
+              @click="emit('connect', profile)"
+            >
+              <DatabaseIcon :type="profile.type" />
+              <span>{{ projectAccountLabel(profile) }}</span>
+              <span
+                v-if="connected(profile.id)"
+                class="live-dot"
+              ></span>
+            </button>
+            <div class="hierarchy-actions">
+              <ConnectionToggle
+                :name="projectAccountLabel(profile)"
+                :connected="connected(profile.id)"
+                :pending="connecting === profile.id"
+                :disabled="!!connecting"
+                @connect="emit('connect', profile)"
+                @disconnect="emit('disconnect', profile.id)"
+              />
+            </div>
+          </div>
           <button
             v-if="!project.accounts.length"
             class="project-account"

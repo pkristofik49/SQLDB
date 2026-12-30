@@ -35,6 +35,9 @@
   width: 100%;
   font-size: 0.75rem;
 }
+.project-connection .live-dot {
+  margin-left: auto;
+}
 .project-account.active,
 .project-folder,
 .project-meta a {

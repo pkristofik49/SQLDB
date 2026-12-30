@@ -1564,9 +1564,11 @@ onBeforeUnmount(() => {
           <ProjectsPane
             v-model="projectsCollapsed"
             :groups="connectionGroups"
-            :connecting="!!connecting"
+            :states="databases"
+            :connecting="connecting"
             :active-id="active?.id"
             @connect="requestConnect"
+            @disconnect="disconnect"
             @notify="notify"
           />
         </template>

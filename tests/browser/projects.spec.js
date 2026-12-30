@@ -48,6 +48,97 @@ test('opening, saving and collapsing projects keeps others open', async ({
   }
 });
 
+test('projects share connections and toggle proxies separately', async ({
+  page,
+}) => {
+  page.setDefaultTimeout(5000);
+  const post = async (path, data) => {
+    const response = await page.request.post('/api/' + path, { data });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const name = 'Accounts ' + Date.now();
+  const { database } = await post('databases', {
+    name,
+    type: 'oracle',
+    host: 'db.test',
+    database: 'TEST',
+  });
+  const projects = [];
+  try {
+    const { profile: user } = await post(`databases/${database.id}/users`, {
+      username: 'PROJECT_USER',
+      password: 'stored',
+      savePassword: true,
+    });
+    const {
+      profiles: [proxy],
+    } = await post(`connections/${user.id}/proxies`, {
+      schemas: ['SALES'],
+    });
+    for (const profile of [user, proxy]) {
+      await page.route(
+        `**/connections/${profile.id}/connect`,
+        async (route) => {
+          const { sessionId } = await post(
+            'connections/demo-sqlite/connect',
+            {},
+          );
+          await route.fulfill({ json: { sessionId, profile } });
+        },
+      );
+    }
+    for (const suffix of ['A', 'B']) {
+      projects.push(
+        await post('projects', {
+          name: name + suffix,
+          connectionIds: [user.id, proxy.id],
+        }),
+      );
+    }
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    const pane = page.locator('.projects-pane');
+    await pane.getByRole('button', { name: 'Rozbalit projekty' }).click();
+    for (const project of projects)
+      await pane
+        .getByRole('button', { name: project.name, exact: true })
+        .click();
+    const tree = page.locator(`[data-database-id="${database.id}"]`);
+    const rows = (profile) =>
+      pane.locator('.project-connection').filter({
+        has: page.getByText(profile.name, { exact: true }),
+      });
+    const accounts = rows(user);
+    const proxies = rows(proxy);
+    await expect(pane.locator('.account-connect')).toHaveCount(4);
+    await proxies.first().locator('.account-connect').click();
+    await expect(proxies.locator('.live-dot')).toHaveCount(2);
+    await expect(proxies.first().locator('.live-dot')).toBeVisible();
+    await expect(proxies.locator('.account-disconnect')).toHaveCount(2);
+    await expect(accounts.locator('.live-dot')).toHaveCount(0);
+    await expect(tree.locator('.live-dot')).toHaveCount(1);
+    await expect(proxies.first().locator('.account-disconnect')).toBeEnabled();
+    await pane.screenshot({ path: 'test-results/project-connections.png' });
+    await tree.locator('.account-connect').click();
+    await expect(accounts.locator('.live-dot')).toHaveCount(2);
+    await expect(proxies.locator('.live-dot')).toHaveCount(2);
+    await proxies.last().locator('.account-disconnect').click();
+    await expect(proxies.locator('.account-connect')).toHaveCount(2);
+    await expect(proxies.locator('.live-dot')).toHaveCount(0);
+    await expect(tree.locator('.live-dot')).toHaveCount(1);
+    await expect(accounts.locator('.live-dot')).toHaveCount(2);
+    await expect(page.locator('.worksheet-binding')).toContainText(user.name);
+    await tree.locator('.account-disconnect').click();
+    await expect(pane.locator('.live-dot')).toHaveCount(0);
+    await expect(pane.locator('.account-connect')).toHaveCount(4);
+  } finally {
+    for (const project of projects)
+      await page.request.delete('/api/projects/' + project.id, { data: {} });
+    await page.request.delete('/api/databases/' + database.id, { data: {} });
+  }
+});
+
 test('projects save accounts and open their connections', async ({ page }) => {
   const post = async (path, data) => {
     const result = await page.request.post('/api/' + path, { data });
