@@ -50,6 +50,8 @@ export function createWorksheet(id, sql, projectId = '') {
     error: '',
     execution: null,
     stopOnError: true,
+    autoCommit: null,
+    transactionActive: false,
     marks: {},
     batchCursor: null,
   };

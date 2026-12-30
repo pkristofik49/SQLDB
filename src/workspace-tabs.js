@@ -28,6 +28,7 @@ export function useWorkspaceTabs({
   databases,
   notify,
   onSelect,
+  onClose,
 }) {
   let saved, index;
   try {
@@ -272,7 +273,10 @@ export function useWorkspaceTabs({
   }
   function closeTab(item) {
     if (item.execution || item.tests?.loading) return;
-    if (item.sql?.trim() && !confirm(t('editor.closeConfirm'))) return;
+    if (item.transactionActive) {
+      if (!confirm(t('editor.closeTransaction'))) return;
+    } else if (item.sql?.trim() && !confirm(t('editor.closeConfirm'))) return;
+    if (typeof item.sql === 'string') onClose?.(item);
     removeTabs((doc) => doc === item);
   }
   function closeDetails(id) {

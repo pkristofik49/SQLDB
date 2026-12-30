@@ -269,8 +269,25 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
       ),
     );
   });
+  function validWorksheet(id) {
+    return Number.isSafeInteger(id) && id > 0;
+  }
+  app.delete('/api/sessions/:id/worksheets/:worksheetId', async (req, res) => {
+    const id = Number(req.params.worksheetId);
+    if (!validWorksheet(id)) return res.sendStatus(400);
+    await sessions.call(req.params.id, 'releaseWorksheet', id);
+    res.json({ ok: true });
+  });
   async function runQuery(req, res, exportAll = false) {
-    const { sql, limit = 1000 } = req.body;
+    const { sql, limit = 1000, worksheetId, autoCommit } = req.body;
+    if (
+      (worksheetId !== undefined && !validWorksheet(worksheetId)) ||
+      (autoCommit !== undefined &&
+        (typeof autoCommit !== 'boolean' || worksheetId === undefined))
+    )
+      return res
+        .status(400)
+        .json({ error: translate('cs', 'editor.invalidWindow') });
     if (typeof sql !== 'string' || !sql.trim() || sql.length > 200000)
       return res.status(400).json({ error: translate('cs', 'error.sqlSize') });
     if (!exportAll && (!Number.isInteger(limit) || limit < 1 || limit > 10000))
@@ -281,8 +298,15 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     const start = performance.now();
     try {
       const result = exportAll
-        ? await sessions.call(req.params.id, 'exportRows', sql)
-        : await sessions.call(req.params.id, 'execute', sql, limit);
+        ? await sessions.call(req.params.id, 'exportRows', sql, worksheetId)
+        : await sessions.call(
+            req.params.id,
+            'execute',
+            sql,
+            limit,
+            worksheetId,
+            autoCommit,
+          );
       const duration = Math.round((performance.now() - start) * 10) / 10;
       const log = store.log({
         connectionId: session.profile.id,
@@ -305,7 +329,11 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
       });
       res
         .status(error.status || (!sessions.get(req.params.id) ? 410 : 400))
-        .json({ error: error.message, log });
+        .json({
+          error: error.message,
+          log,
+          transactionActive: error.transactionActive,
+        });
     }
   }
   app.post('/api/sessions/:id/query', (req, res) => runQuery(req, res));

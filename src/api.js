@@ -17,6 +17,7 @@ export async function api(path, options = {}) {
       data.error || t('error.http', { status: response.status }),
     );
     error.status = response.status;
+    error.transactionActive = data.transactionActive;
     throw error;
   }
   return data;

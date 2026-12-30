@@ -71,7 +71,14 @@ export function createSessions({ timeout = 30000 } = {}) {
       sessions.set(id, session);
       worker.on(
         'message',
-        ({ id: messageId, result, error, type, activity }) => {
+        ({
+          id: messageId,
+          result,
+          error,
+          type,
+          activity,
+          transactionActive,
+        }) => {
           if (type === 'activity') {
             session.activity.update(activity);
             return;
@@ -80,7 +87,11 @@ export function createSessions({ timeout = 30000 } = {}) {
           if (!pending) return;
           session.pending.delete(messageId);
           clearTimeout(pending.timer);
-          error ? pending.reject(new Error(error)) : pending.resolve(result);
+          if (error)
+            pending.reject(
+              Object.assign(new Error(error), { transactionActive }),
+            );
+          else pending.resolve(result);
         },
       );
       worker.on('error', () => close(id));
@@ -105,16 +116,18 @@ export function createSessions({ timeout = 30000 } = {}) {
         error.status = 410;
         throw error;
       }
-      if (session.busy) {
+      // Worksheet cleanup can wait in the worker queue behind another tab.
+      const cleanup = method === 'releaseWorksheet';
+      if (session.busy && !cleanup) {
         const error = new Error(translate('cs', 'error.busy'));
         error.status = 409;
         throw error;
       }
-      session.busy = true;
+      if (!cleanup) session.busy = true;
       session.lastUsed = Date.now();
       const messageId = randomUUID();
       const duration =
-        method === 'utplsql' && args[0]?.action === 'run'
+        cleanup || (method === 'utplsql' && args[0]?.action === 'run')
           ? testTimeout + 30000
           : timeout;
       const result = wait(session, messageId, duration);
@@ -122,7 +135,7 @@ export function createSessions({ timeout = 30000 } = {}) {
       try {
         return await result;
       } finally {
-        session.busy = false;
+        if (!cleanup) session.busy = false;
         session.lastUsed = Date.now();
       }
     },

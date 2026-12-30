@@ -164,6 +164,7 @@ const {
   databases,
   notify,
   onSelect: selected,
+  onClose: releaseWorksheet,
 });
 const resultView = computed({
   get: () => tab.value.resultView,
@@ -214,6 +215,12 @@ const queryProfile = computed(
         connectionTarget(profile) === tab.value.target,
     ),
 );
+const writable = computed(() => queryProfile.value?.readOnly === false);
+const autoCommit = computed(
+  () =>
+    writable.value &&
+    (tab.value.autoCommit ?? queryProfile.value.autoCommit !== false),
+);
 const runProfile = computed(() =>
   connections.value.find(
     (profile) =>
@@ -231,6 +238,13 @@ const queryBlocked = computed(() => {
     );
   return isQueryBusy(tab.value.connectionId);
 });
+const transactionDisabled = computed(
+  () =>
+    !writable.value ||
+    autoCommit.value ||
+    !querySession.value ||
+    queryBlocked.value,
+);
 const databaseStates = computed(() => [...databases.value.values()]);
 const comparisons = computed(() => tabs.value.filter((doc) => doc.compare));
 const testTabs = computed(() => tabs.value.filter((doc) => doc.tests));
@@ -455,6 +469,18 @@ function selected(item) {
     null;
   error.value = state?.error ?? '';
 }
+async function releaseWorksheet(item) {
+  const state = worksheetConnection(item, databases.value);
+  if (!state?.sessionId || state.profile.readOnly) return;
+  const session = state.sessionId;
+  try {
+    await api(`/sessions/${session}/worksheets/${item.id}`, {
+      method: 'DELETE',
+    });
+  } catch (e) {
+    handleError(e, item.connectionId, session);
+  }
+}
 function invalidateConnection(id, expectedSession) {
   const state = databases.value.get(id);
   if (!state || (expectedSession && state.sessionId !== expectedSession))
@@ -465,6 +491,10 @@ function invalidateConnection(id, expectedSession) {
   state.objects = [];
   state.loaded = false;
   for (const item of tabs.value) {
+    if (item.connectionId === id && typeof item.sql === 'string') {
+      item.transactionActive = false;
+      item.autoCommit = null;
+    }
     if (
       item.connectionId === id &&
       item.execution?.sessionId === closedSession
@@ -840,7 +870,25 @@ async function run(mode = 'selection') {
 }
 const runCurrent = () => run('current');
 const runScript = () => run('script');
-async function executeStatements(statements, isScript = false) {
+function changeAutoCommit(event) {
+  const input = event.target;
+  if (input.checked && tab.value.transactionActive) {
+    input.checked = false;
+    return notify('editor.pendingTransaction');
+  }
+  tab.value.autoCommit = input.checked;
+}
+function finishTransaction(sql) {
+  if (transactionDisabled.value) return;
+  if (queryProfile.value.type === 'sqlite' && !tab.value.transactionActive)
+    return notify('editor.noTransaction');
+  return executeStatements([{ sql }], false, true);
+}
+async function executeStatements(
+  statements,
+  isScript = false,
+  control = false,
+) {
   if (!querySession.value || queryBlocked.value) return;
   if (!statements.length) return notify('editor.noStatements');
   const target = tab.value,
@@ -848,6 +896,7 @@ async function executeStatements(statements, isScript = false) {
   const execution = {
     id: ++executionId,
     sessionId: state.sessionId,
+    autoCommit: autoCommit.value,
     cancelled: false,
     progress: isScript ? { current: 1, total: statements.length } : null,
   };
@@ -861,11 +910,13 @@ async function executeStatements(statements, isScript = false) {
   const limit = rowLimit.value;
   let lastSuccess = null,
     failures = 0;
-  for (const { line } of statements) delete target.marks[line];
+  if (!control) {
+    for (const { line } of statements) delete target.marks[line];
+    target.result = null;
+    resultView.value = 'results';
+  }
   if (isScript) target.batchCursor = null;
-  target.result = null;
   error.value = '';
-  resultView.value = 'results';
   try {
     for (let index = 0; index < statements.length; index++) {
       if (!current()) return;
@@ -880,11 +931,19 @@ async function executeStatements(statements, isScript = false) {
       try {
         result = await api(`/sessions/${execution.sessionId}/query`, {
           method: 'POST',
-          body: { sql, limit },
+          body: {
+            sql,
+            limit,
+            worksheetId: target.id,
+            autoCommit: execution.autoCommit,
+          },
         });
       } catch (e) {
         if (!current()) return;
-        target.marks[line] = { error: e.message };
+        if (e.transactionActive !== undefined)
+          target.transactionActive = e.transactionActive;
+        if (!control) target.marks[line] = { error: e.message };
+        else target.resultView = 'results';
         target.error = e.message;
         failures++;
         if (isScript && !target.stopOnError && e.status === 400) continue;
@@ -896,10 +955,19 @@ async function executeStatements(statements, isScript = false) {
         return;
       }
       if (!current()) return;
+      target.transactionActive = !!result.transactionActive;
+      if (control) {
+        notify('editor.transactionDone', { sql });
+        continue;
+      }
       // When statements share a line, keep any error visible.
       target.marks[line] ??= {};
       lastSuccess = caret;
-      target.result = { ...result, sessionId: execution.sessionId };
+      target.result = {
+        ...result,
+        sessionId: execution.sessionId,
+        worksheetId: target.id,
+      };
       if (result.log)
         history.value = [
           result.log,
@@ -935,7 +1003,7 @@ async function loadExportRows(result) {
   try {
     const data = await state.request('export', {
       method: 'POST',
-      body: { sql: result.log.sql },
+      body: { sql: result.log.sql, worksheetId: result.worksheetId },
     });
     if (state.sessionId !== session || databases.value.get(id) !== state)
       throw new Error(t('export.connectionClosed'));
@@ -1105,7 +1173,9 @@ function globalKey(e) {
     (['INPUT', 'TEXTAREA', 'SELECT'].includes(
       document.activeElement?.tagName,
     ) &&
-      !document.activeElement?.closest('.stop-on-error')) ||
+      !document.activeElement?.closest(
+        '.stop-on-error, .transaction-controls',
+      )) ||
     document.activeElement?.isContentEditable ||
     document.querySelector('dialog[open]')
   )
@@ -2160,6 +2230,41 @@ onBeforeUnmount(() => {
                   </span>
                   <span>{{ t('editor.stopOnError') }}</span>
                 </label>
+                <div class="transaction-controls">
+                  <label>
+                    <input
+                      type="checkbox"
+                      :checked="autoCommit"
+                      :disabled="!writable || busy"
+                      @change="changeAutoCommit"
+                    />
+                    {{ t('connection.autoCommit') }}
+                  </label>
+                  <button
+                    class="icon-button commit"
+                    title="Commit"
+                    aria-label="Commit"
+                    :disabled="transactionDisabled"
+                    @click="finishTransaction('COMMIT')"
+                  >
+                    <Icon
+                      name="CircleCheck"
+                      :size="17"
+                    />
+                  </button>
+                  <button
+                    class="icon-button rollback"
+                    title="Rollback"
+                    aria-label="Rollback"
+                    :disabled="transactionDisabled"
+                    @click="finishTransaction('ROLLBACK')"
+                  >
+                    <Icon
+                      name="Undo2"
+                      :size="17"
+                    />
+                  </button>
+                </div>
               </div>
               <div class="editor-toolbar-right">
                 <label class="row-limit"
@@ -2192,16 +2297,12 @@ onBeforeUnmount(() => {
                   v-else-if="queryProfile"
                   class="write-label"
                   :title="
-                    queryProfile.autoCommit === false
+                    !autoCommit
                       ? t('connection.manualHelp')
                       : t('connection.writeWarning')
                   "
                   >{{
-                    t(
-                      queryProfile.autoCommit === false
-                        ? 'editor.manualCommit'
-                        : 'editor.autoCommit',
-                    )
+                    t(!autoCommit ? 'editor.manualCommit' : 'editor.autoCommit')
                   }}</span
                 >
               </div>

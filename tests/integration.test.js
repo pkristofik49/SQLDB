@@ -371,6 +371,59 @@ test('writable profile commits DDL and DML, including triggers', async () => {
     410,
   );
 });
+test('queries and exports use isolated worksheet transactions', async () => {
+  const profile = await request('/connections', 'POST', {
+    name: 'Isolated editors',
+    type: 'sqlite',
+    filename: join(directory, 'demo.sqlite'),
+    readOnly: false,
+    autoCommit: true,
+  });
+  const connected = await request(
+    `/connections/${profile.data.id}/connect`,
+    'POST',
+    {},
+  );
+  const path = '/sessions/' + connected.data.sessionId;
+  const run = (worksheetId, sql, autoCommit) =>
+    request(path + '/query', 'POST', { worksheetId, sql, autoCommit });
+  const read = 'SELECT n FROM worksheet_test ORDER BY n';
+  const insert = 'INSERT INTO worksheet_test VALUES (1)';
+  try {
+    assert.equal((await run(1, 'CREATE TABLE worksheet_test(n)')).status, 200);
+    assert.equal((await run(1, insert, false)).data.transactionActive, true);
+    assert.equal((await run(1, 'BAD SQL', false)).data.transactionActive, true);
+    assert.equal((await run(1, read, true)).status, 400);
+    assert.deepEqual((await run(2, read, true)).data.rows, []);
+    assert.deepEqual((await run(3, read, false)).data.rows, []);
+    assert.deepEqual((await run(1, read, false)).data.rows, [[1]]);
+    const exported = await request(path + '/export', 'POST', {
+      worksheetId: 1,
+      sql: read,
+    });
+    assert.deepEqual(exported.data.rows, [[1]]);
+    assert.equal((await run(1, 'COMMIT', false)).data.transactionActive, false);
+    assert.deepEqual((await run(2, read)).data.rows, [[1]]);
+    await run(2, insert, true);
+    await run(1, insert, false);
+    await run(1, 'ROLLBACK', false);
+    assert.deepEqual((await run(3, read)).data.rows, [[1], [1]]);
+    await run(1, insert, false);
+    const closed = await request(path + '/worksheets/1', 'DELETE');
+    assert.equal(closed.status, 200);
+    assert.deepEqual((await run(1, read)).data.rows, [[1], [1]]);
+    assert.equal((await run(0, insert, false)).status, 400);
+    assert.equal((await run(2, insert, 'false')).status, 400);
+    const denied = await request(`/sessions/${sessionId}/query`, 'POST', {
+      sql: insert,
+      worksheetId: 1,
+      autoCommit: true,
+    });
+    assert.equal(denied.status, 400);
+  } finally {
+    await request(`/connections/${profile.data.id}`, 'DELETE', {});
+  }
+});
 test('blocks requests from foreign browser origins', async () => {
   const response = await fetch(`${base}/connections`, {
     headers: { Origin: 'https://example.com' },

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import oracledb from 'oracledb';
 import { connectAdapter } from '../server/adapters.js';
+import { connectWorksheets } from '../server/worksheet-sessions.js';
 import { createApp } from '../server/app.js';
 import { createActivityState } from '../server/query-activity.js';
 
@@ -300,6 +301,53 @@ test('Oracle view refresh filters ALL_OBJECTS before pagination', async (t) => {
       .filter((e) => e.phase === 'transaction')
       .every((e) => e.rowCount == null),
   );
+});
+
+test('Oracle isolates worksheet transactions and autocommit', async (t) => {
+  const calls = [];
+  let connections = 0;
+  t.mock.method(oracledb, 'getConnection', async (login) => {
+    assert.equal(login.user, 'PROXY[APP]');
+    const id = ++connections;
+    return {
+      async execute(sql, binds, { autoCommit }) {
+        calls.push([id, sql, autoCommit]);
+        this.transactionInProgress = !autoCommit && sql.startsWith('UPDATE');
+        return { rowsAffected: 1 };
+      },
+      async close() {},
+    };
+  });
+  const profile = {
+    type: 'oracle',
+    username: 'PROXY',
+    proxySchema: 'APP',
+    readOnly: false,
+    autoCommit: true,
+  };
+  const db = await connectWorksheets(profile, '');
+  const update = 'UPDATE sample SET value=1';
+  const run = (id, sql, mode) => db.execute(sql, 1000, id, mode);
+  assert.equal(connections, 1);
+  assert.equal((await run(7, update, false)).transactionActive, true);
+  assert.equal((await run(8, update)).transactionActive, false);
+  await assert.rejects(run(7, update, true), /Autocommit/);
+  await run(7, 'ROLLBACK', false);
+  await run(7, update, false);
+  await run(7, 'COMMIT', false);
+  await run(7, update, true);
+  assert.deepEqual(calls, [
+    [2, update, false],
+    [3, update, true],
+    [2, 'ROLLBACK', false],
+    [2, update, false],
+    [2, 'COMMIT', false],
+    [2, update, true],
+  ]);
+  assert.equal(profile.autoCommit, true);
+  await db.releaseWorksheet(7);
+  await db.releaseWorksheet(8);
+  await db.close();
 });
 
 test('Oracle tools leave manual writes pending', async (t) => {

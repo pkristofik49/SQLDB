@@ -560,17 +560,25 @@ V nastavení uživatele jsou dva přepínače. Při vytváření souboru SQLite 
 nastavují přímo u nové databáze. Proxy schémata přebírají nastavení účtu.
 
 - **Pouze pro čtení** zakáže zápis a deaktivuje přepínač **Autocommit**.
-- Při vypnutí obou přepínačů spouštějte v editoru `COMMIT;` pro potvrzení změn
-  nebo `ROLLBACK;` pro jejich vrácení. Tento režim se v editoru zobrazuje jako
-  **Ruční potvrzení**.
+- Při vypnutí obou přepínačů použijte v editoru ikony **Commit** pro potvrzení
+  změn a **Rollback** pro jejich vrácení. Fungují i SQL příkazy `COMMIT;` a
+  `ROLLBACK;`.
 - **Autocommit** zapne automatické potvrzování zápisů. U nových účtů v dialogu
   je vypnutý. Starší zapisovatelné profily i starší klienti vytvářející profil
   přes `POST /api/connections` bez volby `autoCommit` si zachovávají automatické
   potvrzování.
 
-Všechny záložky na stejném živém spojení sdílejí jednu transakci, a to i mezi
-projekty. Před odpojením, změnou nastavení účtu nebo obnovením stránky transakci
-dokončete. Při zániku spojení se nepotvrzené změny ztratí.
+Každé SQL okno přebírá výchozí režim z účtu. Volba **Autocommit** vedle
+**Zastavit při chybě** platí jen pro toto okno do odpojení. Zapnout ji lze až po
+dokončení otevřené transakce. Při zapnutém automatickém potvrzování jsou ikony
+**Commit** a **Rollback** neaktivní.
+
+Při prvním příkazu každého zapisovatelného okna otevře SQLDB samostatnou
+databázovou relaci. Průzkumník a další nástroje používají původní relaci. Proces
+připojení proto po dobu připojení drží heslo zapisovatelného účtu v paměti. Při
+zavření okna se jeho nepotvrzené změny vrátí zpět. Odpojení účtu, zrušení
+běžícího dotazu nebo vypršení spojení ukončí relace všech jeho oken. Před
+obnovením stránky dokončete otevřené transakce.
 
 V ručním režimu PostgreSQL zahájí SQLDB transakci i pro uživatelský SELECT. Po
 chybě může být nutný `ROLLBACK` nebo návrat k uloženému bodu. V SQLite běžný
@@ -659,8 +667,8 @@ FETCH.
 
 V každém řádku můžete po zaměření záložky použít šipky doleva a doprava. Při
 přepínání se vrátíte k naposledy použitému oknu. Dva projekty se stejným účtem
-sdílejí živé spojení, ale mají vlastní editory, výsledky a detaily. Odpojení
-zavře detaily daného účtu ve všech projektech. Po odebrání účtu z projektu nebo
+sdílejí přihlášení a mají vlastní transakce, výsledky a detaily. Odpojení zavře
+detaily daného účtu ve všech projektech. Po odebrání účtu z projektu nebo
 smazání projektu najdete rozepsané SQL pod **Bez projektu**.
 
 ## Porovnání schémat a objektů (Compare)

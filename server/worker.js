@@ -1,8 +1,8 @@
-import { connectAdapter } from './adapters.js';
+import { connectWorksheets } from './worksheet-sessions.js';
 
 process.once('message', async ({ profile, password }) => {
   try {
-    const adapter = await connectAdapter(profile, password, (activity) => {
+    const adapter = await connectWorksheets(profile, password, (activity) => {
       if (process.connected)
         try {
           process.send({ type: 'activity', activity }, () => {});
@@ -16,7 +16,11 @@ process.once('message', async ({ profile, password }) => {
         try {
           process.send({ id, result: await adapter[method](...args) });
         } catch (error) {
-          process.send({ id, error: error.message });
+          process.send({
+            id,
+            error: error.message,
+            transactionActive: error.transactionActive,
+          });
         }
       });
     });

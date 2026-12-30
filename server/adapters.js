@@ -49,7 +49,7 @@ function sqliteChanges(sql, changes) {
     : null;
 }
 
-// Each worker owns a single connection. Let the driver report transaction
+// Each adapter owns a single connection. Let the driver report transaction
 // boundaries, including rollbacks after errors and explicit BEGIN statements.
 function needsBegin(type, db, sql) {
   const command = leadingSql(sql);
@@ -623,14 +623,17 @@ export async function connectAdapter(profile, password, onActivity) {
     }
     return { ...metadata, definition };
   }
+  function inTransaction() {
+    if (profile.type === 'sqlite') return db.isTransaction;
+    if (profile.type === 'postgres')
+      return ['T', 'E'].includes(db.getTransactionStatus?.());
+    return !!db.transactionInProgress;
+  }
   return {
     execute,
+    inTransaction,
     async exportRows(sql) {
-      if (
-        (profile.type === 'oracle' && db.transactionInProgress) ||
-        (profile.type === 'postgres' &&
-          ['T', 'E'].includes(db.getTransactionStatus?.()))
-      )
+      if (profile.type !== 'sqlite' && inTransaction())
         throw new Error(translate('cs', 'export.transactionActive'));
       try {
         return await execute(sql, Infinity, [], 'user', true);

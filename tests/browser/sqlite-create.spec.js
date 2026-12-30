@@ -23,6 +23,13 @@ test('create SQLite in a chosen folder and write through its access', async ({
   try {
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    const toolbar = page.locator('.editor-toolbar');
+    const autoCommit = toolbar.getByRole('checkbox', { name: 'Autocommit' });
+    const commit = toolbar.getByRole('button', { name: 'Commit', exact: true });
+    const rollback = toolbar.getByRole('button', { name: 'Rollback' });
+    await expect(autoCommit).toBeDisabled();
+    await expect(commit).toBeDisabled();
+    await expect(rollback).toBeDisabled();
     await button('Nová databáze').click();
     const modal = page.locator('.connection-settings[open]');
     await modal.getByLabel('Název databáze', { exact: true }).fill(name);
@@ -65,6 +72,10 @@ test('create SQLite in a chosen folder and write through its access', async ({
     await group.locator('.connection-select').click();
     await expect(page.locator('.worksheet-binding')).toContainText(name);
     await expect(page.locator('.write-label')).toHaveText('Ruční potvrzení');
+    await expect(autoCommit).not.toBeChecked();
+    await expect(commit).toBeEnabled();
+    await expect(rollback).toBeEnabled();
+    await toolbar.screenshot({ path: 'test-results/worksheet-tx.png' });
     const editor = page.locator('.code-input');
     await editor.fill(
       'CREATE TABLE sample(id INTEGER);\n' +
@@ -84,6 +95,39 @@ test('create SQLite in a chosen folder and write through its access', async ({
     await expect(
       page.getByRole('cell', { name: '0', exact: true }),
     ).toBeVisible();
+    const run = async (sql) => {
+      await editor.fill(sql);
+      await editor.press('Control+Home');
+      await editor.press('F9');
+      await expect(toolbar.locator('.run-button')).toBeEnabled();
+    };
+    await run('CREATE TABLE sample(id INTEGER);');
+    await autoCommit.click();
+    await expect(autoCommit).not.toBeChecked();
+    await expect(page.getByText(/Před zapnutím Autocommit/)).toBeVisible();
+    await commit.click();
+    await expect(page.getByText('Příkaz COMMIT byl proveden.')).toBeVisible();
+    await run('INSERT INTO sample VALUES (39);\nSELECT * FROM sample;');
+    const cell = (name) => page.getByRole('cell', { name, exact: true });
+    await expect(cell('39')).toBeVisible();
+    await page.locator('.new-tab-button').click();
+    await expect(autoCommit).not.toBeChecked();
+    await autoCommit.check();
+    await expect(commit).toBeDisabled();
+    await expect(rollback).toBeDisabled();
+    await run('SELECT count(*) FROM sample;');
+    await expect(cell('0')).toBeVisible();
+    const tabs = page.locator('.query-tab').getByRole('tab');
+    await tabs.first().click();
+    await expect(autoCommit).not.toBeChecked();
+    await rollback.click();
+    await expect(page.getByText('Příkaz ROLLBACK byl proveden.')).toBeVisible();
+    await expect(cell('39')).toBeVisible();
+    await tabs.last().click();
+    await expect(autoCommit).toBeChecked();
+    await run('INSERT INTO sample VALUES (78);\nSELECT * FROM sample;');
+    await expect(cell('78')).toBeVisible();
+    await expect(cell('39')).toHaveCount(0);
   } finally {
     if (database)
       await page.request.delete('/api/databases/' + database.id, { data: {} });
