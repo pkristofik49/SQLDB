@@ -1360,18 +1360,28 @@ onBeforeUnmount(() => {
                 sideMode === 'explorer' ? t('layout.movePane') : undefined
               "
             >
-              <span>{{ t('connections.heading') }}</span><span
-                class="small-count"
-                >{{ connections.length }}</span
-              ><button
+              <span>{{ t('connections.heading') }}</span>
+              <span class="small-count">{{ connections.length }}</span>
+              <button
                 class="icon-button"
-                :title="t('connections.new')"
-                :aria-label="t('connections.new')"
+                :title="t('hierarchy.databaseNew')"
+                :aria-label="t('hierarchy.databaseNew')"
                 :disabled="!!connecting"
-                @click="newConnection()"
+                @click="hierarchyModal('database')"
               >
                 <Icon
                   name="Plus"
+                  :size="16"
+                />
+              </button>
+              <button
+                class="icon-button"
+                :title="t('groups.new')"
+                :aria-label="t('groups.new')"
+                @click="openFolder()"
+              >
+                <Icon
+                  name="FolderPlus"
                   :size="16"
                 />
               </button>
@@ -1381,27 +1391,6 @@ onBeforeUnmount(() => {
                 :expand-label="t('layout.expandConnections')"
                 :collapse-label="t('layout.collapseConnections')"
               />
-            </div>
-            <div class="connection-create-actions">
-              <button
-                class="button secondary new-database-button"
-                :disabled="!!connecting"
-                @click="hierarchyModal('database')"
-              >
-                <Icon
-                  name="Plus"
-                  :size="14"
-                />{{ t('hierarchy.databaseNew') }}
-              </button>
-              <button
-                class="button secondary"
-                @click="openFolder()"
-              >
-                <Icon
-                  name="FolderOpen"
-                  :size="14"
-                />{{ t('groups.new') }}
-              </button>
             </div>
             <ConnectionTree
               :groups="connectionGroups"
@@ -1438,7 +1427,8 @@ onBeforeUnmount(() => {
               <Icon
                 name="Plus"
                 :size="15"
-              />{{ t('hierarchy.quickConnection') }}<span>↗</span>
+              />{{ t('hierarchy.quickConnection')
+              }}<span aria-hidden="true">↗</span>
             </button>
           </section>
         </template>

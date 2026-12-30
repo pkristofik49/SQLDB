@@ -123,7 +123,7 @@ test('project folder selection, opening and detaching', async ({ page }) => {
     await location.fill(parent);
     await button('Přejít').click();
     await expect(location).toHaveValue(parent);
-    await button('Nová složka').click();
+    await picker.getByRole('button', { name: 'Nová složka' }).click();
     const newName = picker.getByRole('textbox', { name: 'Název nové složky' });
     await expect(newName).toBeFocused();
     await expect(button('Vytvořit')).toBeDisabled();
@@ -135,7 +135,7 @@ test('project folder selection, opening and detaching', async ({ page }) => {
     await button('O úroveň výš').click();
     await expect(button('Složka & SQL')).toBeVisible();
     await page.screenshot({ path: 'test-results/directory-picker.png' });
-    await button('Nová složka').click();
+    await picker.getByRole('button', { name: 'Nová složka' }).click();
     await newName.fill('Složka & SQL');
     await button('Vytvořit').click();
     await expect(picker.getByRole('alert')).toContainText('již existuje');

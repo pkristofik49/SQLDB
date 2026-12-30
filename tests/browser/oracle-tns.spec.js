@@ -23,7 +23,7 @@ test('switching engines keeps the dialog and footer in place', async ({
 }) => {
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-  for (const name of ['Nové připojení', 'Nová databáze']) {
+  for (const name of ['Rychlé připojení', 'Nová databáze']) {
     await page.getByRole('button', { name, exact: true }).click();
     const dialog = page.getByRole('dialog');
     const footer = dialog.locator('.modal-footer');
@@ -55,7 +55,7 @@ test('connection forms fit without scrolling', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
   await page
-    .getByRole('button', { name: 'Nové připojení', exact: true })
+    .getByRole('button', { name: 'Rychlé připojení', exact: true })
     .click();
   const dialog = page.getByRole('dialog');
   await page.setViewportSize({ width: 1024, height: 600 });

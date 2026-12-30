@@ -40,7 +40,7 @@ test('database icons match the engine across both themes', async ({ page }) => {
     }
     expect(colors.size).toBe(3);
     await page
-      .getByRole('button', { name: 'Nové připojení', exact: true })
+      .getByRole('button', { name: 'Rychlé připojení', exact: true })
       .click();
     const options = page.locator('.database-options');
     for (const { type } of catalog) {
@@ -128,7 +128,7 @@ test(
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
     await page
-      .getByRole('button', { name: 'Nové připojení', exact: true })
+      .getByRole('button', { name: 'Rychlé připojení', exact: true })
       .click();
     await page
       .getByRole('textbox', { name: 'Název připojení', exact: true })
@@ -165,7 +165,7 @@ test(
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
     await page
-      .getByRole('button', { name: 'Nové připojení', exact: true })
+      .getByRole('button', { name: 'Rychlé připojení', exact: true })
       .click();
     await page
       .getByRole('textbox', { name: 'Název připojení', exact: true })

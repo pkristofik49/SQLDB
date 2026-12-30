@@ -1,22 +1,3 @@
-.new-database-button {
-  margin: 0 15px 10px;
-  justify-content: center;
-  flex-shrink: 0;
-  font-size: 0.8125rem;
-}
-.connection-create-actions {
-  display: flex;
-  gap: 5px;
-  margin: 0 10px 10px;
-  flex-shrink: 0;
-}
-.connection-create-actions .button {
-  flex: 1;
-  padding: 8px 5px;
-  margin: 0;
-  font-size: 0.75rem;
-  gap: 5px;
-}
 .database-folder-heading {
   display: flex;
   align-items: center;

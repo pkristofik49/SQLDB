@@ -25,7 +25,7 @@ test(
     };
     try {
       await page
-        .getByRole('button', { name: 'Nové připojení', exact: true })
+        .getByRole('button', { name: 'Rychlé připojení', exact: true })
         .click();
       await page
         .getByRole('textbox', { name: 'Název připojení', exact: true })

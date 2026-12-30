@@ -11,9 +11,6 @@
   z-index: 16;
   outline-offset: -2px;
 }
-.sidebar .connection-create-actions {
-  flex-wrap: wrap;
-}
 .sidebar-panes,
 .connections-pane,
 .explorer-pane {

@@ -200,7 +200,7 @@ test(
       fullPage: true,
     });
     await page
-      .getByRole('button', { name: 'New connection', exact: true })
+      .getByRole('button', { name: 'Quick connection', exact: true })
       .click();
     await expect(
       page.getByRole('textbox', { name: 'Connection name', exact: true }),

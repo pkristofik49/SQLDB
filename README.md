@@ -137,25 +137,28 @@ se u něj nezobrazují.
 
 ## Databáze, uživatelé a proxy schémata
 
-Databáze lze uspořádat do vlastních pojmenovaných skupin. Tlačítkem **Nová
-skupina** vytvořte složku. Ve **Správě připojení** vyberte skupinu pomocí ikony
-složky u názvu databáze. Skupinu lze vybrat také při vytváření nebo úpravě
-databáze. Tlačítko `+` u skupiny připraví novou databázi rovnou v této skupině.
-Databázi lze také vzít myší za její název a přetáhnout na cílovou skupinu,
-včetně sbalené skupiny nebo **Bez skupiny**. Cíl se při přetažení zvýrazní; po
-puštění se skupina rozbalí a přesun se uloží. Přetažení do stejné skupiny
-neprovádí další uložení. Pokud uložení selže, databáze zůstane v původní
-skupině. Skupiny lze přejmenovat, rozbalit, sbalit a odstranit. Jedna databáze
-patří do jedné skupiny; nepřiřazené jsou v **Bez skupiny**.
+V záhlaví **Připojení** klikněte na ikonu složky s plusem a zadejte název nové
+složky. Samostatné `+` v záhlaví otevře dialog **Nová databáze**. Tlačítko `+`
+přímo u složky předvybere tuto složku pro novou databázi. **Rychlé připojení**
+najdete pod seznamem databází.
 
-Odstranění skupiny zachová její databáze, uživatele i uložená hesla a přesune
-databáze do **Bez skupiny**. Přesun ani přejmenování skupiny neukončuje živá
-spojení a nemění vazby SQL záložek. Skupiny a přiřazení se ukládají do lokálního
-katalogu a zůstávají zachované po obnovení aplikace. API skupin je dostupné na
-`/api/database-groups`, přesun databáze přes `PATCH /api/databases/:id/group` s
-tělem `{ "groupId": "id-skupiny" }`, případně `{ "groupId": null }`.
+Ve **Správě připojení** vyberte složku pomocí ikony složky u názvu databáze.
+Složku lze vybrat také při vytváření nebo úpravě databáze. Databázi můžete
+přetáhnout za název do jiné složky, i sbalené, nebo do části **Bez složky**. Cíl
+se při přetažení zvýrazní. Po puštění se složka rozbalí a přesun se uloží.
+Přetažení do stejné složky neprovádí další uložení. Pokud uložení selže,
+databáze zůstane v původní složce. Každá databáze patří nejvýše do jedné složky.
+Složky lze přejmenovat, rozbalit, sbalit a odstranit.
 
-Uvnitř skupiny má správa připojení tři úrovně:
+Odstranění složky přesune její databáze do části **Bez složky** a zachová
+uživatele i uložená hesla. Přesun databáze ani přejmenování složky neukončuje
+živá spojení a nemění vazby SQL záložek. Složky a přiřazení se ukládají do
+lokálního katalogu a zůstávají zachované po obnovení aplikace. API složek je
+dostupné na `/api/database-groups`, přesun databáze přes
+`PATCH /api/databases/:id/group` s tělem `{ "groupId": "id-slozky" }`, případně
+`{ "groupId": null }`.
+
+Uvnitř složky má správa připojení tři úrovně:
 
 1. **Databáze** má vlastní název, typ, server a port, databázi / service name,
    SSL nebo TCPS a u Oracle také režim Thin / Thick a cestu ke klientovi. SQLite
@@ -167,7 +170,7 @@ Uvnitř skupiny má správa připojení tři úrovně:
 3. **Proxy schémata Oracle** patří k uživateli a používají jeho přihlašovací
    údaje i nastavení pouze pro čtení. Heslo se nekopíruje ke každému schématu.
 
-Tlačítkem **Nová databáze** vytvořte první úroveň. Ve **Správě připojení**
+Databázi vytvořte ikonou `+` v záhlaví **Připojení**. Ve **Správě připojení**
 přidejte uživatele tlačítkem `+` u databáze. Při vytváření nebo úpravě uživatele
 Oracle vyplňte pole **Proxy schémata Oracle**. Na každý řádek patří jeden název
 schématu bez závorek, například `HR`. Změny se uloží společně s uživatelem.

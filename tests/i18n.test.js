@@ -82,6 +82,18 @@ test(
   },
 );
 
+test('directory errors from both server versions follow the UI locale', () => {
+  const legacy = 'Skupina s tímto názvem již existuje.';
+  const current = 'Složka s tímto názvem již existuje.';
+  for (const message of [legacy, current]) {
+    assert.equal(translateMessage('cs', message), current);
+    assert.equal(
+      translateMessage('en', message),
+      'A directory with this name already exists.',
+    );
+  }
+});
+
 test(
   'explorer search follows the chosen language ' +
     'without modifying catalog ' +

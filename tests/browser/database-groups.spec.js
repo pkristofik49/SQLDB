@@ -1,5 +1,26 @@
 import { test, expect } from './fixtures';
 
+test('the Connections header has two creation icons', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Jazyk' }).selectOption('en');
+  const pane = page.locator('.connections-pane');
+  const header = pane.locator('.sidebar-section-heading');
+  await expect(pane.locator('.connection-create-actions')).toHaveCount(0);
+  await pane.screenshot({ path: 'test-results/directories.png' });
+  for (const name of ['New directory', 'New database']) {
+    const icon = header.getByRole('button', { name, exact: true });
+    await expect(icon).toHaveAttribute('title', name);
+    await expect(icon).toHaveText('');
+    await expect(icon.locator('svg')).toBeVisible();
+    await icon.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { name })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+  }
+});
+
 test('custom folders organize live databases without reconnecting', async ({
   page,
 }) => {
@@ -20,10 +41,10 @@ test('custom folders organize live databases without reconnecting', async ({
     const dialog = page.getByRole('dialog');
     for (const name of [firstName, secondName]) {
       await page
-        .getByRole('button', { name: 'Nová skupina', exact: true })
+        .getByRole('button', { name: 'Nová složka', exact: true })
         .click();
-      await dialog.getByLabel('Název skupiny', { exact: true }).fill(name);
-      await dialog.getByRole('button', { name: 'Uložit skupinu' }).click();
+      await dialog.getByLabel('Název složky', { exact: true }).fill(name);
+      await dialog.getByRole('button', { name: 'Uložit složku' }).click();
       await expect(dialog).not.toBeVisible();
       const groups = await (
         await page.request.get('/api/database-groups')
@@ -35,7 +56,7 @@ test('custom folders organize live databases without reconnecting', async ({
     const second = page.locator(`[data-group-id="${groupIds[1]}"]`);
     const chooseGroup = () =>
       database.getByRole('combobox', {
-        name: `Skupina databáze ${demo.databaseName}`,
+        name: `Složka databáze ${demo.databaseName}`,
         exact: true,
       });
     await chooseGroup().selectOption(groupIds[0]);
@@ -47,12 +68,12 @@ test('custom folders organize live databases without reconnecting', async ({
     );
     await first
       .getByRole('button', {
-        name: `Upravit skupinu ${firstName}`,
+        name: `Upravit složku ${firstName}`,
         exact: true,
       })
       .click();
-    await dialog.getByLabel('Název skupiny').fill(firstName + ' renamed');
-    await dialog.getByRole('button', { name: 'Uložit skupinu' }).click();
+    await dialog.getByLabel('Název složky').fill(firstName + ' renamed');
+    await dialog.getByRole('button', { name: 'Uložit složku' }).click();
     await expect(dialog).not.toBeVisible();
     await chooseGroup().selectOption(groupIds[1]);
     await expect(
@@ -61,7 +82,7 @@ test('custom folders organize live databases without reconnecting', async ({
     page.once('dialog', (confirmation) => confirmation.accept());
     await second
       .getByRole('button', {
-        name: `Odstranit skupinu ${secondName}`,
+        name: `Odstranit složku ${secondName}`,
         exact: true,
       })
       .click();
@@ -85,7 +106,7 @@ test('custom folders organize live databases without reconnecting', async ({
     ).toBeVisible();
     await first
       .getByRole('button', {
-        name: `Přidat databázi do skupiny ${firstName} renamed`,
+        name: `Přidat databázi do složky ${firstName} renamed`,
         exact: true,
       })
       .click();
@@ -94,7 +115,7 @@ test('custom folders organize live databases without reconnecting', async ({
       .fill(`Grouped database ${suffix}`);
     await dialog.locator('.database-option.sqlite').click();
     await expect(
-      dialog.getByLabel('Skupina databáze', { exact: true }),
+      dialog.getByLabel('Složka databáze', { exact: true }),
     ).toHaveValue(groupIds[0]);
     await dialog.getByLabel('Cesta k souboru na serveru').fill(demo.filename);
     await dialog.getByRole('button', { name: 'Uložit databázi' }).click();
