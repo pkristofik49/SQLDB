@@ -361,7 +361,7 @@ function addDatabase(folder) {
                 >
                   <Icon
                     name="KeyRound"
-                    :size="15"
+                    :size="14"
                   />
                   <strong class="connection-label">{{
                     userLabel(user)

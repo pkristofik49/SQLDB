@@ -1,5 +1,19 @@
 import { test, expect } from './fixtures';
 
+async function expectAlignedAccounts(group) {
+  const rows = group.locator('.connection-select');
+  await expect(rows).toHaveCount(4);
+  for (const selector of ['svg:first-child', '.connection-label']) {
+    const offsets = await rows
+      .locator(selector)
+      .evaluateAll((elements) =>
+        elements.map((element) => element.getBoundingClientRect().left),
+      );
+    expect(offsets).toHaveLength(4);
+    expect(new Set(offsets).size).toBe(1);
+  }
+}
+
 test('database, users and Oracle proxy schemas form a saved tree', async ({
   page,
 }) => {
@@ -73,6 +87,7 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
     await expect(
       group.locator('.proxy-connections .connection-select'),
     ).toHaveCount(2);
+    await expectAlignedAccounts(group);
     await page.screenshot({
       path: 'test-results/connection-hierarchy.png',
       fullPage: true,
@@ -392,6 +407,7 @@ test('database toggle connects all users and proxies in place', async ({
     await expect(page.locator('.worksheet-binding')).toContainText('Demo');
     await group.locator('.database-group-toggle').click();
     await expect(group.locator('.live-dot')).toHaveCount(4);
+    await expectAlignedAccounts(group);
     await expect(page.locator('.toast-message')).toContainText('4 z 4');
     await disconnect.click();
     await expect(connect).toBeEnabled();
