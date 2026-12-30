@@ -136,11 +136,12 @@ export function monitorQuery(engine, { view, session } = {}) {
   } else if (isOracle) {
     if (view !== 'sessions')
       fields.unshift(`s.username, s.sid, s.serial# AS serial_no,
-        s.status, s.program`);
+        s.status, s.program, s.type, s.schemaname`);
   } else {
     fields.unshift(`s.usename AS username, s.pid AS sid,
       ${serial} AS serial_no, s.state AS status,
       s.application_name AS program`);
+    if (view !== 'sessions') fields.push('s.datname');
   }
 
   const sql = [

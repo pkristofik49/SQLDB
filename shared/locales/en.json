@@ -283,6 +283,8 @@
   "monitor.details": "Fetch details",
   "monitor.grouped": "Group by program",
   "monitor.activeOnly": "Active only",
+  "monitor.hideInternal": "Hide Oracle internal",
+  "monitor.connectedOnly": "Only connected schemas",
   "monitor.search": "Search sessions…",
   "monitor.noProgram": "No program",
   "monitor.empty": "No records",

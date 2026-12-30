@@ -1,6 +1,42 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browseSessions, monitorQuery } from '../server/session-browser.js';
+import { connectedSessionFilter } from '../src/session-filters.js';
+
+test('connected schemas use live proxy targets in this database', () => {
+  const profile = { type: 'oracle', databaseId: 'db1', username: 'admin' };
+  const states = [
+    { profile, sessionId: null },
+    { profile: { ...profile, proxySchema: 'sales' }, sessionId: 'proxy' },
+    { profile: { ...profile, username: 'hr' }, sessionId: 'direct' },
+    {
+      profile: { ...profile, databaseId: 'db2', username: 'other' },
+      sessionId: 'external',
+    },
+  ];
+  const matches = connectedSessionFilter(profile, states);
+  assert.ok(matches({ username: 'SALES' }));
+  assert.ok(matches({ username: 'HR' }));
+  assert.ok(matches({ username: 'APP', schemaname: 'SALES' }));
+  assert.ok(!matches({ username: 'ADMIN' }));
+  assert.ok(!matches({ username: 'OTHER' }));
+  assert.ok(!matches({ username: null, schemaname: '' }));
+});
+
+test('connected PostgreSQL roles match the database and exact login', () => {
+  const profile = { id: 'a', type: 'postgres', database: 'db', username: 'HR' };
+  const matches = connectedSessionFilter(profile, [
+    { profile, sessionId: 'one' },
+    { profile: { ...profile, id: 'b', username: 'hr' }, sessionId: 'two' },
+  ]);
+  assert.ok(matches({ username: 'HR', datname: 'db' }));
+  assert.ok(!matches({ username: 'HR', datname: 'elsewhere' }));
+  assert.ok(!matches({ username: 'hr', datname: 'db' }));
+  for (const view of ['sessions', 'locks', 'waits']) {
+    const { sql } = monitorQuery('postgres', { view });
+    assert.match(sql, /s\.datname\b/);
+  }
+});
 
 test('Oracle monitor queries bind SID and serial for every detail', () => {
   const session = { sid: 154, serial_no: 33289 };
@@ -27,6 +63,8 @@ test('Oracle monitor queries bind SID and serial for every detail', () => {
   for (const view of ['sessions', 'locks', 'undo', 'waits']) {
     const { sql, binds } = monitorQuery('oracle', { view });
     assert.match(sql, /s.serial# AS serial_no/);
+    assert.match(sql, /s\.type\b/);
+    assert.match(sql, /s\.schemaname\b/);
     assert.doesNotMatch(sql, /sql_fulltext/);
     assert.deepEqual(binds, []);
   }

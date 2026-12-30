@@ -652,6 +652,13 @@ relace. Tažením předělu změníte výšku detailu. Přehledy a detaily mají
 000 řádků na dotaz. Pokud je odpověď delší, zobrazí se upozornění. Filtry
 pracují nad načtenými řádky.
 
+**Skrýt interní procesy Oracle** ponechá jen relace typu `USER` s uživatelským
+jménem. **Jen připojená schémata** zobrazí relace pro účty, které máte v tomto
+okně SQLDB připojené ke stejné databázi. U Oracle se porovnává uživatel i
+aktuální schéma relace. Proxy spojení přidává do filtru cílové schéma. U
+PostgreSQL se porovnává přihlášená role a název databáze. Filtry lze kombinovat
+s hledáním a volbou **Jen aktivní**.
+
 - **Oracle** používá `V$SESSION` v aktuální instanci. Zámky, UNDO a čekání mají
   samostatné přehledy. Detail ověřuje `SID` i `SERIAL#`. Aktivní a předchozí SQL
   pochází z `V$SQL`, pokud je tam příkaz stále dostupný. Další záložky čtou

@@ -8,6 +8,7 @@ import {
   onMounted,
 } from 'vue';
 import { t, locale, messageText } from '../preferences';
+import { connectedSessionFilter } from '../session-filters';
 import Icon from './AppIcon.vue';
 import SqlCode from './SqlCode.vue';
 import SessionGrid from './SessionGrid.vue';
@@ -65,11 +66,20 @@ const groupLabel = computed(() =>
 );
 const height = ref(400);
 const localStates = new WeakMap();
+const connectedFilter = computed(() =>
+  !local && ui.connectedOnly
+    ? connectedSessionFilter(state.profile, props.states)
+    : null,
+);
 const visible = computed(() => {
   const term = ui.search.trim().toLowerCase();
+  const connected = connectedFilter.value;
   return rows.value.filter((row) => {
     if (ui.activeOnly && String(row.status).toLowerCase() !== 'active')
       return false;
+    if (oracle && ui.hideInternal && (row.type !== 'USER' || !row.username))
+      return false;
+    if (connected && !connected(row)) return false;
     return (
       !term ||
       Object.values(row).some(
@@ -237,7 +247,7 @@ watch(
   () => schedule(),
 );
 watch(
-  () => [ui.search, ui.activeOnly],
+  () => [ui.search, ui.activeOnly, ui.hideInternal, connectedFilter.value],
   () => {
     const before = selected.value;
     restoreSelection();
@@ -354,36 +364,53 @@ async function copySql() {
         :title="t('monitor.count')"
         >{{ visible.length }} / {{ rows.length }}</span
       >
-      <label v-if="!local"
-        ><input
-          type="checkbox"
-          v-model="ui.grouped"
-        />{{ t('monitor.grouped') }}</label
-      >
-      <button
-        v-if="ui.grouped && visible.length"
-        class="icon-button"
-        :aria-label="groupLabel"
-        :title="groupLabel"
-        @click="grid.toggleAll()"
-      >
-        <Icon
-          :name="grid?.allClosed ? 'ChevronDown' : 'ChevronUp'"
-          :size="14"
-        />
-      </button>
-      <label v-if="!local"
-        ><input
-          type="checkbox"
-          v-model="ui.activeOnly"
-        />{{ t('monitor.activeOnly') }}</label
-      >
       <input
         type="search"
         v-model="ui.search"
         :placeholder="t('monitor.search')"
         :aria-label="t('monitor.search')"
       />
+      <div
+        v-if="!local"
+        class="monitor-filters"
+      >
+        <label
+          ><input
+            type="checkbox"
+            v-model="ui.grouped"
+          />{{ t('monitor.grouped') }}</label
+        >
+        <button
+          v-if="ui.grouped && visible.length"
+          class="icon-button"
+          :aria-label="groupLabel"
+          :title="groupLabel"
+          @click="grid.toggleAll()"
+        >
+          <Icon
+            :name="grid?.allClosed ? 'ChevronDown' : 'ChevronUp'"
+            :size="14"
+          />
+        </button>
+        <label
+          ><input
+            type="checkbox"
+            v-model="ui.activeOnly"
+          />{{ t('monitor.activeOnly') }}</label
+        >
+        <label v-if="oracle"
+          ><input
+            type="checkbox"
+            v-model="ui.hideInternal"
+          />{{ t('monitor.hideInternal') }}</label
+        >
+        <label
+          ><input
+            type="checkbox"
+            v-model="ui.connectedOnly"
+          />{{ t('monitor.connectedOnly') }}</label
+        >
+      </div>
     </div>
     <p
       v-if="local"

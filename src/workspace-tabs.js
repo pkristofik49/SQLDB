@@ -175,6 +175,8 @@ export function useWorkspaceTabs({
         ratio: 55,
         search: '',
         activeOnly: false,
+        hideInternal: false,
+        connectedOnly: false,
         grouped: profile.type !== 'sqlite',
       },
     };

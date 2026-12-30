@@ -283,6 +283,8 @@
   "monitor.details": "Načítat detail",
   "monitor.grouped": "Seskupit podle programu",
   "monitor.activeOnly": "Jen aktivní",
+  "monitor.hideInternal": "Skrýt interní procesy Oracle",
+  "monitor.connectedOnly": "Jen připojená schémata",
   "monitor.search": "Hledat v relacích…",
   "monitor.noProgram": "Bez programu",
   "monitor.empty": "Žádné záznamy",

@@ -12,6 +12,7 @@ test('SQLite monitor shows local SQL and files in its own tab', async ({
   await open.click();
   const pane = page.locator('.session-browser');
   await expect(pane.locator('.session-row')).toContainText('Demo');
+  await expect(pane.locator('.monitor-filters')).toHaveCount(0);
   await pane.getByRole('button', { name: 'Poslední SQL' }).click();
   await expect(pane.locator('code')).toContainText('FROM customers');
   await pane.getByRole('button', { name: 'Připojené soubory' }).click();
@@ -79,7 +80,8 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
           osuser: 'operator',
           server: 'DEDICATED',
           terminal: 'unknown',
-          type: 'USER',
+          type: i === 0 ? 'BACKGROUND' : 'USER',
+          schemaname: i === 3 ? 'SALES' : username,
           sql_id: '5ab' + i,
         }));
         if (body.view === 'cursors')
@@ -116,6 +118,21 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
   const pane = page.locator('.session-browser');
   const rows = pane.locator('.session-row');
   await expect(rows).toHaveCount(4);
+  const internal = pane.getByLabel('Skrýt interní procesy Oracle');
+  const connected = pane.getByLabel('Jen připojená schémata');
+  await internal.check();
+  await expect(rows).toHaveCount(3);
+  await expect(rows.filter({ hasText: 'BATCH' })).toHaveCount(0);
+  await connected.check();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: 'ETL' })).toHaveCount(1);
+  await pane.getByLabel('Jen aktivní').check();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('SALES');
+  await pane.getByLabel('Jen aktivní').uncheck();
+  await connected.uncheck();
+  await internal.uncheck();
+  await expect(rows).toHaveCount(4);
   expect(calls).toEqual([{ view: 'sessions' }]);
   await pane.getByRole('button', { name: 'Sbalit vše' }).click();
   await expect(rows).toHaveCount(0);
@@ -123,7 +140,7 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
   await expect(rows).toHaveCount(4);
   await pane.getByRole('button', { name: /JDBC/ }).click();
   await expect(rows).toHaveCount(3);
-  await rows.filter({ hasText: 'SALES' }).click();
+  await rows.filter({ hasText: 'SALES' }).first().click();
   await pane.getByRole('button', { name: 'Aktuální SQL' }).click();
   const code = pane.locator('code');
   await expect(code).toContainText('id = 46');
@@ -139,6 +156,11 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
   await pane.getByRole('searchbox').fill('ADMIN');
   await expect(code).toContainText('id = 47');
   await pane.getByRole('searchbox').fill('');
+  await connected.check();
+  await expect(code).toContainText('id = 46');
+  await connected.uncheck();
+  await rows.filter({ hasText: 'ADMIN' }).click();
+  await expect(code).toContainText('id = 47');
   await pane.getByRole('button', { name: 'Obnovit relace' }).click();
   await expect(code).toContainText('id = 47');
   await pane.getByRole('button', { name: 'Otevřené kurzory' }).click();
@@ -153,6 +175,8 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
     .click();
   await expect(rows).toHaveCount(4);
   await page.getByRole('combobox', { name: 'Jazyk' }).selectOption('en');
+  await expect(pane.getByLabel('Hide Oracle internal')).toBeVisible();
+  await expect(pane.getByLabel('Only connected schemas')).toBeVisible();
   await expect(
     page.getByRole('tab', { name: 'Session Browser' }),
   ).toBeVisible();
