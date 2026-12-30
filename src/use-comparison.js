@@ -187,6 +187,7 @@ export function useComparison(props, emit) {
         includeComments: config.includeComments,
         includeConstraints: config.includeConstraints,
         ignoreSchema: config.ignoreSchema,
+        sequence: config.mode === 'definition' ? config.sequence : undefined,
       },
     });
     const format = config.formatBefore
@@ -196,6 +197,13 @@ export function useComparison(props, emit) {
       if (data[i].error) object.error = data[i].error;
       else {
         const text = displayText(data[i], config, batch[0].type);
+        if (
+          batch[0].type === 'SEQUENCE' &&
+          config.engine === 'oracle' &&
+          config.mode === 'definition' &&
+          config.sequence.recreate
+        )
+          object.sequenceDdl = data[i].definition;
         object.text = format ? format(text) : text;
         if (object.text == null) object.error = t('compare.formatError');
       }
@@ -215,6 +223,7 @@ export function useComparison(props, emit) {
     return run(async () => {
       const config = {
         ...comparisonOptions(ui, props.engine),
+        sequence: { ...ui.sequence },
         engine: props.engine,
         report: null,
       };

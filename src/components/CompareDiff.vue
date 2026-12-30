@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue';
 import { t, messageText } from '../preferences';
 import { alignLines, comparisonKeys } from '../comparison';
 import { highlightSql } from '../sql-highlight';
+import { sequencePreview } from '../sequence-comparison';
 import Icon from './AppIcon.vue';
 
 const props = defineProps({ row: Object, config: Object });
@@ -10,6 +11,7 @@ const emit = defineEmits(['close']);
 const dialog = ref(null);
 const selected = ref(0);
 const { row, config } = props;
+const preview = sequencePreview(row, config);
 const keys = ['target', 'source'];
 const sides = keys.map((key) => {
   const item = row[key];
@@ -104,6 +106,14 @@ onMounted(() => {
         <Icon name="X" />
       </button>
     </header>
+    <details
+      v-if="preview"
+      class="sequence-preview"
+    >
+      <summary>{{ t('compare.sequence.preview') }}</summary>
+      <p>{{ t('compare.sequence.warning') }}</p>
+      <pre v-html="highlightSql(preview, config.engine, true)"></pre>
+    </details>
     <div class="diff-grid">
       <section
         v-for="({ key, item, html }, i) in sides"

@@ -111,6 +111,9 @@ async function mockOracle(page, onCompare = () => {}) {
           })),
           { schema, name: 'ISA_PK_COMMON', type: 'PACKAGE' },
           { schema, name: 'PK_CHANGED', type: 'PACKAGE' },
+          { schema, name: 'SEQ_COUNTER', type: 'SEQUENCE' },
+          { schema, name: 'SEQ_MIN', type: 'SEQUENCE' },
+          { schema, name: 'SEQ_CACHE', type: 'SEQUENCE' },
         ],
       });
     });
@@ -118,6 +121,17 @@ async function mockOracle(page, onCompare = () => {}) {
       await onCompare();
       const { schema, names } = r.request().postDataJSON();
       const json = names.map((name) => {
+        if (name.startsWith('SEQ_')) {
+          const differs = (field) => schema === 'DEV' && name === field;
+          return {
+            definition: [
+              'CREATE SEQUENCE "' + schema + '"."' + name + '"',
+              'MINVALUE ' + (differs('SEQ_MIN') ? 5 : 1),
+              'START WITH ' + (differs('SEQ_COUNTER') ? 200 : 100),
+              'CACHE ' + (differs('SEQ_CACHE') ? 50 : 20),
+            ].join(' '),
+          };
+        }
         if (name === 'PK_CHANGED') {
           const target = schema === 'PROD';
           const pkg = target ? '"PK_CHANGED"' : 'pk_changed';
@@ -161,19 +175,73 @@ END;`,
   });
 }
 
-test('restore only comparison preferences after reload', async ({ page }) => {
+async function openOracleComparison(page) {
+  await page
+    .locator('.connection-select')
+    .filter({ hasText: 'Reports' })
+    .click();
+  await expect(page.locator('.worksheet-binding')).toContainText('Reports');
+  await page.locator('.compare-open').click();
+}
+
+test('sequence rules affect matching, detail and preview', async ({ page }) => {
   await mockOracle(page);
-  const open = async () => {
-    await page
-      .locator('.connection-select')
-      .filter({ hasText: 'Reports' })
-      .click();
-    await expect(page.locator('.worksheet-binding')).toContainText('Reports');
-    await page.locator('.compare-open').click();
-  };
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-  await open();
+  await openOracleComparison(page);
+  const pane = page.locator('.comparison');
+  const rules = pane.locator('.sequence-rules');
+  const current = rules.getByLabel('Porovnat aktuální hodnotu');
+  const minimum = rules.getByLabel('Porovnat MINVALUE');
+  const recreate = rules.getByLabel(/DROP a CREATE/);
+  const run = pane.getByRole('button', { name: 'Porovnat', exact: true });
+  const edit = pane.getByText('Změnit nastavení');
+  const different = pane.locator('tr.different');
+  await pane.locator('.target select').last().selectOption('PROD');
+  await expect(rules).toHaveCount(0);
+  await pane.getByText('Zrušit výběr', { exact: true }).click();
+  await pane.getByLabel('Sekvence', { exact: true }).check();
+  await expect(current).not.toBeChecked();
+  await expect(minimum).not.toBeChecked();
+  await expect(recreate).toBeChecked();
+  await run.click();
+  await expect(different).toContainText('SEQ_CACHE');
+  await different.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('.source')).not.toContainText('MINVALUE');
+  await dialog.locator('.sequence-preview summary').click();
+  await expect(dialog.locator('pre')).toContainText(
+    'DROP SEQUENCE "PROD"."SEQ_CACHE";',
+  );
+  await expect(dialog.locator('pre')).toContainText('CACHE 50');
+  await page.keyboard.press('Escape');
+  await edit.click();
+  await current.check();
+  await recreate.uncheck();
+  await run.click();
+  await expect(different).toHaveCount(2);
+  await different.filter({ hasText: 'SEQ_COUNTER' }).click();
+  await expect(dialog.locator('.source')).toContainText('START WITH 200');
+  await expect(dialog.locator('.sequence-preview')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await edit.click();
+  await current.uncheck();
+  await minimum.check();
+  await run.click();
+  await expect(different).toHaveCount(2);
+  await expect(different.filter({ hasText: 'SEQ_MIN' })).toBeVisible();
+  await page.reload();
+  await openOracleComparison(page);
+  await expect(minimum).toBeChecked();
+  await expect(current).not.toBeChecked();
+  await expect(recreate).not.toBeChecked();
+});
+
+test('restore only comparison preferences after reload', async ({ page }) => {
+  await mockOracle(page);
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await openOracleComparison(page);
   const pane = page.locator('.comparison');
   const target = pane.locator('.target select').last();
   const views = pane.getByLabel('Pohledy', { exact: true });
@@ -192,7 +260,7 @@ test('restore only comparison preferences after reload', async ({ page }) => {
   await format.check();
   await names.check();
   await page.reload();
-  await open();
+  await openOracleComparison(page);
   await expect(names).toBeChecked();
   await expect(target).toHaveValue('');
   await expect(views).not.toBeChecked();

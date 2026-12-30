@@ -142,6 +142,26 @@
   font-weight: 600;
   padding: 0 6px;
 }
+.compare-form .sequence-rules p {
+  margin: 10px 0 0;
+}
+.sequence-preview {
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  max-height: 40%;
+  overflow: auto;
+}
+.sequence-preview summary {
+  cursor: pointer;
+  color: var(--green);
+}
+.sequence-preview pre {
+  overflow: auto;
+  padding: 10px;
+  background: var(--sql-background);
+  color: var(--sql-text);
+  font: var(--sql-font-size) / 1.5 var(--mono);
+}
 .compare-options label,
 .compare-modes label {
   gap: 6px;

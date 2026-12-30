@@ -97,17 +97,27 @@ export async function comparisonBatch(
         const { columns, comment } = data;
         results.push(columns.length ? { columns, comment } : unavailable());
       } else if (engine === 'postgres' && type === 'SEQUENCE') {
-        // The current counter is data, not part of a sequence definition.
         const [sequence] = JSON.parse(data.definition);
         if (!sequence) results.push(unavailable());
         else {
-          delete sequence.last_value;
+          if (options?.sequence?.compareCurrent !== true)
+            delete sequence.last_value;
+          if (options?.sequence?.compareMin === false)
+            delete sequence.min_value;
           if (options?.ignoreSchema) delete sequence.schemaname;
           results.push({ definition: JSON.stringify(sequence, null, 2) });
         }
       } else {
         const { definition } = data;
-        results.push(definition?.trim() ? { definition } : unavailable());
+        const missingSequence =
+          engine === 'oracle' &&
+          type === 'SEQUENCE' &&
+          !/^\s*CREATE\s+SEQUENCE\b/i.test(definition);
+        results.push(
+          definition?.trim() && !missingSequence
+            ? { definition }
+            : unavailable(),
+        );
       }
     } catch (error) {
       results.push({ error: error.message });

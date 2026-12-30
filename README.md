@@ -685,6 +685,19 @@ INMEMORY u tabulek**. Porovnání pak vyhodnotí `) NO INMEMORY;` a `);` jako
 shodný závěr definice. Zapnuté `INMEMORY` se dál zobrazí jako rozdíl. Původní
 DDL se nemění.
 
+Po výběru **Sekvence** v režimu **Definice (DDL)** můžete zvlášť zapnout
+porovnání aktuální hodnoty a `MINVALUE`. Obě volby jsou ve výchozím stavu
+vypnuté. SQLDB čte `START WITH` z DDL Oracle a `last_value` z `pg_sequences` v
+PostgreSQL. Při použití cache se hodnoty mohou lišit od posledního vydaného
+čísla. PostgreSQL může vrátit i `null`. Počáteční hodnota `start_value` v
+PostgreSQL se porovnává vždy. SQLDB nevolá `NEXTVAL`.
+
+V Oracle je ve výchozím stavu zapnutý také náhled **DROP a CREATE**. V detailu
+rozdílných sekvencí lze rozbalit návrh SQL pro cílovou sekvenci. Vypnuté
+parametry přebírá návrh z cíle. Náhled vyžaduje čitelné DDL obou sekvencí a
+žádné příkazy nespouští. Před případným ručním použitím zkontrolujte aktuální
+čítač, platné meze, závislosti a oprávnění.
+
 Volba **Formátovat před porovnáním** formátuje obě strany v prohlížeči a v
 detailu zobrazí upravené rozložení. Pokud formátovač nedokáže zachovat všechny
 části kódu, výsledek se označí jako **Nelze porovnat**. V takovém případě

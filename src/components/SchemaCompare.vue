@@ -364,6 +364,29 @@ const filtered = computed(() => {
             </label>
           </div>
           <fieldset
+            v-if="ui.mode === 'definition' && relevant.includes('SEQUENCE')"
+            class="compare-code-rules sequence-rules"
+          >
+            <legend>{{ t('objects.sequence') }}</legend>
+            <div class="compare-options rules">
+              <template
+                v-for="(_, key) in ui.sequence"
+                :key="key"
+              >
+                <label v-if="key !== 'recreate' || engine === 'oracle'">
+                  <input
+                    v-model="ui.sequence[key]"
+                    type="checkbox"
+                  />
+                  {{ t(`compare.sequence.${key}`) }}
+                </label>
+              </template>
+            </div>
+            <p v-if="ui.sequence.compareCurrent">
+              {{ t(`compare.sequence.${engine}Hint`) }}
+            </p>
+          </fieldset>
+          <fieldset
             v-if="oracleDdl"
             class="compare-code-rules"
           >

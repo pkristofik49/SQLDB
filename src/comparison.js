@@ -1,6 +1,7 @@
 import { scanSql } from './sql-highlight.js';
 import { tokenize } from './sql-statements.js';
 import { omitTableStorage } from './oracle-storage.js';
+import { sequenceText } from './sequence-comparison.js';
 
 export const relations = ['TABLE', 'VIEW', 'MATERIALIZED VIEW'];
 export const engines = {
@@ -41,6 +42,11 @@ export function comparisonPreferences(engine, value) {
     ignoreSpace: true,
     ignoreCase: false,
     ignoreComments: false,
+    sequence: {
+      compareCurrent: false,
+      recreate: true,
+      compareMin: false,
+    },
     oracleCode: {
       ignoreSpace: true,
       ignoreQuotes: true,
@@ -73,6 +79,7 @@ export function comparisonPreferences(engine, value) {
   }
   copyFlags(prefs, value);
   copyFlags(prefs.oracleCode, value.oracleCode);
+  copyFlags(prefs.sequence, value.sequence);
   return prefs;
 }
 
@@ -264,6 +271,12 @@ export function compareText(target, source, settings, type = settings.type) {
 export function displayText(data, settings, type = settings.type) {
   if (data.definition != null) {
     const text = data.definition.replace(/\r\n?/g, '\n');
+    if (
+      settings.engine === 'oracle' &&
+      settings.mode === 'definition' &&
+      type === 'SEQUENCE'
+    )
+      return sequenceText(text, settings.sequence);
     if (
       settings.engine === 'oracle' &&
       settings.mode === 'definition' &&

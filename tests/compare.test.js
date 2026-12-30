@@ -11,6 +11,7 @@ import {
   alignLines,
 } from '../src/comparison.js';
 import { comparisonBatch } from '../server/comparison.js';
+import { sequencePreview } from '../src/sequence-comparison.js';
 import { formatForComparison } from '../src/format-statement.js';
 
 const settings = {
@@ -350,29 +351,100 @@ test('report errors separately for each definition', async () => {
   assert.match(rows[1].definition, /CREATE TABLE/);
 });
 
-test('exclude PostgreSQL sequence counters from definitions', async () => {
-  const rows = await comparisonBatch(
-    'postgres',
-    {
-      mode: 'definition',
-      schema: 'src',
-      type: 'SEQUENCE',
-      names: ['ids'],
-      options: { ignoreSchema: true },
-    },
-    null,
-    async () => ({
-      definition: JSON.stringify([
-        {
-          schemaname: 'src',
-          last_value: 345,
-          increment_by: 3,
-        },
-      ]),
-    }),
-    async () => [],
+test('Oracle sequence counters and minimums are independent', () => {
+  const base = 'CREATE SEQUENCE "MINVALUE 9" INCREMENT BY 2';
+  const start = ' START WITH 999999999999999999999999990';
+  const min = ' MINVALUE -999999999999999999999999991';
+  const tail = ' MAXVALUE 999999999999999999999999999 CACHE 20;';
+  const ddl = base + start + min + tail;
+  const show = (flags, definition = ddl) =>
+    displayText(
+      { definition },
+      { ...settings, sequence: { ...settings.sequence, ...flags } },
+      'SEQUENCE',
+    );
+  assert.equal(show({}), base + tail);
+  assert.equal(show({ compareCurrent: true }), base + start + tail);
+  assert.equal(show({ compareMin: true }), base + min + tail);
+  assert.equal(show({ compareCurrent: true, compareMin: true }), ddl);
+  assert.equal(
+    show({}, base + ' NOMINVALUE start\n with -123' + tail),
+    base + tail,
   );
-  assert.deepEqual(JSON.parse(rows[0].definition), { increment_by: 3 });
+  assert.equal(displayText({ definition: ddl }, settings, 'TABLE'), ddl);
+  assert.equal(show({}, base + ' CACHE 50;'), base + ' CACHE 50;');
+  const comment = ' /* START WITH 1 MINVALUE -1 */;';
+  assert.equal(show({}, base + comment), base + comment);
+});
+
+test('Oracle preview keeps ignored target values and quotes names', () => {
+  const row = {
+    type: 'SEQUENCE',
+    status: 'different',
+    source: {
+      sequenceDdl: 'CREATE SEQUENCE DEV.S MINVALUE 3 START WITH 100 CACHE 30;',
+    },
+    target: {
+      name: 'S"2',
+      sequenceDdl:
+        'CREATE SEQUENCE PROD."S""2" MINVALUE 1 START WITH 9 CACHE 20',
+    },
+  };
+  const preview = (flags) =>
+    sequencePreview(row, {
+      ...settings,
+      sequence: { ...settings.sequence, ...flags },
+    });
+  assert.equal(
+    preview({}),
+    'DROP SEQUENCE "PROD"."S""2";\n' +
+      'CREATE SEQUENCE "PROD"."S""2" MINVALUE 1 START WITH 9 CACHE 30;',
+  );
+  assert.match(preview({ compareMin: true }), /MINVALUE 3 START WITH 9/);
+  assert.match(preview({ compareCurrent: true }), /MINVALUE 1 START WITH 100/);
+  assert.equal(preview({ recreate: false }), null);
+  row.source.sequenceDdl += ' DROP SEQUENCE DEV.S;';
+  assert.equal(preview({}), null);
+});
+
+test('PostgreSQL sequence current value is separate from start', async () => {
+  const read = async (sequence) => {
+    const rows = await comparisonBatch(
+      'postgres',
+      {
+        mode: 'definition',
+        schema: 'src',
+        type: 'SEQUENCE',
+        names: ['ids'],
+        options: { ignoreSchema: true, sequence },
+      },
+      null,
+      async () => ({
+        definition: JSON.stringify([
+          {
+            schemaname: 'src',
+            last_value: 345,
+            min_value: -1,
+            start_value: 12,
+            increment_by: 3,
+          },
+        ]),
+      }),
+      async () => [],
+    );
+    return JSON.parse(rows[0].definition);
+  };
+  const base = { start_value: 12, increment_by: 3 };
+  assert.deepEqual(await read(settings.sequence), base);
+  assert.deepEqual(await read({ compareCurrent: true, compareMin: false }), {
+    ...base,
+    last_value: 345,
+  });
+  assert.deepEqual(await read({ compareMin: true }), {
+    ...base,
+    min_value: -1,
+  });
+  assert.deepEqual(await read(), { ...base, min_value: -1 });
 });
 
 test('structure mode compares keys and optional comments', () => {
