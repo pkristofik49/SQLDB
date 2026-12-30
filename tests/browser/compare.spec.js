@@ -152,7 +152,7 @@ END;`,
             changed ? '  TOTAL NUMBER(12,2),' : '  TOTAL NUMBER(8,2),',
             ...(changed ? ['  TAX NUMBER(8,2),'] : []),
             '  CREATED_AT DATE DEFAULT SYSDATE',
-            ');',
+            schema === 'PROD' ? ')  NO INMEMORY ;' : ') ;',
           ].join('\n'),
         };
       });
@@ -219,6 +219,8 @@ END;`,
   await pane.getByLabel('Balíčky', { exact: true }).uncheck();
   await pane.getByLabel('Tabulky', { exact: true }).check();
   await pane.getByLabel('Pohledy', { exact: true }).check();
+  const noInmemory = pane.getByLabel(/Ignorovat koncové NO INMEMORY/);
+  await expect(noInmemory).toBeChecked();
   await pane.getByLabel('Vynechat názvy').fill('TMP_*');
   await page.screenshot({ path: 'test-results/compare-form.png' });
   await pane.getByRole('button', { name: 'Porovnat', exact: true }).click();
@@ -231,6 +233,12 @@ END;`,
   await expect(modal.locator('section').first()).toContainText('PROD');
   await expect(modal.locator('.target .changed').first()).toContainText('8,2');
   await expect(modal.locator('.source .changed').first()).toContainText('12,2');
+  await expect(modal.locator('.target')).toContainText('NO INMEMORY');
+  await expect(
+    modal.locator('.target .changed').filter({
+      hasText: 'NO INMEMORY',
+    }),
+  ).toHaveCount(0);
   await page.screenshot({ path: 'test-results/compare-diff.png' });
   await page.keyboard.press('Escape');
   await pane.locator('tr.failed').click();
@@ -239,7 +247,12 @@ END;`,
   await pane.getByRole('button', { name: /Shodné/ }).click();
   await expect(pane.locator('tbody tr')).toContainText('PAYMENTS');
   await pane.getByText('Změnit nastavení').click();
+  await noInmemory.uncheck();
+  await submit.click();
+  await expect(pane.locator('tr.different')).toHaveCount(2);
+  await edit.click();
   await pane.getByLabel('Pouze názvy a typy').check();
+  await expect(noInmemory).toHaveCount(0);
   const before = requests;
   const run = pane.getByRole('button', { name: 'Porovnat', exact: true });
   await run.click();

@@ -667,6 +667,11 @@ vypněte ignorování uvozovek nebo zapněte **Rozlišovat velikost písmen**. H
 v apostrofech a literály `q'[...]'` se vždy porovnávají přesně. Komentáře v kódu
 můžete vynechat samostatně.
 
+U tabulek Oracle je ve výchozím nastavení zapnutá volba **Ignorovat koncové NO
+INMEMORY u tabulek**. Porovnání pak vyhodnotí `) NO INMEMORY;` a `);` jako
+shodný závěr definice. Zapnuté `INMEMORY` se dál zobrazí jako rozdíl. Původní
+DDL se nemění.
+
 Volba **Formátovat před porovnáním** formátuje obě strany v prohlížeči a v
 detailu zobrazí upravené rozložení. Pokud formátovač nedokáže zachovat všechny
 části kódu, výsledek se označí jako **Nelze porovnat**. V takovém případě

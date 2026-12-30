@@ -48,6 +48,46 @@ test('SQL comparison respects literals and token boundaries', () => {
   );
 });
 
+test('ignore only trailing NO INMEMORY on Oracle tables', () => {
+  const options = comparisonOptions(settings, 'oracle');
+  const base = [
+    'CREATE TABLE "ITFS4H_OWN"."ISA_INVOICE_CREDITOR"',
+    '  ("HEADER_ID" NUMBER NOT NULL ENABLE,',
+    '   "CREDITOR_ID" NUMBER NOT NULL ENABLE,',
+    '   PRIMARY KEY ("HEADER_ID", "CREDITOR_ID")',
+    '   USING INDEX ENABLE',
+    '  )',
+  ].join('\n');
+  const target = base + '  NO INMEMORY ;';
+  const source = base + ' ;';
+  assert.ok(compareText(target, source, options));
+  assert.deepEqual(
+    comparisonKeys(target, 'oracle', 'DEV', options),
+    comparisonKeys(source, 'oracle', 'DEV', options),
+  );
+  assert.ok(compareText(base, base + ' no\n inmemory', options));
+  const strict = { ...options, ignoreNoInmemory: false };
+  assert.ok(!compareText(target, source, strict));
+  assert.ok(!compareText(target, source, options, 'VIEW'));
+  assert.ok(!compareText(target, source, { ...options, engine: 'postgres' }));
+  assert.ok(!compareText(target, source, { ...options, mode: 'structure' }));
+  assert.ok(!compareText(base + ' INMEMORY;', source, options));
+  assert.ok(!compareText(target, source.replace('NUMBER', 'DATE'), options));
+  assert.ok(!compareText(base + ' NO INMEMORY (id);', source, options));
+  const comments = "\nCOMMENT ON TABLE t IS 'NO INMEMORY';";
+  assert.ok(compareText(target + comments, source + comments, options));
+  assert.ok(
+    !compareText(
+      source + comments,
+      source + comments.replace('NO ', ''),
+      options,
+    ),
+  );
+  const data = "CREATE TABLE t (col VARCHAR2(20) DEFAULT 'NO INMEMORY');";
+  assert.ok(!compareText(data, data.replace('NO ', ''), options));
+  assert.ok(!compareText(base + ' /* NO INMEMORY */;', source, options));
+});
+
 test('Oracle package headers use the same rules in results and diff', () => {
   const options = comparisonOptions(settings, 'oracle');
   const a = 'PACKAGE "ISA_PK_COMMON"\nAS';

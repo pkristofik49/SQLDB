@@ -228,7 +228,7 @@ export function useComparison(props, emit) {
           row.status =
             source.error || target.error
               ? 'failed'
-              : compareText(target.text, source.text, config)
+              : compareText(target.text, source.text, config, row.type)
                 ? 'equal'
                 : 'different';
         }

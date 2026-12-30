@@ -17,7 +17,13 @@ const sides = keys.map((key) => {
   const lines =
     text == null
       ? []
-      : comparisonKeys(text, config.engine, config[key].schema, config);
+      : comparisonKeys(
+          text,
+          config.engine,
+          config[key].schema,
+          config,
+          row.type,
+        );
   return {
     key,
     item,

@@ -1,4 +1,5 @@
 import { scanSql } from './sql-highlight.js';
+import { tokenize } from './sql-statements.js';
 
 export const relations = ['TABLE', 'VIEW', 'MATERIALIZED VIEW'];
 export const engines = {
@@ -41,6 +42,7 @@ export function comparisonSettings(session, object) {
     exclude: '',
     mode: 'definition',
     ignoreSchema: true,
+    ignoreNoInmemory: true,
     ignoreSpace: true,
     ignoreCase: false,
     ignoreComments: false,
@@ -130,13 +132,54 @@ export function comparisonOptions(settings, engine) {
   };
 }
 
+// Match only the table storage clause at the end of CREATE TABLE. A column
+// exclusion, partition option or a later COMMENT statement must stay intact.
+function trailingNoInmemory(text) {
+  if (!/\bNO\s+INMEMORY\b/i.test(text)) return null;
+  const tokens = tokenize(text, 'oracle');
+  if (tokens[0]?.word !== 'CREATE') return null;
+  const stop = tokens.findIndex((t) => t.word === ';');
+  const end = stop < 0 ? tokens.length : stop;
+  const no = tokens[end - 2];
+  const memory = tokens[end - 1];
+  if (no?.word !== 'NO' || memory?.word !== 'INMEMORY') return null;
+  const head = tokens.slice(0, end - 2);
+  if (
+    !head.some((t) => t.word === 'TABLE') ||
+    !head.some((t) => t.word === ')') ||
+    head.some((t) => t.word === 'SELECT')
+  )
+    return null;
+  return { start: head.at(-1).end, end: memory.end };
+}
+
 // Normalize only SQL tokens. Never fold case or spaces inside data literals.
-export function comparisonKeys(text, engine, schema, options) {
+export function comparisonKeys(
+  text,
+  engine,
+  schema,
+  options,
+  type = options.type,
+) {
+  const omitted =
+    engine === 'oracle' &&
+    type === 'TABLE' &&
+    options.mode === 'definition' &&
+    options.ignoreNoInmemory
+      ? trailingNoInmemory(text)
+      : null;
   const lines = [[]];
   let skipDot = false;
   scanSql(text, engine, (token, style, end) => {
     let value = token;
-    if (skipDot && token === '.') {
+    if (
+      omitted &&
+      end > omitted.start &&
+      end <= omitted.end &&
+      style !== 'comment'
+    )
+      value = '';
+    else if (skipDot && token === '.') {
       skipDot = false;
       value = '';
     } else if (options.ignoreComments && style === 'comment') value = '';
@@ -171,9 +214,15 @@ export function comparisonKeys(text, engine, schema, options) {
   return lines.map((tokens) => tokens.join('|'));
 }
 
-export function compareText(target, source, settings) {
+export function compareText(target, source, settings, type = settings.type) {
   const keys = (side, text) =>
-    comparisonKeys(text, settings.engine, settings[side].schema, settings);
+    comparisonKeys(
+      text,
+      settings.engine,
+      settings[side].schema,
+      settings,
+      type,
+    );
   const left = keys('target', target);
   const right = keys('source', source);
   const join = (lines) =>

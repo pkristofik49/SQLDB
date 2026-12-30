@@ -69,6 +69,8 @@ const flags = computed(() => {
       keys.push('includeComments');
     if (ui.mode === 'definition') {
       if (relevant.value.includes('TABLE')) keys.push('includeConstraints');
+      if (oracleDdl.value && relevant.value.includes('TABLE'))
+        keys.push('ignoreNoInmemory');
       const physical = ['TABLE', 'INDEX', 'MATERIALIZED VIEW'];
       if (
         props.engine === 'oracle' &&
