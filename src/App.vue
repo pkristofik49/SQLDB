@@ -39,6 +39,7 @@ import { connectionTarget, worksheetConnection } from './workspace';
 import { useWorkspaceTabs } from './workspace-tabs';
 import WorkspaceTabs from './components/WorkspaceTabs.vue';
 import SessionBrowser from './components/SessionBrowser.vue';
+import SchemaCompare from './components/SchemaCompare.vue';
 import { tableQuery } from './utils';
 import { highlightSql } from './sql-highlight';
 import {
@@ -150,6 +151,7 @@ const {
   selectConnection,
   newTab,
   openMonitor,
+  openComparison,
   openDetail,
   closeTab,
   closeDetails,
@@ -227,6 +229,7 @@ const queryBlocked = computed(() => {
   return isQueryBusy(tab.value.connectionId);
 });
 const databaseStates = computed(() => [...databases.value.values()]);
+const comparisons = computed(() => tabs.value.filter((doc) => doc.compare));
 const connectionGroups = computed(() =>
   connectionTree(catalog.value, connections.value),
 );
@@ -299,6 +302,7 @@ function isConnectionBusy(id) {
   return (
     !!databases.value.get(id)?.refreshingGroup ||
     databases.value.get(id)?.monitoring ||
+    databases.value.get(id)?.comparing ||
     databases.value.get(id)?.exporting ||
     tabs.value.some(
       (item) =>
@@ -1113,6 +1117,7 @@ function globalKey(e) {
     action &&
     !tab.value.empty &&
     !tab.value.monitor &&
+    !tab.value.compare &&
     !selectedObject.value &&
     !showHistory.value
   ) {
@@ -1573,11 +1578,13 @@ onBeforeUnmount(() => {
           ><strong>{{
             showHistory
               ? t('nav.history')
-              : tab.monitor
-                ? t('monitor.title')
-                : selectedObject
-                  ? selectedObject.name
-                  : t('editor.title')
+              : tab.compare
+                ? t('compare.title')
+                : tab.monitor
+                  ? t('monitor.title')
+                  : selectedObject
+                    ? selectedObject.name
+                    : t('editor.title')
           }}</strong>
         </div>
         <div class="topbar-right">
@@ -1816,6 +1823,7 @@ onBeforeUnmount(() => {
           @close="closeTab"
           @new="newQuery"
           @monitor="querySession && openMonitor(queryProfile)"
+          @compare="querySession && openComparison(queryProfile)"
         />
         <div
           v-if="tab.empty"
@@ -1997,7 +2005,7 @@ onBeforeUnmount(() => {
         </section>
 
         <div
-          v-else
+          v-else-if="!tab.compare"
           ref="queryArea"
           class="query-workspace"
         >
@@ -2344,6 +2352,17 @@ onBeforeUnmount(() => {
           </section>
         </div>
       </template>
+      <SchemaCompare
+        v-for="doc in comparisons"
+        :key="doc.id"
+        v-show="tab === doc && !showHistory"
+        :active="tab === doc && !showHistory"
+        :settings="doc.compare"
+        :engine="doc.databaseType"
+        :states="databaseStates"
+        :busy="isQueryBusy"
+        @expired="activityClosed"
+      />
       <div
         v-for="state in databaseStates"
         :key="state.profile.id"

@@ -1,0 +1,316 @@
+.comparison {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  font-size: 0.8125rem;
+  container-type: inline-size;
+}
+.compare-bar,
+.compare-actions,
+.compare-progress,
+.compare-modes,
+.compare-options label,
+.compare-modes label,
+.compare-message,
+.compare-diff header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.compare-bar,
+.compare-actions,
+.compare-progress,
+.compare-message {
+  flex-wrap: wrap;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.compare-bar {
+  padding-block: 0;
+  gap: 4px;
+}
+.compare-bar button {
+  padding: 10px;
+  gap: 7px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+.compare-bar button[aria-pressed='true'] {
+  border-color: var(--green);
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 7%, transparent);
+}
+.compare-bar button:hover,
+.compare-modes button {
+  color: var(--green);
+}
+.compare-bar b {
+  font: 0.75rem var(--mono);
+}
+.compare-bar.results {
+  padding-block: 5px;
+}
+.compare-bar.results button {
+  padding: 6px;
+}
+.compare-bar input {
+  margin-left: auto;
+  max-width: 100%;
+}
+.compare-form {
+  margin: 0;
+  padding: 18px;
+  border: 0;
+  min-width: 0;
+  overflow: auto;
+  flex: 1;
+}
+.compare-sides,
+.compare-masks,
+.compare-options,
+.compare-side {
+  display: grid;
+  gap: 14px;
+}
+.compare-sides {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  margin-bottom: 18px;
+}
+.compare-form > .compare-field {
+  margin-bottom: 14px;
+  max-width: 360px;
+}
+.compare-side {
+  border: 1px solid var(--line);
+  padding: 14px;
+  gap: 10px;
+  background: var(--bg);
+  border-radius: 8px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.compare-side strong,
+.diff-heading strong {
+  color: var(--green);
+}
+.target strong {
+  color: var(--sql-keyword);
+}
+.compare-field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  min-width: 0;
+}
+.comparison :is(select, input[type='text'], input[type='search']) {
+  font-size: 0.8125rem;
+  color: var(--theme-ink-dce1df, #dce1df);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 5px;
+  padding: 6px 9px;
+  min-width: 0;
+}
+.comparison :is(input, progress) {
+  accent-color: var(--green);
+}
+.compare-modes {
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 12px 0;
+}
+.compare-options {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px 14px;
+}
+.compare-options.rules {
+  grid-template-columns: repeat(auto-fit, minmax(min(285px, 100%), 1fr));
+  margin-top: 10px;
+}
+.compare-options label,
+.compare-modes label {
+  gap: 6px;
+  cursor: pointer;
+}
+.compare-options input,
+.compare-modes input {
+  margin: 0;
+}
+.compare-masks {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 16px;
+}
+.compare-form p,
+.compare-actions span,
+.compare-list p {
+  color: var(--muted);
+  margin: 6px 0 16px;
+  font-size: 0.75rem;
+}
+.compare-actions {
+  justify-content: space-between;
+}
+.compare-actions span {
+  margin: 0;
+}
+.compare-actions:last-child {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+.compare-message,
+.compare-list .failed button {
+  color: var(--theme-ink-e3afa0, #e3afa0);
+}
+.compare-list {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+}
+.compare-list .result-table {
+  width: 100%;
+}
+.compare-list .result-table th {
+  padding: 8px 10px;
+}
+.compare-list .result-table td {
+  max-width: none;
+  padding: 6px 10px;
+}
+.compare-list tr {
+  cursor: pointer;
+}
+.compare-list td button {
+  font:
+    0.8125rem 'DM Sans',
+    sans-serif;
+  gap: 6px;
+}
+.compare-list .missingTarget button,
+.compare-list .equal button {
+  color: var(--green);
+}
+.compare-list .different button {
+  color: var(--theme-ink-dfa878, #dfa878);
+}
+.compare-list .missingSource button {
+  color: var(--theme-ink-e3afa0, #e3afa0);
+}
+.compare-list p {
+  padding: 22px;
+  text-align: center;
+}
+.modal.compare-diff {
+  width: 96vw;
+  height: 88dvh;
+  padding: 0;
+}
+.compare-diff[open] {
+  display: flex;
+  flex-direction: column;
+}
+.compare-diff header {
+  padding: 10px 14px;
+}
+.modal.compare-diff h2 {
+  margin: 0 auto 0 0;
+  font-size: 1rem;
+  letter-spacing: normal;
+}
+.diff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--line);
+}
+.diff-grid section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.diff-grid .target {
+  border-right: 1px solid var(--line);
+}
+.diff-heading {
+  padding: 10px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  flex: none;
+}
+.diff-heading strong {
+  margin-right: 8px;
+}
+.diff-scroll {
+  overflow: scroll;
+  position: relative;
+  flex: 1;
+  background: var(--sql-background);
+  color: var(--sql-text);
+}
+.diff-code {
+  min-width: 100%;
+  width: max-content;
+}
+.diff-code > div,
+.diff-code code {
+  font: var(--sql-font-size)/1.5 var(--mono);
+  white-space: pre;
+  tab-size: 2;
+}
+.diff-code > div {
+  height: 1.5em;
+}
+.diff-code > div > span {
+  position: sticky;
+  left: 0;
+  display: inline-block;
+  text-align: right;
+  width: 5em;
+  padding-right: 1em;
+  margin-right: 12px;
+  color: var(--sql-gutter);
+  background: var(--sql-editor-background);
+  user-select: none;
+}
+.target .changed {
+  background: #ed535324;
+}
+.source .changed {
+  background: #28b87029;
+}
+.diff-code .gap {
+  background: #8882;
+}
+.diff-code .focus {
+  box-shadow: inset 0 1px var(--sql-keyword);
+}
+@container (max-width:600px) {
+  .compare-sides,
+  .compare-masks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .compare-sides {
+    gap: 4px;
+  }
+  .compare-sides button {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+  .compare-bar,
+  .compare-actions {
+    padding-inline: 6px;
+  }
+  .compare-form {
+    padding: 10px;
+  }
+  .compare-bar.results {
+    max-height: 115px;
+    overflow: auto;
+  }
+}

@@ -9,6 +9,7 @@ import {
 } from './workspace';
 import { projectAccountLabel } from './connection-tree';
 import { t } from './preferences';
+import { comparisonSettings } from './comparison';
 
 function recent(items) {
   return items.reduce(
@@ -155,6 +156,18 @@ export function useWorkspaceTabs({
     selectTab({ ...createWorksheet(0, '', id), empty: true });
   }
 
+  function openComparison(profile) {
+    const state = databases.value.get(profile.id);
+    if (!state?.sessionId) return;
+    const item = {
+      id: nextId++,
+      projectId: projectId.value,
+      compare: comparisonSettings(state.sessionId, tab.value.object),
+    };
+    bindWorksheet(item, profile);
+    tabs.value.push(item);
+    selectTab(item);
+  }
   function openMonitor(profile) {
     const id = projectId.value;
     const existing = tabs.value.find(
@@ -247,7 +260,10 @@ export function useWorkspaceTabs({
     removeTabs((doc) => doc === item);
   }
   function closeDetails(id) {
-    removeTabs((doc) => (doc.object || doc.monitor) && doc.connectionId === id);
+    removeTabs(
+      (doc) =>
+        (doc.object || doc.monitor || doc.compare) && doc.connectionId === id,
+    );
   }
 
   // Preserve drafts when a project or a membership is removed.
@@ -287,6 +303,7 @@ export function useWorkspaceTabs({
     selectConnection,
     newTab,
     openMonitor,
+    openComparison,
     openDetail,
     closeTab,
     closeDetails,

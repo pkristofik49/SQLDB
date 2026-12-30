@@ -54,9 +54,18 @@ const escapeHtml = (text) =>
 
 // Render text only: all source tokens are escaped before adding fixed markup.
 // This lexer also accepts incomplete tokens while the user is typing.
-export function highlightSql(source = '', dialect = '') {
-  const text = source ?? '',
-    parts = [];
+export function highlightSql(source = '', dialect = '', splitLines = false) {
+  const parts = [];
+  scanSql(source ?? '', dialect, (token, style) => {
+    let safe = escapeHtml(token);
+    if (splitLines && style && safe.includes('\n'))
+      safe = safe.replaceAll('\n', `</span>\n<span class="syntax-${style}">`);
+    parts.push(style ? `<span class="syntax-${style}">${safe}</span>` : safe);
+  });
+  return parts.join('');
+}
+
+export function scanSql(text, dialect, visit) {
   const word = /[\p{L}_][\p{L}\p{N}_$#]*/uy,
     number = /(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?[fFdD]?/y;
   const alternative = /(?:nq|q)'/iy,
@@ -131,6 +140,10 @@ export function highlightSql(source = '', dialect = '') {
         const end = text.indexOf(tag, i + tag.length);
         i = end < 0 ? text.length : end + tag.length;
         style = 'string';
+      } else if (dialect === 'sqlite' && (char === '[' || char === '`')) {
+        const end = text.indexOf(char === '[' ? ']' : char, i + 1);
+        i = end < 0 ? text.length : end + 1;
+        style = 'string';
       } else if (char === "'" || char === '"') {
         const escapes =
           char === "'" &&
@@ -174,8 +187,6 @@ export function highlightSql(source = '', dialect = '') {
       }
     }
     if (style === 'number' || style === 'string') routineName = false;
-    const safe = escapeHtml(text.slice(start, i));
-    parts.push(style ? `<span class="syntax-${style}">${safe}</span>` : safe);
+    visit(text.slice(start, i), style, i);
   }
-  return parts.join('');
 }

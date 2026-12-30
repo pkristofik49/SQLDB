@@ -1,0 +1,184 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  comparisonSettings,
+  compareText,
+  matchObjects,
+  displayText,
+  alignLines,
+} from '../src/comparison.js';
+import { comparisonBatch } from '../server/comparison.js';
+
+const settings = {
+  ...comparisonSettings('dev'),
+  engine: 'oracle',
+  source: { schema: 'DEV' },
+  target: { schema: 'PROD' },
+};
+test('SQL comparison respects literals and token boundaries', () => {
+  const same = (l, r, opts = {}) => compareText(l, r, { ...settings, ...opts });
+  assert.ok(same('SELECT "PROD"."A" FROM PROD.T', 'SELECT "A"\nFROM DEV.T'));
+  assert.ok(
+    !same('SELECT "PROD"."A"', 'SELECT "DEV"."A"', { ignoreSchema: false }),
+  );
+  assert.ok(!same("SELECT 'PROD.CODE'", "SELECT 'DEV.CODE'"));
+  assert.ok(!same("SELECT 'ab  cd'", "SELECT 'ab cd'"));
+  assert.ok(!same('SELECT A B', 'SELECT AB'));
+  assert.ok(!same('SELECT x', 'SELECT  x', { ignoreSpace: false }));
+  assert.ok(
+    same('SELECT -- info\n a', 'select /* info */ A', {
+      ignoreCase: true,
+      ignoreComments: true,
+    }),
+  );
+  assert.ok(
+    !same("SELECT q'[-- test]'", "SELECT q'[-- TEST]'", {
+      ignoreCase: true,
+      ignoreComments: true,
+    }),
+  );
+  assert.ok(!same('SELECT "ID"', 'SELECT "id"', { ignoreCase: true }));
+  assert.ok(
+    !same('SELECT $$hello world$$', 'SELECT $$hello  world$$', {
+      engine: 'postgres',
+    }),
+  );
+});
+
+test('match by object name and kind, with include and exclude masks', () => {
+  const table = (name) => ({ type: 'TABLE', name });
+  const view = (name) => ({ type: 'VIEW', name });
+  const source = [table('A.1'), table('A.2'), view('A.1'), view('XXX')];
+  const target = [table('A.1'), table('A10'), view('B')];
+  const rows = matchObjects(source, target, {
+    ...settings,
+    pattern: 'a.?, B',
+    exclude: '*.2',
+  });
+  assert.equal(rows.length, 3);
+  assert.equal(rows.filter((row) => row.source && row.target).length, 1);
+  assert.equal(rows.find((row) => !row.target).type, 'VIEW');
+  assert.equal(rows.find((row) => !row.source).target.name, 'B');
+  const pair = matchObjects(source, target, {
+    ...settings,
+    single: true,
+    type: 'TABLE',
+    source: { name: 'A.2' },
+    target: { name: 'A10' },
+  });
+  assert.equal(pair.length, 1);
+  assert.equal(pair[0].target.name, 'A10');
+  assert.equal(pair[0].source.name, 'A.2');
+});
+
+test('align insertions, replacements and distant edits in large files', () => {
+  assert.deepEqual(alignLines(['a', 'b', 'c'], ['a', 'x', 'y', 'c']), [
+    [0, 0, false],
+    [1, 1, true],
+    [null, 2, true],
+    [2, 3, false],
+  ]);
+  assert.deepEqual(alignLines([], ['a']), [[null, 0, true]]);
+  const a = Array.from({ length: 4000 }, (_, i) => 'line ' + i);
+  const b = ['before', ...a, 'after'];
+  b[150] = 'modified';
+  const lines = alignLines(a, b);
+  assert.equal(lines.filter(([, , changed]) => changed).length, 3);
+  for (const [i, j, changed] of lines) if (!changed) assert.equal(a[i], b[j]);
+});
+
+test('read Oracle package bodies in order with binds', async () => {
+  const spec = {
+    mode: 'definition',
+    schema: 'DEV',
+    type: 'PACKAGE BODY',
+    names: ['X', 'Y', 'Z'],
+  };
+  const rows = await comparisonBatch(
+    'oracle',
+    spec,
+    async (sql, binds, limit) => {
+      assert.match(sql, /FROM all_source/);
+      assert.deepEqual(binds, ['DEV', 'PACKAGE BODY', 'X', 'Y', 'Z']);
+      assert.equal(limit, Infinity);
+      return [
+        { name: 'Y', text: 'Y' },
+        { name: 'X', text: 'BODY X\n' },
+        { name: 'X', text: 'END;' },
+      ];
+    },
+  );
+  assert.equal(rows[0].definition, 'BODY X\nEND;');
+  assert.equal(rows[1].definition, 'Y');
+  assert.ok(rows[2].error);
+  await assert.rejects(
+    comparisonBatch('oracle', {
+      ...spec,
+      names: Array(21).fill('X'),
+    }),
+  );
+});
+
+test('report errors separately for each definition', async () => {
+  const rows = await comparisonBatch(
+    'oracle',
+    {
+      mode: 'definition',
+      schema: 'DEV',
+      type: 'TABLE',
+      names: ['X', 'Y'],
+      options: { includeStorage: false, includeComments: true },
+    },
+    null,
+    async (object, view, options) => {
+      if (object.name === 'X') throw new Error('ORA-01031');
+      assert.equal(view, 'definition');
+      assert.equal(options.includeStorage, false);
+      assert.equal(options.includeComments, true);
+      return { definition: 'CREATE TABLE "Y" (id NUMBER)' };
+    },
+  );
+  assert.equal(rows[0].error, 'ORA-01031');
+  assert.match(rows[1].definition, /CREATE TABLE/);
+});
+
+test('exclude PostgreSQL sequence counters from definitions', async () => {
+  const rows = await comparisonBatch(
+    'postgres',
+    {
+      mode: 'definition',
+      schema: 'src',
+      type: 'SEQUENCE',
+      names: ['ids'],
+      options: { ignoreSchema: true },
+    },
+    null,
+    async () => ({
+      definition: JSON.stringify([
+        {
+          schemaname: 'src',
+          last_value: 345,
+          increment_by: 3,
+        },
+      ]),
+    }),
+    async () => [],
+  );
+  assert.deepEqual(JSON.parse(rows[0].definition), { increment_by: 3 });
+});
+
+test('structure mode compares keys and optional comments', () => {
+  const data = {
+    columns: [
+      { name: 'ID', type: 'NUMBER(9)', primaryKey: true, comment: 'primary' },
+    ],
+  };
+  assert.equal(
+    displayText(data, settings),
+    '"ID" NUMBER(9) NOT NULL PRIMARY KEY',
+  );
+  assert.match(
+    displayText(data, { includeComments: true }),
+    /COMMENT 'primary'/,
+  );
+});

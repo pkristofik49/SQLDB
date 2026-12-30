@@ -639,6 +639,35 @@ sdílejí živé spojení, ale mají vlastní editory, výsledky a detaily. Odpo
 zavře detaily daného účtu ve všech projektech. Po odebrání účtu z projektu nebo
 smazání projektu najdete rozepsané SQL pod **Bez projektu**.
 
+## Porovnání schémat a objektů (Compare)
+
+Po připojení otevřete **Porovnání** vedle **Prohlížeče relací**. Z detailu
+objektu se jeho název, typ a zdrojové schéma předvyplní. Vyberte zdroj a cíl
+mezi aktivními spojeními stejného typu. Lze použít dvě schémata jednoho spojení
+i různé databáze. SQLite používá schéma `main`.
+
+- **Porovnat schémata** páruje dostupné objekty podle typu a přesného názvu. Pro
+  omezení výběru slouží například vzory `ORD_*, SALES_?` a výjimky
+  `*_BAK, TMP_*`. Vzory nerozlišují velikost písmen.
+- **Porovnat objekty** umožní zadat dva názvy stejného typu, třeba dvě tabulky v
+  jednom schématu. Název v definici se při porovnání zachová.
+- **Pouze názvy a typy** kontroluje přítomnost. **Struktura sloupců** porovnává
+  pořadí, názvy, typy, povinnost vyplnění, příslušnost k primárnímu klíči,
+  výchozí hodnoty a volitelně komentáře.
+- **Definice (DDL)** porovnává text dostupný v SQLDB. U Oracle se zdrojový kód
+  čte z `ALL_SOURCE`, specifikace a těla balíčků jsou samostatně. Indexy a
+  triggery zvolte jako samostatné typy. Při ignorování vlastního schématu se
+  vynechají jeho kvalifikátory. Řetězce se zachovají.
+
+Po kliknutí na **Porovnat** lze výsledky prohledávat a filtrovat podle stavu.
+Kliknutí na řádek otevře cíl vlevo a zdroj vpravo. Šipky v záhlaví přecházejí
+mezi rozdíly. U jednostranných objektů a kontroly názvů se definice načtou až
+při otevření detailu. Každý účet vidí pouze objekty dostupné v katalogu. Pokud
+vidí objekt bez přístupu k definici, porovnání jej označí jako **Nelze
+porovnat**. Během porovnání lze přejít na jinou záložku. Zrušení zastaví
+načítání po aktuální dávce. Porovnání nemění databáze a nečte řádky
+porovnávaných tabulek.
+
 ## Prohlížeč relací (Session Browser)
 
 Po připojení klikněte vpravo vedle záložek editorů na **Prohlížeč relací**. Na

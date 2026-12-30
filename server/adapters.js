@@ -10,6 +10,7 @@ import { createQueryObserver } from './query-activity.js';
 import { oracleStructure, postgresStructure } from './object-metadata.js';
 import { tableTriggers, tableIndexes } from './table-objects.js';
 import { browseSessions } from './session-browser.js';
+import { comparisonBatch } from './comparison.js';
 import { generateDefinition } from './definition-generator.js';
 import {
   oracleDefinition,
@@ -320,20 +321,26 @@ export async function connectAdapter(profile, password, onActivity) {
       ),
     );
   };
-  async function schemas() {
-    if (profile.type === 'sqlite') return [];
+  async function schemas(includeCurrent = false) {
+    if (profile.type === 'sqlite') return includeCurrent ? ['main'] : [];
     const rows = await records(
       profile.type === 'oracle'
         ? [
             'SELECT DISTINCT owner AS "schema" FROM all_objects',
-            "WHERE owner<>SYS_CONTEXT('USERENV','CURRENT_SCHEMA')",
-            'AND subobject_name IS NULL ORDER BY owner',
+            'WHERE subobject_name IS NULL',
+            includeCurrent
+              ? "UNION SELECT SYS_CONTEXT('USERENV','CURRENT_SCHEMA') " +
+                'FROM dual'
+              : "AND owner<>SYS_CONTEXT('USERENV','CURRENT_SCHEMA')",
+            'ORDER BY 1',
           ].join('\n')
         : [
             'SELECT nspname AS schema FROM pg_namespace',
             "WHERE nspname NOT IN ('pg_catalog','information_schema')",
             "AND nspname !~ '^pg_'",
-            'AND nspname IS DISTINCT FROM current_schema()',
+            includeCurrent
+              ? ''
+              : 'AND nspname IS DISTINCT FROM current_schema()',
             "AND has_schema_privilege(oid, 'USAGE') ORDER BY nspname",
           ].join('\n'),
       [],
@@ -392,13 +399,14 @@ export async function connectAdapter(profile, password, onActivity) {
       ? 'structure'
       : 'definition',
     definitionOptions,
+    catalog,
   ) {
     if (['triggers', 'indexes'].includes(view) && object.type !== 'TABLE')
       throw new Error(translate('cs', 'error.invalidObjectView'));
     const exists =
       profile.type === 'oracle'
         ? await oracleObjectExists(records, object)
-        : (await objects(object.schema)).some(
+        : (catalog ?? (await objects(object.schema))).some(
             (o) =>
               o.schema === object.schema &&
               o.name === object.name &&
@@ -598,7 +606,11 @@ export async function connectAdapter(profile, password, onActivity) {
           );
       }
     },
-    schemas: () => oracleReadOnly(schemas),
+    schemas: (all) => oracleReadOnly(() => schemas(all)),
+    compare: (request) =>
+      oracleReadOnly(() =>
+        comparisonBatch(profile.type, request, records, details, objects),
+      ),
     monitor: (request) =>
       oracleReadOnly(() =>
         browseSessions(profile, request, records, db.oracleServerVersion),

@@ -170,7 +170,16 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     heartbeat.unref();
   });
   app.get('/api/sessions/:id/schemas', async (req, res) =>
-    res.json(await sessions.call(req.params.id, 'schemas')),
+    res.json(
+      await sessions.call(
+        req.params.id,
+        'schemas',
+        req.query.includeCurrent === '1',
+      ),
+    ),
+  );
+  app.post('/api/sessions/:id/compare', async (req, res) =>
+    res.json(await sessions.call(req.params.id, 'compare', req.body)),
   );
   app.get('/api/sessions/:id/objects', async (req, res) => {
     const { schema, type } = req.query;

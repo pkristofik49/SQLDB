@@ -1,5 +1,7 @@
 <script setup>
 import {
+  Columns2,
+  ArrowRightLeft,
   Activity,
   Sun,
   Moon,
@@ -60,6 +62,8 @@ import {
 } from '@lucide/vue';
 defineProps({ name: String, size: { type: Number, default: 18 } });
 const icons = {
+  Columns2,
+  ArrowRightLeft,
   Activity,
   Sun,
   Moon,

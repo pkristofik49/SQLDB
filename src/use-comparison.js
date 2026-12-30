@@ -1,0 +1,253 @@
+import { computed, onBeforeUnmount, ref, watch, markRaw } from 'vue';
+import { projectAccountLabel } from './connection-tree';
+import {
+  compareText,
+  displayText,
+  matchObjects,
+  engines,
+  relations,
+} from './comparison';
+import { t } from './preferences';
+
+export const sides = ['source', 'target'];
+export const states = [
+  'different',
+  'missingTarget',
+  'missingSource',
+  'failed',
+  'equal',
+  'both',
+];
+
+export function useComparison(props, emit) {
+  const ui = props.settings;
+  const connections = computed(() =>
+    props.states.filter((s) => s.sessionId && s.profile.type === props.engine),
+  );
+  const find = (session) =>
+    connections.value.find((s) => s.sessionId === session);
+  if (!ui.target.session) {
+    ui.target.session =
+      connections.value.find((s) => s.sessionId !== ui.source.session)
+        ?.sessionId ?? ui.source.session;
+  }
+  const options = computed(() =>
+    engines[props.engine].filter(
+      (type) => ui.mode !== 'structure' || relations.includes(type),
+    ),
+  );
+  const schemas = ref({});
+  const suggestions = ref({});
+  const error = ref('');
+  const loading = ref(false);
+  watch(loading, (value) => (ui.loading = value));
+  const progress = ref(null);
+  const detail = ref(null);
+  const cancelled = ref(false);
+  let closed = false;
+  onBeforeUnmount(() => {
+    closed = true;
+    cancelled.value = true;
+  });
+  const blocked = computed(() =>
+    sides.some((key) => {
+      const s = find(ui[key].session);
+      return !s || props.busy(s.profile.id);
+    }),
+  );
+  function ensureActive() {
+    if (closed || cancelled.value) throw new Error(t('compare.stopped'));
+  }
+  async function request(session, url, body) {
+    ensureActive();
+    const state = find(session);
+    if (!state) throw new Error(t('compare.disconnected'));
+    if (props.busy(state.profile.id)) throw new Error(t('error.busy'));
+    state.comparing = true;
+    try {
+      const result = await state.request(
+        url,
+        body ? { method: 'POST', body } : undefined,
+      );
+      ensureActive();
+      if (state.sessionId !== session) throw new Error(t('error.expired'));
+      return result;
+    } catch (cause) {
+      if (cause.status === 410) emit('expired', session);
+      throw cause;
+    } finally {
+      state.comparing = false;
+    }
+  }
+  async function run(task) {
+    if (loading.value) return;
+    loading.value = true;
+    cancelled.value = false;
+    error.value = '';
+    try {
+      await task();
+    } catch (cause) {
+      error.value = cause.message;
+    } finally {
+      loading.value = false;
+      progress.value = null;
+    }
+  }
+  const catalog = ({ session, schema }, type) => {
+    const params = new URLSearchParams({ schema });
+    if (type) params.set('type', type);
+    return request(session, 'objects?' + params);
+  };
+  async function loadChoices() {
+    for (const key of sides) {
+      const side = ui[key];
+      const id = side.session;
+      const state = find(id);
+      if (!state) continue;
+      const names = (schemas.value[id] ??=
+        props.engine === 'sqlite'
+          ? ['main']
+          : await request(id, 'schemas?includeCurrent=1'));
+      if (!names.includes(side.schema)) {
+        const profile = state.profile;
+        const own =
+          state.objects[0]?.schema ??
+          (props.engine === 'postgres'
+            ? 'public'
+            : (profile.proxySchema || profile.username)?.toUpperCase());
+        const preferred =
+          key === 'target' && ui.source.session === id ? '' : own;
+        side.schema = names.includes(preferred) ? preferred : '';
+        if (!side.schema && names.length === 1) side.schema = names[0];
+      }
+      suggestions.value[key] = [];
+      if (ui.single && side.schema) {
+        const rows = await catalog(side, ui.type);
+        suggestions.value[key] = rows.map((row) => row.name);
+      }
+    }
+  }
+  function choices() {
+    if (!options.value.includes(ui.type)) ui.type = 'TABLE';
+    return run(loadChoices);
+  }
+  if (!ui.report && !blocked.value) choices();
+  watch(blocked, (busy) => {
+    if (
+      !busy &&
+      !loading.value &&
+      !ui.report &&
+      !error.value &&
+      sides.some((key) => !schemas.value[ui[key].session])
+    )
+      choices();
+  });
+
+  async function fetchBatch(config, batch, key) {
+    const { session, schema } = config[key];
+    const objects = batch.map((row) => row[key]);
+    const data = await request(session, 'compare', {
+      schema,
+      type: batch[0].type,
+      names: objects.map((o) => o.name),
+      mode: config.mode === 'structure' ? 'structure' : 'definition',
+      options: {
+        includeStorage: config.includeStorage,
+        includeComments: config.includeComments,
+        includeConstraints: config.includeConstraints,
+        ignoreSchema: config.ignoreSchema,
+      },
+    });
+    objects.forEach((object, i) => {
+      if (data[i].error) object.error = data[i].error;
+      else object.text = displayText(data[i], config);
+    });
+  }
+  async function inspect(row) {
+    await run(async () => {
+      for (const side of sides) {
+        if (row[side] && row[side].text == null && !row[side].error)
+          await fetchBatch(ui.report.config, [row], side);
+      }
+      detail.value = row;
+    });
+  }
+
+  function compare() {
+    return run(async () => {
+      const config = { ...ui, engine: props.engine, report: null };
+      for (const key of sides) {
+        const state = find(ui[key].session);
+        if (!state) throw new Error(t('compare.disconnected'));
+        config[key] = {
+          ...ui[key],
+          label: projectAccountLabel(state.profile),
+        };
+      }
+      const selected = options.value.filter((type) => ui.types.includes(type));
+      const type = ui.single
+        ? ui.type
+        : selected.length === 1
+          ? selected[0]
+          : undefined;
+      const source = await catalog(config.source, type);
+      const same =
+        config.source.session === config.target.session &&
+        config.source.schema === config.target.schema;
+      const target = same ? source : await catalog(config.target, type);
+      const rows = matchObjects(source, target, config);
+      if (!rows.length) throw new Error(t('compare.noObjects'));
+      const pending = [];
+      for (const row of rows) {
+        if (!row.source) row.status = 'missingSource';
+        else if (!row.target) row.status = 'missingTarget';
+        else if (ui.mode === 'names') row.status = 'both';
+        else pending.push(row);
+      }
+      const total = pending.length;
+      const size = props.engine === 'oracle' ? 8 : 20;
+      for (let i = 0; i < total;) {
+        const type = pending[i].type;
+        const batch = pending.slice(i, i + size).filter((r) => r.type === type);
+        progress.value = { type, done: i, total };
+        for (const key of sides) await fetchBatch(config, batch, key);
+        for (const row of batch) {
+          const { source, target } = row;
+          row.status =
+            source.error || target.error
+              ? 'failed'
+              : compareText(target.text, source.text, config)
+                ? 'equal'
+                : 'different';
+        }
+        i += batch.length;
+      }
+      ensureActive();
+      rows.sort((a, b) => states.indexOf(a.status) - states.indexOf(b.status));
+      ui.report = markRaw({ rows, config });
+      ui.search = '';
+      ui.filter = config.single || ui.mode === 'names' ? 'all' : 'changes';
+    });
+  }
+  function edit() {
+    ui.report = null;
+    schemas.value = {};
+    choices();
+  }
+  return {
+    connections,
+    schemas,
+    suggestions,
+    options,
+    choices,
+    blocked,
+    loading,
+    error,
+    compare,
+    progress,
+    cancelled,
+    detail,
+    inspect,
+    edit,
+  };
+}

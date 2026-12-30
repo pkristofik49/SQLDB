@@ -178,6 +178,35 @@ async function serveOracle(t, adapter) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
+test('compare Oracle DDL in one read-only transaction per batch', async (t) => {
+  const { adapter, calls, events } = await oracle(t);
+  const base = await serveOracle(t, adapter);
+  const response = await fetch(base + '/api/sessions/test/compare', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      schema: 'APP',
+      type: 'TABLE',
+      names: ['T1', 'T2'],
+      mode: 'definition',
+      options: { includeStorage: false },
+    }),
+  });
+  assert.equal(response.status, 200);
+  const rows = await response.json();
+  assert.equal(rows.length, 2);
+  for (const row of rows) assert.match(row.definition, /CREATE TABLE/);
+  assert.deepEqual(transactions(calls), pair);
+  const ddl = sqlCalls(calls).filter((c) =>
+    c.sql.includes('DBMS_METADATA.OPEN'),
+  );
+  assert.deepEqual(
+    ddl.map((c) => c.binds.object_name),
+    ['T1', 'T2'],
+  );
+  assert.ok(events.every((e) => e.source === 'internal'));
+});
+
 test('Oracle view refresh filters ALL_OBJECTS before pagination', async (t) => {
   const { adapter, calls, events, catalog } = await oracle(t);
   catalog.at(-1).type = 'VIEW';

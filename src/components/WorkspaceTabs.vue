@@ -13,13 +13,22 @@ const props = defineProps({
   group: Object,
   tab: Object,
 });
-defineEmits(['project', 'group', 'select', 'close', 'new', 'monitor']);
+defineEmits([
+  'project',
+  'group',
+  'select',
+  'close',
+  'new',
+  'monitor',
+  'compare',
+]);
 const root = ref(null);
 const projectsList = computed(() => [
   { id: '', name: t('workspace.general') },
   ...props.projects,
 ]);
 function label(doc) {
+  if (doc.compare) return t('compare.title');
   if (doc.monitor) return t('monitor.title');
   return doc.object?.name ?? t('editor.tab', { number: doc.id });
 }
@@ -153,15 +162,17 @@ watchPostEffect(() => {
           >
             <Icon
               :name="
-                doc.monitor
-                  ? 'Activity'
-                  : objectKinds[doc.object?.type]?.icon || 'FileCode2'
+                doc.compare
+                  ? 'Columns2'
+                  : doc.monitor
+                    ? 'Activity'
+                    : objectKinds[doc.object?.type]?.icon || 'FileCode2'
               "
               :size="14"
             />
             <span>{{ label(doc) }}</span>
             <Icon
-              v-if="doc.execution"
+              v-if="doc.execution || doc.compare?.loading"
               name="LoaderCircle"
               class="spinning"
               :size="12"
@@ -198,6 +209,19 @@ watchPostEffect(() => {
         />
       </button>
       <div class="spacer"></div>
+      <button
+        class="compare-open"
+        :aria-label="t('compare.title')"
+        :title="t(group.connected ? 'compare.hint' : 'compare.connect')"
+        :disabled="!group.connected"
+        @click="$emit('compare')"
+      >
+        <Icon
+          name="Columns2"
+          :size="15"
+        />
+        <span>{{ t('compare.title') }}</span>
+      </button>
       <button
         class="monitor-open"
         :aria-label="t('monitor.title')"
