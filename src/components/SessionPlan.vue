@@ -2,6 +2,7 @@
 import { t } from '../preferences';
 
 defineProps({ rows: Array });
+defineEmits(['inspect']);
 const headings = [
   'monitor.planOperation',
   'monitor.planObject',
@@ -20,7 +21,13 @@ const headings = [
   >
     <table class="result-table">
       <caption>
-        <span>SQL_ID {{ rows[0].sql_id }}</span>
+        SQL_ID
+        <button
+          class="sql-id-link"
+          @click="$emit('inspect', rows[0].sql_id)"
+        >
+          {{ rows[0].sql_id }}
+        </button>
         ·
         <span>CHILD_NUMBER {{ rows[0].child_number }}</span>
         ·

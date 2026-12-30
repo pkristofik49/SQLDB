@@ -1,4 +1,5 @@
 import { translate } from '../shared/i18n.js';
+import { oracleSqlStats } from './oracle-sql-stats.js';
 
 // Overview rows always carry the identity of the owning session.
 // Detail queries recheck both fields because the database can recycle IDs.
@@ -178,6 +179,15 @@ export function monitorQuery(
 }
 
 export async function browseSessions(profile, request, records, oracleVersion) {
+  if (['sqlStats', 'sqlHistory'].includes(request?.view)) {
+    if (
+      profile.type !== 'oracle' ||
+      typeof request.sqlId !== 'string' ||
+      !/^[a-z0-9]{13}$/.test(request.sqlId)
+    )
+      invalid();
+    return oracleSqlStats(request, records, oracleVersion);
+  }
   if (profile.type === 'sqlite') {
     if (request?.view !== 'access') invalid();
     return { rows: await records('PRAGMA database_list'), truncated: false };

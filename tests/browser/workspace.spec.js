@@ -1,5 +1,22 @@
 import { test, expect, openPostgresUser } from './fixtures';
 
+test('editor scrollbars keep SQL highlighting aligned', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const field = page.locator('.code-input').first();
+  await field.fill('SELECT 1;\n'.repeat(60) + '-- ' + 'x'.repeat(350));
+  const position = await field.evaluate((input) => {
+    input.scrollTop = input.scrollHeight;
+    input.scrollLeft = input.scrollWidth;
+    return [input.scrollLeft, input.scrollTop];
+  });
+  expect(Math.min(...position)).toBeGreaterThan(0);
+  const preview = page.locator('.code-highlight').first();
+  await expect
+    .poll(() => preview.evaluate((el) => [el.scrollLeft, el.scrollTop]))
+    .toEqual(position);
+});
+
 test('database icons match the engine across both themes', async ({ page }) => {
   const demo = (await (await page.request.get('/api/connections')).json()).find(
     (item) => item.id === 'demo-sqlite',

@@ -61,9 +61,9 @@ export function isOracleInternal({ type, username, oracle_maintained }) {
 export function connectedSessionFilter(
   current,
   states,
-  { connectedUsers, connectedSchemas },
+  { connectedOnly, connectedBy },
 ) {
-  if (!connectedUsers && !connectedSchemas) return null;
+  if (!connectedOnly) return null;
   const names = new Set();
   const oracle = current.type === 'oracle';
   for (const { profile, sessionId } of states) {
@@ -75,9 +75,8 @@ export function connectedSessionFilter(
     if (name) names.add(name);
   }
   if (oracle) {
-    return (row) =>
-      (!connectedUsers || names.has(oracleName(row.username))) &&
-      (!connectedSchemas || names.has(oracleName(row.schemaname)));
+    const key = connectedBy === 'schemas' ? 'schemaname' : 'username';
+    return (row) => names.has(oracleName(row[key]));
   }
   return (row) => row.datname === current.database && names.has(row.username);
 }

@@ -648,10 +648,18 @@ nastavení.
 
 V horní tabulce klikněte na řádek a dole vyberte detail. Záhlaví sloupců mění
 řazení. Seznam lze prohledávat, omezit na aktivní relace a seskupit podle
-programu, uživatele nebo u Oracle také podle schématu. Nová volba seskupení
-nahradí předchozí. Odškrtnutím aktivní volby seskupení vypnete. Tažením předělu
-změníte výšku detailu. Přehledy a detaily mají limit 5 000 řádků na dotaz. Pokud
-je odpověď delší, zobrazí se upozornění. Filtry pracují nad načtenými řádky.
+programu, uživatele nebo u Oracle také podle schématu. Zvolte položku v nabídce
+vedle **Seskupit podle** a zaškrtněte tuto volbu. Tažením předělu změníte výšku
+detailu. Přehledy a detaily mají limit 5 000 řádků na dotaz. Pokud je odpověď
+delší, zobrazí se upozornění. Filtry pracují nad načtenými řádky.
+
+Ozubené kolečko za vyhledáváním otevře **Nastavení sloupců**. Zaškrtněte
+viditelné sloupce a přesuňte je tažením nebo šipkami. Tlačítkem **Uložit**
+uložíte rozložení v tomto prohlížeči zvlášť pro každý typ databáze a přehled.
+První sloupec v seznamu relací slouží k označení více řádků. Zaškrtávátko v
+záhlaví označí všechny filtrované relace včetně těch ve sbalených skupinách.
+Kliknutím na počet označených relací výběr zrušíte. Výběr nemění otevřený detail
+a zatím nespouští žádné akce.
 
 U aktuálního i posledního příkazu upraví volba **Formátovat SQL** odsazení a
 zalomení řádků v náhledu. Volba platí pro všechny relace a záložky prohlížeče
@@ -665,11 +673,18 @@ jménem. Skryje účty `SYS`, `SYSTEM` a účty označené v `ALL_USERS` přízn
 použije seznam známých systémových účtů. Název programu ani aktuální schéma
 filtr neovlivní. Úlohy spuštěné pod běžnými uživateli zůstanou viditelné.
 
-**Jen připojená schémata** kontroluje u Oracle pouze `SCHEMANAME`. **Jen
-připojení uživatelé** kontroluje u Oracle pouze `USERNAME` a u PostgreSQL
-přihlášenou roli v dané databázi. Obě volby vycházejí z účtů připojených ke
-stejné databázi v tomto okně SQLDB. Proxy spojení přidává cílové schéma. Při
-zapnutí obou filtrů musí relace splnit obě podmínky.
+U filtru **Jen připojené** zvolte v Oracle schémata (`SCHEMANAME`) nebo
+uživatele (`USERNAME`). V PostgreSQL se porovnává přihlášená role. Filtr vychází
+z účtů připojených ke stejné databázi v tomto okně SQLDB. Proxy spojení přidává
+cílové schéma.
+
+Kliknutím na **SQL ID** zobrazíte statistiky Oracle pro aktuální instanci. Z
+`V$SQLAREA` se načte text, počet spuštění, celkový a průměrný databázový čas,
+CPU, řádky a čtení za kurzory v paměti. Tlačítko **Načíst historii z AWR**
+vyžaduje licenci Oracle Diagnostics Pack a oprávnění ke čtení příslušných
+pohledů. Přehled sčítá přírůstky z `DBA_HIST_SQLSTAT` za celé intervaly
+`DBA_HIST_SNAPSHOT` v posledních 24 hodinách. AWR nemusí zachytit všechna
+spuštění. Časy paralelních procesů se sčítají.
 
 - **Oracle** používá `V$SESSION` v aktuální instanci. Záložka **Plán provedení**
   načte při otevření z `V$SQL_PLAN` plán aktuálního kurzoru vybrané relace.

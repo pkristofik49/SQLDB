@@ -12,6 +12,9 @@ import { connectedSessionFilter, isOracleInternal } from '../session-filters';
 import Icon from './AppIcon.vue';
 import SqlCode from './SqlCode.vue';
 import SessionGrid from './SessionGrid.vue';
+import SessionColumns from './SessionColumns.vue';
+import SqlStats from './SqlStats.vue';
+import { useSessionColumns } from '../session-columns';
 import SessionPlan from './SessionPlan.vue';
 import WorkspaceSplitter from './WorkspaceSplitter.vue';
 import '../session-browser.css';
@@ -56,6 +59,13 @@ const details = local
       ]
     : ['sessions', 'process', 'waits', 'statement', 'locks'];
 const rows = shallowRef([]);
+const configuring = ref(false);
+const sqlId = ref('');
+const { available, layout, columns, save } = useSessionColumns(
+  engine,
+  ui,
+  rows,
+);
 const detailRows = shallowRef([]);
 const selected = shallowRef(null);
 const loading = ref(false);
@@ -92,8 +102,14 @@ const visible = computed(() => {
 });
 function key(row) {
   return local
-    ? localStates.get(row).profile.id
+    ? localStates.get(row).sessionId
     : JSON.stringify([row.sid, row.serial_no]);
+}
+function checkRows(list, checked) {
+  for (const row of list) {
+    if (checked) ui.checked.add(key(row));
+    else ui.checked.delete(key(row));
+  }
 }
 function select(row) {
   ui.selected = row ? key(row) : '';
@@ -194,6 +210,10 @@ async function load() {
       if (closed || session !== state.sessionId || requestedView !== ui.view)
         return;
       rows.value = result.rows;
+      if (ui.view === 'sessions' && ui.checked.size) {
+        const live = new Set(rows.value.map(key));
+        for (const id of ui.checked) if (!live.has(id)) ui.checked.delete(id);
+      }
       truncated.value = !!result.truncated;
       updated.value = new Date();
       restoreSelection();
@@ -268,7 +288,14 @@ watch(
   (_, before, cleanup) => {
     if (!ui.auto) return;
     const timer = setInterval(() => {
-      if (!document.hidden && !loading.value && !props.blocked) schedule(true);
+      if (
+        !document.hidden &&
+        !loading.value &&
+        !props.blocked &&
+        !configuring.value &&
+        !sqlId.value
+      )
+        schedule(true);
     }, interval() * 1000);
     cleanup(() => clearInterval(timer));
   },
@@ -393,38 +420,75 @@ async function copySql() {
         :title="t('monitor.count')"
         >{{ visible.length }} / {{ rows.length }}</span
       >
-      <input
-        type="search"
-        v-model="ui.search"
-        :placeholder="t('monitor.search')"
-        :aria-label="t('monitor.search')"
-      />
+      <button
+        v-if="ui.view === 'sessions' && ui.checked.size"
+        class="monitor-selected"
+        @click="ui.checked.clear()"
+        :title="t('monitor.clearSelection')"
+      >
+        {{ t('monitor.checked', { count: ui.checked.size }) }}
+        <Icon
+          name="X"
+          :size="12"
+        />
+      </button>
+      <div class="monitor-search">
+        <input
+          type="search"
+          v-model="ui.search"
+          :placeholder="t('monitor.search')"
+          :aria-label="t('monitor.search')"
+        />
+        <button
+          class="icon-button"
+          :title="t('monitor.columns')"
+          :aria-label="t('monitor.columns')"
+          :disabled="!available.length"
+          @click="configuring = true"
+        >
+          <Icon
+            name="Settings2"
+            :size="16"
+          />
+        </button>
+      </div>
       <div
         v-if="!local"
         class="monitor-filters"
       >
-        <label
-          v-for="field in groupOptions"
-          :key="field"
-          ><input
-            type="checkbox"
+        <div class="monitor-pair">
+          <label
+            ><input
+              type="checkbox"
+              v-model="ui.grouped"
+            />
+            {{ t('monitor.groupBy') }}</label
+          >
+          <select
             v-model="ui.groupBy"
-            :true-value="field"
-            false-value=""
-          />{{ t(`monitor.groupBy.${field}`) }}</label
-        >
-        <button
-          v-if="ui.groupBy && visible.length"
-          class="icon-button"
-          :aria-label="groupLabel"
-          :title="groupLabel"
-          @click="grid.toggleAll()"
-        >
-          <Icon
-            :name="grid?.allClosed ? 'ChevronDown' : 'ChevronUp'"
-            :size="14"
-          />
-        </button>
+            :aria-label="t('monitor.groupField')"
+          >
+            <option
+              v-for="field in groupOptions"
+              :value="field"
+              :key="field"
+            >
+              {{ t(`monitor.${field}`) }}
+            </option>
+          </select>
+          <button
+            v-if="ui.grouped && visible.length"
+            class="icon-button"
+            :aria-label="groupLabel"
+            :title="groupLabel"
+            @click="grid.toggleAll()"
+          >
+            <Icon
+              :name="grid?.allClosed ? 'ChevronDown' : 'ChevronUp'"
+              :size="14"
+            />
+          </button>
+        </div>
         <label
           ><input
             type="checkbox"
@@ -437,18 +501,24 @@ async function copySql() {
             v-model="ui.hideInternal"
           />{{ t('monitor.hideInternal') }}</label
         >
-        <label v-if="oracle"
-          ><input
-            type="checkbox"
-            v-model="ui.connectedSchemas"
-          />{{ t('monitor.connectedSchemas') }}</label
-        >
-        <label
-          ><input
-            type="checkbox"
-            v-model="ui.connectedUsers"
-          />{{ t('monitor.connectedUsers') }}</label
-        >
+        <div class="monitor-pair">
+          <label
+            ><input
+              type="checkbox"
+              v-model="ui.connectedOnly"
+            />
+            {{ t('monitor.onlyConnected') }}</label
+          >
+          <select
+            v-if="oracle"
+            v-model="ui.connectedBy"
+            :aria-label="t('monitor.connectionField')"
+          >
+            <option value="schemas">{{ t('monitor.schemas') }}</option>
+            <option value="users">{{ t('monitor.users') }}</option>
+          </select>
+          <span v-else>{{ t('monitor.users') }}</span>
+        </div>
       </div>
     </div>
     <p
@@ -484,7 +554,12 @@ async function copySql() {
           :key="ui.view"
           :rows="visible"
           :engine="engine"
-          :group-by="ui.groupBy"
+          :group-by="ui.grouped ? ui.groupBy : ''"
+          :layout="columns"
+          :checked="ui.view === 'sessions' ? ui.checked : undefined"
+          :identify="key"
+          @check="checkRows"
+          @inspect="sqlId = $event"
           :selected="selected"
           overview
           @select="choose"
@@ -561,10 +636,17 @@ async function copySql() {
               class="monitor-sql"
             >
               <div>
-                <span>{{
+                <button
+                  v-if="oracle && detailRows[0].sql_id"
+                  class="sql-id-link"
+                  @click="sqlId = detailRows[0].sql_id"
+                >
+                  {{ detailRows[0].sql_id }}
+                </button>
+                <span v-else>{{
                   detailRows[0].running === false
                     ? t('monitor.previous')
-                    : detailRows[0].sql_id || label(ui.detail)
+                    : label(ui.detail)
                 }}</span>
                 <label>
                   <input
@@ -596,6 +678,7 @@ async function copySql() {
           </template>
           <SessionPlan
             v-else-if="ui.detail === 'plan'"
+            @inspect="sqlId = $event"
             :rows="detailRows"
           />
           <p
@@ -613,17 +696,43 @@ async function copySql() {
               :key="name"
             >
               <dt>{{ name.toUpperCase() }}</dt>
-              <dd>{{ value ?? '—' }}</dd>
+              <dd>
+                <button
+                  v-if="oracle && name === 'sql_id' && value"
+                  class="sql-id-link"
+                  @click="sqlId = value"
+                >
+                  {{ value }}
+                </button>
+                <template v-else>{{ value ?? '—' }}</template>
+              </dd>
             </div>
           </dl>
           <SessionGrid
             v-else
             :key="ui.detail"
+            @inspect="sqlId = $event"
             :rows="detailRows"
             :engine="engine"
           />
         </div>
       </template>
     </div>
+    <SessionColumns
+      v-if="configuring"
+      :engine="engine"
+      :available="available"
+      :layout="layout"
+      :save="save"
+      @close="configuring = false"
+    />
+    <SqlStats
+      v-if="sqlId"
+      :sql-id="sqlId"
+      :state="state"
+      :blocked="blocked || loading"
+      @close="sqlId = ''"
+      @expired="emit('expired', $event)"
+    />
   </section>
 </template>

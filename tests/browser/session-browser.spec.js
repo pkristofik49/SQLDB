@@ -1,10 +1,19 @@
 import { test, expect } from './fixtures';
 
+async function checkScrollbars(element) {
+  const size = await element.evaluate((el) => {
+    const bar = getComputedStyle(el, '::-webkit-scrollbar');
+    return [getComputedStyle(el).scrollbarWidth, bar.width, bar.height];
+  });
+  expect(size).toEqual(['auto', '15px', '15px']);
+}
+
 test('SQLite monitor shows local SQL and files in its own tab', async ({
   page,
 }) => {
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await checkScrollbars(page.locator('.code-input').first());
   const open = page.getByRole('button', {
     name: 'Prohlížeč relací',
     exact: true,
@@ -12,6 +21,7 @@ test('SQLite monitor shows local SQL and files in its own tab', async ({
   await open.click();
   const pane = page.locator('.session-browser');
   await expect(pane.locator('.session-row')).toContainText('Demo');
+  await checkScrollbars(pane.locator('.session-grid').first());
   await expect(pane.locator('.monitor-filters')).toHaveCount(0);
   await pane.getByRole('button', { name: 'Poslední SQL' }).click();
   await expect(pane.locator('code')).toContainText('FROM customers');
@@ -50,9 +60,7 @@ test('SQLite monitor shows local SQL and files in its own tab', async ({
   await expect(page.locator('.query-tab')).toHaveCount(2);
 });
 
-test('Oracle monitor groups, filters and refreshes sessions', async ({
-  page,
-}) => {
+async function openOracle(page) {
   const profile = {
     id: 'monitor-oracle',
     type: 'oracle',
@@ -92,8 +100,32 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
           terminal: 'unknown',
           type: i === 0 ? 'BACKGROUND' : 'USER',
           schemaname: i === 3 ? 'SALES' : username,
-          sql_id: '5ab' + i,
+          sql_id: '5ab000000000' + i,
         }));
+        if (body.view === 'sqlHistory' && body.sqlId === '5ab0000000002')
+          return req.fulfill({
+            status: 400,
+            json: { error: 'ORA-00942: view missing' },
+          });
+        if (body.view === 'sqlStats' || body.view === 'sqlHistory') {
+          const stats =
+            body.view === 'sqlStats'
+              ? {
+                  executions: 27,
+                  elapsed_time: 2700000,
+                  statement_text: 'SELECT count(*) FROM orders',
+                  first_load_time: '2026-12-29 12:00',
+                  version_count: 3,
+                }
+              : {
+                  executions: 17,
+                  elapsed_time: 6800000,
+                  snapshots: 8,
+                  first_time: '2026-12-29 16:00',
+                  last_time: '2026-12-30 15:00',
+                };
+          return req.fulfill({ json: { rows: [stats] } });
+        }
         if (body.view === 'cursors')
           return req.fulfill({
             status: 400,
@@ -101,7 +133,7 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
           });
         if (body.view === 'plan') {
           const cursor = {
-            sql_id: '5ab1',
+            sql_id: '5ab0000000001',
             child_number: 0,
             plan_hash_value: 42,
           };
@@ -187,31 +219,103 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
     .click();
   await expect(page.locator('.worksheet-binding')).toContainText('Reporting');
   await page.locator('.monitor-open').click();
+  await expect(page.locator('.session-row')).toHaveCount(4);
+  return calls;
+}
+
+test('session columns, selection and SQL ID statistics', async ({ page }) => {
+  const calls = await openOracle(page);
+  const pane = page.locator('.session-browser');
+  const master = pane.locator('.monitor-master');
+  const settings = pane.getByLabel('Nastavení sloupců');
+  await settings.click();
+  const modal = page.getByRole('dialog');
+  const column = (key) => modal.locator('[data-column="' + key + '"]');
+  await column('machine').getByRole('checkbox').uncheck();
+  await column('sid').dragTo(column('username'));
+  await expect(modal.locator('li').first()).toHaveAttribute(
+    'data-column',
+    'sid',
+  );
+  await page.screenshot({ path: 'test-results/session-columns.png' });
+  await modal.getByRole('button', { name: 'Uložit' }).click();
+  await expect(master.locator('th').nth(1)).toHaveText('SID');
+  await expect(master.getByText('Počítač')).toHaveCount(0);
+  await settings.click();
+  await modal.getByRole('button', { name: 'Výchozí' }).click();
+  await page.keyboard.press('Escape');
+  await expect(master.locator('th').nth(1)).toHaveText('SID');
+  const check = (id) => master.getByLabel('Vybrat relaci ' + id);
+  await check(46).check();
+  await check(47).check();
+  await expect(pane.locator('.monitor-selected')).toContainText('2');
+  await expect(pane.locator('.monitor-identity')).toContainText('45');
+  await master.getByRole('button', { name: 'SID', exact: true }).click();
+  await pane.getByLabel('Obnovit relace').click();
+  await expect.poll(() => calls.length).toBe(2);
+  await expect(check(46)).toBeChecked();
+  await expect(check(47)).toBeChecked();
+  await master.getByLabel('Vybrat všechny filtrované relace').check();
+  await expect(pane.locator('.monitor-selected')).toContainText('4');
+  await pane.locator('.monitor-selected').click();
+  await expect(check(46)).not.toBeChecked();
+  const sqlId = '5ab0000000001';
+  await master.getByRole('button', { name: sqlId }).click();
+  await expect(modal).toContainText('2,7 s');
+  await expect(modal).toContainText('0,1 s');
+  await expect(modal).toContainText('SELECT count(*) FROM orders');
+  expect(calls.at(-1)).toEqual({ view: 'sqlStats', sqlId });
+  expect(calls.some((c) => c.view === 'sqlHistory')).toBe(false);
+  await modal.getByRole('button', { name: 'Načíst historii z AWR' }).click();
+  await expect(modal).toContainText('6,8 s');
+  expect(calls.at(-1)).toEqual({ view: 'sqlHistory', sqlId });
+  await page.screenshot({ path: 'test-results/session-stats.png' });
+  await page.keyboard.press('Escape');
+  await expect(pane.locator('.monitor-identity')).toContainText('45');
+  await master.getByRole('button', { name: '5ab0000000002' }).click();
+  await modal.getByRole('button', { name: 'Načíst historii z AWR' }).click();
+  await expect(modal.getByRole('alert')).toContainText('ORA-00942');
+  await expect(modal).toContainText('2,7 s');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await page
+    .locator('.connection-select')
+    .filter({ hasText: 'Reporting' })
+    .click();
+  await expect(page.locator('.monitor-open')).toBeEnabled();
+  await page.locator('.monitor-open').click();
+  await expect(master.locator('th').nth(1)).toHaveText('SID');
+  await expect(master.getByText('Počítač')).toHaveCount(0);
+});
+
+test('Oracle monitor groups, filters and refreshes sessions', async ({
+  page,
+}) => {
+  const calls = await openOracle(page);
   const pane = page.locator('.session-browser');
   const rows = pane.locator('.session-row');
   await expect(rows).toHaveCount(4);
   const internal = pane.getByLabel('Skrýt interní procesy Oracle');
-  const connected = pane.getByLabel('Jen připojená schémata');
-  const users = pane.getByLabel('Jen připojení uživatelé');
-  const program = pane.getByLabel('Seskupit podle programu');
-  const byUser = pane.getByLabel('Seskupit podle uživatele');
-  const bySchema = pane.getByLabel('Seskupit podle schématu');
+  const connected = pane.getByLabel('Jen připojené');
+  const filter = pane.getByLabel('Filtr připojení');
+  const grouped = pane.getByLabel('Seskupit podle');
+  const field = pane.getByLabel('Sloupec seskupení');
   const groups = pane.locator('.session-group');
-  await bySchema.check();
-  await expect(program).not.toBeChecked();
+  await field.selectOption('schemaname');
+  await expect(grouped).toBeChecked();
   await expect(groups).toHaveCount(3);
   const sales = groups.filter({ hasText: 'SALES' });
   await expect(sales).toContainText('2');
   await sales.getByRole('button').click();
   await expect(rows).toHaveCount(2);
-  await byUser.check();
-  await expect(bySchema).not.toBeChecked();
+  await field.selectOption('username');
   await expect(groups).toHaveCount(4);
   await expect(sales).toContainText('1');
   await expect(rows).toHaveCount(4);
-  await byUser.uncheck();
+  await grouped.uncheck();
   await expect(groups).toHaveCount(0);
-  await program.check();
+  await field.selectOption('program');
+  await grouped.check();
   await expect(groups).toHaveCount(2);
   await internal.check();
   await expect(rows).toHaveCount(3);
@@ -219,14 +323,12 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
   await connected.check();
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({ hasText: 'ETL' })).toHaveCount(1);
-  await users.check();
+  await filter.selectOption('users');
   await expect(rows).toHaveCount(1);
   await expect(rows.filter({ hasText: 'ETL' })).toHaveCount(0);
-  await connected.uncheck();
-  await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('SALES');
-  await users.uncheck();
-  await connected.check();
+  await filter.selectOption('schemas');
+  await expect(rows).toHaveCount(2);
   await pane.getByLabel('Jen aktivní').check();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('SALES');
@@ -342,10 +444,8 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
   await expect(rows).toHaveCount(4);
   await page.getByRole('combobox', { name: 'Jazyk' }).selectOption('en');
   await expect(pane.getByLabel('Hide Oracle internal')).toBeVisible();
-  await expect(pane.getByLabel('Only connected schemas')).toBeVisible();
-  await expect(pane.getByLabel('Only connected users')).toBeVisible();
-  await expect(pane.getByLabel('Group by user')).toBeVisible();
-  await expect(pane.getByLabel('Group by schema')).toBeVisible();
+  await expect(pane.getByLabel('Only connected')).toBeVisible();
+  await expect(pane.getByLabel('Group by')).toBeVisible();
   await page.setViewportSize({ width: 1760, height: 900 });
   const search = await pane.getByRole('searchbox').boundingBox();
   const filters = await pane.locator('.monitor-filters').boundingBox();

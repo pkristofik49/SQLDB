@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { t, locale } from '../preferences';
+import { columnTitle, gridKeys } from '../session-columns';
 import Icon from './AppIcon.vue';
 
 const props = defineProps({
@@ -9,44 +10,28 @@ const props = defineProps({
   groupBy: String,
   selected: Object,
   overview: Boolean,
+  layout: Array,
+  checked: Set,
+  identify: Function,
 });
-defineEmits(['select']);
+const emit = defineEmits(['select', 'inspect', 'check']);
 const order = ref('');
 const descending = ref(false);
 const closed = ref(new Set());
 const limit = ref(200);
-const translated = new Set([
-  'username',
-  'schemaname',
-  'status',
-  'machine',
-  'osuser',
-  'program',
-  'type',
-  'server',
-  'terminal',
-  'event',
-  'mode',
-  'database',
-]);
-function heading(key) {
-  if (key === 'sid') return props.engine === 'postgres' ? 'PID' : 'SID';
-  if (key === 'serial_no') return 'Serial#';
-  if (key === 'username' && props.engine === 'sqlite')
-    return t('monitor.localAccount');
-  return translated.has(key) ? t(`monitor.${key}`) : key.toUpperCase();
-}
 function value(row, key) {
   const text = row[key];
   if (Array.isArray(text)) return text.join(', ') || '—';
   return text === '' || text == null ? '—' : String(text);
 }
-const columns = computed(() =>
-  Object.keys(props.rows[0] ?? {}).filter(
-    (key) =>
-      key !== props.groupBy &&
-      !(key === 'serial_no' && props.engine === 'postgres'),
-  ),
+const columns = computed(() => {
+  const keys = props.layout ?? gridKeys(props.rows[0], props.engine);
+  return keys.length > 1 ? keys.filter((key) => key !== props.groupBy) : keys;
+});
+const checkedCount = computed(() =>
+  props.checked
+    ? props.rows.filter((row) => props.checked.has(props.identify(row))).length
+    : 0,
 );
 const sorted = computed(() => {
   const key = order.value;
@@ -119,6 +104,18 @@ watch(
       <thead>
         <tr>
           <th
+            v-if="checked"
+            class="session-check"
+          >
+            <input
+              type="checkbox"
+              :aria-label="t('monitor.checkAll')"
+              :checked="checkedCount === rows.length"
+              :indeterminate="checkedCount > 0 && checkedCount < rows.length"
+              @change="emit('check', rows, $event.target.checked)"
+            />
+          </th>
+          <th
             v-for="key in columns"
             :key="key"
             :aria-sort="
@@ -126,7 +123,7 @@ watch(
             "
           >
             <button @click="sort(key)">
-              {{ heading(key) }}
+              {{ columnTitle(key, engine) }}
               <Icon
                 :name="
                   order !== key
@@ -151,7 +148,7 @@ watch(
             v-if="!item.row"
             class="session-group"
           >
-            <td :colspan="columns.length">
+            <td :colspan="columns.length + (checked ? 1 : 0)">
               <button
                 :aria-expanded="!closed.has(item.name)"
                 @click="toggle(item.name)"
@@ -171,8 +168,22 @@ watch(
             :tabindex="overview ? 0 : undefined"
             :aria-selected="overview ? item.row === selected : undefined"
             @click="overview && $emit('select', item.row)"
-            @keydown.enter.prevent="overview && $emit('select', item.row)"
+            @keydown.enter.self.prevent="overview && emit('select', item.row)"
           >
+            <td
+              v-if="checked"
+              class="session-check"
+              @click.stop
+            >
+              <input
+                type="checkbox"
+                :aria-label="
+                  t('monitor.check', { id: item.row.sid ?? item.row.username })
+                "
+                :checked="checked.has(identify(item.row))"
+                @change="emit('check', [item.row], $event.target.checked)"
+              />
+            </td>
             <td
               v-for="key in columns"
               :key="key"
@@ -187,7 +198,14 @@ watch(
                     : 'disconnected-dot'
                 "
               ></i>
-              {{ value(item.row, key) }}
+              <button
+                v-if="engine === 'oracle' && key === 'sql_id' && item.row[key]"
+                class="sql-id-link"
+                @click.stop="emit('inspect', item.row[key])"
+              >
+                {{ item.row[key] }}
+              </button>
+              <template v-else>{{ value(item.row, key) }}</template>
             </td>
           </tr>
         </template>

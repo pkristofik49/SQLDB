@@ -67,24 +67,20 @@ test('connected schemas use live proxy targets in this database', () => {
     },
   ];
   const users = connectedSessionFilter(profile, states, {
-    connectedUsers: true,
+    connectedOnly: true,
+    connectedBy: 'users',
   });
   const schemas = connectedSessionFilter(profile, states, {
-    connectedSchemas: true,
-  });
-  const both = connectedSessionFilter(profile, states, {
-    connectedUsers: true,
-    connectedSchemas: true,
+    connectedOnly: true,
+    connectedBy: 'schemas',
   });
   const external = { username: 'APP', schemaname: 'SALES' };
   const switched = { username: 'HR', schemaname: 'OTHER' };
   assert.ok(schemas(external));
   assert.ok(!users(external));
-  assert.ok(!both(external));
   assert.ok(users(switched));
   assert.ok(!schemas(switched));
-  assert.ok(!both(switched));
-  assert.ok(both({ username: 'SALES', schemaname: 'HR' }));
+  assert.ok(users({ username: 'SALES', schemaname: 'HR' }));
   assert.ok(!users({ username: 'ADMIN' }));
   assert.ok(!users({ username: 'OTHER' }));
   assert.ok(!schemas({ username: 'HR', schemaname: null }));
@@ -98,7 +94,8 @@ test('connected PostgreSQL roles match the database and exact login', () => {
     { profile: { ...profile, id: 'b', username: 'hr' }, sessionId: 'two' },
   ];
   const matches = connectedSessionFilter(profile, states, {
-    connectedUsers: true,
+    connectedOnly: true,
+    connectedBy: 'users',
   });
   assert.ok(matches({ username: 'HR', datname: 'db' }));
   assert.ok(!matches({ username: 'HR', datname: 'elsewhere' }));
@@ -107,6 +104,37 @@ test('connected PostgreSQL roles match the database and exact login', () => {
     const { sql } = monitorQuery('postgres', { view });
     assert.match(sql, /s\.datname\b/);
   }
+});
+
+test('SQL ID stats use binds and separate cache totals from AWR', async () => {
+  const sqlId = 'abc0123456789';
+  const queries = [];
+  const records = async (sql, binds) => {
+    assert.deepEqual(binds, [sqlId]);
+    queries.push(sql);
+    return [];
+  };
+  for (const view of ['sqlStats', 'sqlHistory']) {
+    const request = { view, sqlId };
+    await browseSessions({ type: 'oracle' }, request, records, 1900000000);
+    await assert.rejects(
+      browseSessions({ type: 'postgres' }, request, records),
+    );
+    for (const invalid of [null, 1, 'short', "abc'123456789", [sqlId]]) {
+      await assert.rejects(
+        browseSessions({ type: 'oracle' }, { view, sqlId: invalid }, records),
+      );
+    }
+  }
+  assert.equal(queries.length, 2);
+  assert.match(queries[0], /v\$sqlarea\s+WHERE sql_id = :1/);
+  assert.doesNotMatch(queries[0], /dba_hist/i);
+  assert.match(queries[1], /SUM\(h.elapsed_time_delta\)/);
+  assert.match(queries[1], /SUM\(h.executions_delta\)/);
+  assert.match(queries[1], /INTERVAL '1' DAY/);
+  assert.match(queries[1], /s.instance_number = h.instance_number/);
+  assert.match(queries[1], /s.dbid = h.dbid/);
+  assert.match(queries[1], /h.con_id =/);
 });
 
 test('Oracle monitor queries bind SID and serial for every detail', () => {

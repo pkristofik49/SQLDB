@@ -11,7 +11,6 @@
 }
 .workspace-tabs [role='tablist'] {
   overflow-x: auto;
-  scrollbar-width: thin;
 }
 .project-tabs,
 .connection-tabs {

@@ -176,9 +176,11 @@ export function useWorkspaceTabs({
         search: '',
         activeOnly: false,
         hideInternal: false,
-        connectedSchemas: false,
-        connectedUsers: false,
-        groupBy: profile.type === 'sqlite' ? '' : 'program',
+        connectedOnly: false,
+        connectedBy: profile.type === 'oracle' ? 'schemas' : 'users',
+        grouped: profile.type !== 'sqlite',
+        groupBy: 'program',
+        checked: new Set(),
       },
     };
     bindWorksheet(item, profile);

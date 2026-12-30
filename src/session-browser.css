@@ -67,6 +67,23 @@
   margin: 0;
   accent-color: var(--green);
 }
+.monitor-pair,
+.monitor-selected,
+.monitor-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.monitor-search {
+  margin-left: auto;
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 320px;
+}
+.monitor-selected {
+  color: var(--green);
+}
+.monitor-pair select,
 .session-browser input:is([type='search'], [type='number']) {
   color: inherit;
   font-size: 0.75rem;
@@ -80,9 +97,7 @@
 }
 .session-browser input[type='search'] {
   flex: 1;
-  min-width: 130px;
-  max-width: 280px;
-  margin-left: auto;
+  min-width: 0;
 }
 .monitor-updated,
 .monitor-count,
@@ -106,7 +121,6 @@
   padding: 0;
   gap: 0;
   overflow: auto;
-  scrollbar-width: thin;
 }
 .monitor-controls .monitor-tabs {
   max-width: 100%;
@@ -168,6 +182,32 @@
 }
 .session-row td:first-child {
   padding-left: 22px;
+}
+.session-grid .result-table .session-check {
+  width: 36px;
+  min-width: 36px;
+  text-align: center;
+  padding: 0;
+  position: sticky;
+  left: 0;
+  background: var(--panel);
+}
+.session-grid th.session-check {
+  z-index: 3;
+}
+.session-check input {
+  cursor: pointer;
+  vertical-align: middle;
+}
+.session-browser .sql-id-link {
+  display: inline-flex;
+  color: var(--green);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.monitor-sql > div > .sql-id-link {
+  margin-right: auto;
 }
 .session-row:focus-visible {
   outline: 1px solid var(--green);
