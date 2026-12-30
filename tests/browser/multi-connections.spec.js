@@ -43,10 +43,10 @@ async function connect(page, name, table = name) {
       item.url().endsWith('/connect') && item.request().method() === 'POST',
   );
   await page.locator('.connection-select').filter({ hasText: name }).click();
-  const { sessionId, profile } = await (await response).json();
+  const { sessionId } = await (await response).json();
   await expect(page.locator('.worksheet-binding')).toContainText(name);
   await expect(
-    page.locator(`[data-account-id="${profile.id}"]`).getByRole('button', {
+    page.locator('.database-tree').getByRole('button', {
       name: `only_${table.toLowerCase()}`,
       exact: true,
     }),

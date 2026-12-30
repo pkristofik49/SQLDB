@@ -1,8 +1,6 @@
 import { test, expect } from './fixtures';
 
-test('explorer groups sessions and isolates their objects', async ({
-  page,
-}) => {
+test('explorer merges schemas and keeps object sessions', async ({ page }) => {
   const post = async (path, data) => {
     const result = await page.request.post('/api/' + path, { data });
     expect(result.ok()).toBe(true);
@@ -29,7 +27,7 @@ test('explorer groups sessions and isolates their objects', async ({
       password: 'test-password',
       savePassword: true,
     });
-    // Each login gets a distinct live SQLite session with identical objects.
+    // Keep a real SQLite session for detail and preview requests.
     const sessions = new Map();
     for (const profile of [user, proxy, reader]) {
       await page.route(
@@ -67,18 +65,54 @@ test('explorer groups sessions and isolates their objects', async ({
       demoId,
     );
     expect(loads).toHaveLength(1);
+    const root = (profile) => `**/sessions/${sessions.get(profile.id)}`;
+    await page.route(root(user) + '/objects', (route) =>
+      route.fulfill({ json: [] }),
+    );
+    await page.route(root(reader) + '/objects', (route) =>
+      route.fulfill({
+        json: [{ schema: 'ITFFOS_OWN', name: 'DOCS', type: 'VIEW' }],
+      }),
+    );
+    const lists = [];
+    for (const profile of [user, proxy, reader]) {
+      await page.route(root(profile) + '/schemas', (route) => {
+        lists.push(profile.id);
+        const names = ['main', 'ITFFOS_OWN', 'REPORTS'];
+        if (profile === proxy) names.push('SALES_ONLY');
+        return route.fulfill({ json: names });
+      });
+      await page.route(root(profile) + '/objects?schema=REPORTS', (route) => {
+        const item = { schema: 'REPORTS', type: 'TABLE', name: 'COMMON' };
+        const json = [item];
+        if (profile === reader) json.push({ ...item, name: 'EXTRA' });
+        return route.fulfill({ json });
+      });
+    }
     await picker.selectOption(database.id);
-    const accounts = pane.locator('.explorer-account');
-    await expect(accounts).toHaveCount(3);
-    await expect(pane.locator('.account-heading')).toHaveText([
-      'GATEWAY',
-      'GATEWAY[SALES]',
-      'READER',
+    const schemas = pane.locator('.database-tree > .schema-group');
+    await expect(
+      pane.locator('.database-tree .schema-heading strong'),
+    ).toHaveText(['main', 'ITFFOS_OWN', 'Ostatní schémata']);
+    await expect(pane).not.toContainText('GATEWAY');
+    await expect(pane.locator('.schema-message')).toHaveCount(0);
+    await pane.screenshot({ path: 'test-results/explorer-schemas.png' });
+    const other = pane.locator('.other-schemas');
+    const folder = other.getByRole('button', { name: 'Ostatní schémata' });
+    expect(lists).toHaveLength(0);
+    await folder.click();
+    await expect.poll(() => lists.length).toBe(3);
+    await expect(other.locator('.schema-group strong')).toHaveText([
+      'REPORTS',
+      'SALES_ONLY',
     ]);
-    await expect(pane.locator('.other-schemas')).toHaveCount(3);
-    await pane.screenshot({ path: 'test-results/explorer-accounts.png' });
+    await other.getByRole('button', { name: 'REPORTS Schéma' }).click();
+    await other.getByRole('button', { name: 'Tabulky 2' }).click();
+    await expect(other.locator('.object-item')).toHaveText(['COMMON', 'EXTRA']);
+    await folder.click();
     await expect(page.locator('.worksheet-binding')).toContainText('Demo');
-    const branch = pane.locator(`[data-account-id="${proxy.id}"]`);
+    const branch = schemas.first();
+    await branch.locator('.schema-heading').click();
     const tableGroup = branch.locator('.object-group-heading').first();
     await tableGroup.click();
     const customers = branch.getByRole('button', { name: 'customers' });
@@ -114,7 +148,7 @@ test('explorer groups sessions and isolates their objects', async ({
     await expect.poll(() => loads.length).toBe(7);
     expect(loads.slice(-3).sort()).toEqual([...sessions.values()].sort());
     await group.locator('.account-disconnect').first().click();
-    await expect(accounts).toHaveCount(2);
+    await expect(schemas).toHaveCount(2);
     await expect(branch).toBeVisible();
     await group.locator('.database-disconnect').click();
     await expect(picker).toHaveValue(demoId);
@@ -125,12 +159,12 @@ test('explorer groups sessions and isolates their objects', async ({
     await expect(picker).toHaveValue(demoId);
     await group.locator('.connection-select').first().click();
     await expect(picker).toHaveValue(database.id);
-    await expect(accounts).toHaveCount(1);
+    await expect(schemas).toHaveCount(1);
     await group.locator('.database-disconnect').click();
     await page.locator('.query-tab [role=tab]').first().click();
     await page.locator('.worksheet-disconnect').click();
     await expect(picker).toBeDisabled();
-    await expect(accounts).toHaveCount(0);
+    await expect(schemas).toHaveCount(0);
   } finally {
     await page.request.delete(`/api/databases/${database.id}`, { data: {} });
   }

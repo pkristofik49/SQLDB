@@ -12,7 +12,7 @@ import Icon from './components/AppIcon.vue';
 import DatabaseIcon from './components/DatabaseIcon.vue';
 import ConnectionModal from './components/ConnectionModal.vue';
 import ConnectionTree from './components/ConnectionTree.vue';
-import ExplorerAccount from './components/ExplorerAccount.vue';
+import ExplorerSchemas from './components/ExplorerSchemas.vue';
 import ProxyModal from './components/ProxyModal.vue';
 import DatabaseGroupModal from './components/DatabaseGroupModal.vue';
 import WorkspaceSplitter from './components/WorkspaceSplitter.vue';
@@ -262,6 +262,9 @@ watch(
 );
 function refreshExplorer() {
   for (const state of explorerStates.value) refreshObjects(state.profile.id);
+}
+function explorerBlocked(state) {
+  return !!connecting.value || isQueryBusy(state.profile.id);
 }
 async function activateAccount(profile, databaseId) {
   if (await requestConnect(profile)) explorerId.value = databaseId;
@@ -594,11 +597,10 @@ async function openSession(profile, body = {}) {
     objects: [],
     loaded: false,
     catalogError: '',
-    collapsed: false,
     exploring: false,
     error: '',
     closedGroups: new Set(),
-    closedSchemas: new Set(),
+    schemaExpansion: new Map(),
     otherSchemas: createSchemaBrowser(),
   });
   connections.value = connections.value.map((item) =>
@@ -1499,21 +1501,19 @@ onBeforeUnmount(() => {
               :key="explorerDatabase?.id"
               class="database-tree"
             >
-              <ExplorerAccount
-                v-for="state in explorerStates"
-                :key="state.sessionId"
-                :state="state"
+              <ExplorerSchemas
+                v-if="explorerDatabase"
+                :states="explorerStates"
+                :database-type="explorerDatabase.type"
                 :search="objectSearch"
-                :selected="
-                  objectProfile?.id === state.profile.id ? selectedObject : null
-                "
-                :disabled="isQueryBusy(state.profile.id) || !!connecting"
-                @select="openObject($event, state)"
-                @retry="refreshObjects(state.profile.id)"
+                :selected="selectedObject"
+                :blocked="explorerBlocked"
+                @select="openObject"
+                @retry="refreshObjects"
                 @error="schemaError"
               />
               <div
-                v-if="!explorerDatabase"
+                v-else
                 class="sidebar-empty"
               >
                 <Icon

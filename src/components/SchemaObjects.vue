@@ -2,14 +2,20 @@
 import Icon from './AppIcon.vue';
 import { objectKinds } from '../explorer';
 import { t } from '../preferences';
-defineProps({
+const props = defineProps({
   schema: Object,
   closedGroups: Set,
   selected: Object,
-  disabled: Boolean,
+  sources: Map,
+  blocked: Function,
 });
-const emit = defineEmits(['toggle-group', 'select']);
+const emit = defineEmits(['select']);
 const icon = (type) => objectKinds[type]?.icon || 'FileCode2';
+function toggleGroup(key) {
+  const groups = props.closedGroups;
+  if (groups.has(key)) groups.delete(key);
+  else groups.add(key);
+}
 </script>
 <template>
   <div
@@ -20,7 +26,7 @@ const icon = (type) => objectKinds[type]?.icon || 'FileCode2';
     <button
       class="object-group-heading"
       :aria-expanded="!closedGroups.has(`${schema.name}:${group.type}`)"
-      @click="emit('toggle-group', `${schema.name}:${group.type}`)"
+      @click="toggleGroup(`${schema.name}:${group.type}`)"
     >
       <Icon
         :name="
@@ -57,8 +63,8 @@ const icon = (type) => objectKinds[type]?.icon || 'FileCode2';
           },
         ]"
         :title="`${object.schema}.${object.name}`"
-        :disabled="disabled"
-        @click="emit('select', object)"
+        :disabled="blocked(sources.get(object))"
+        @click="emit('select', object, sources.get(object))"
       >
         <Icon
           :name="icon(object.type)"

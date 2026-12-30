@@ -1,0 +1,113 @@
+<script setup>
+import { computed } from 'vue';
+import Icon from './AppIcon.vue';
+import SchemaObjects from './SchemaObjects.vue';
+import OtherSchemas from './OtherSchemas.vue';
+import { buildObjectTree, mergeCatalogs } from '../explorer';
+import { t, locale, messageText } from '../preferences';
+
+const props = defineProps({
+  states: Array,
+  databaseType: String,
+  search: String,
+  selected: Object,
+  blocked: Function,
+});
+const emit = defineEmits(['select', 'retry', 'error']);
+const errors = computed(() => props.states.filter((s) => s.catalogError));
+const loading = computed(() =>
+  props.states.some((s) => !s.loaded && !s.catalogError),
+);
+const catalog = computed(() =>
+  mergeCatalogs(props.states.filter((s) => s.loaded && !s.catalogError)),
+);
+const tree = computed(() =>
+  buildObjectTree(catalog.value.objects, {
+    databaseType: props.databaseType,
+    search: props.search,
+    locale: locale.value,
+  }).map((schema) => ({
+    ...schema,
+    state: catalog.value.schemas.get(schema.name),
+  })),
+);
+function expanded({ name, state }) {
+  return state.schemaExpansion.get(name) ?? tree.value.length === 1;
+}
+function toggleSchema(schema) {
+  schema.state.schemaExpansion.set(schema.name, !expanded(schema));
+}
+</script>
+
+<template>
+  <div
+    v-for="state in errors"
+    :key="state.sessionId"
+    class="schema-message error-text"
+    role="alert"
+  >
+    {{ state.profile.name }} · {{ messageText(state.catalogError) }}
+    <button
+      class="button subtle compact"
+      :disabled="blocked(state)"
+      @click="emit('retry', state.profile.id)"
+    >
+      {{ t('common.retry') }}
+    </button>
+  </div>
+  <p
+    v-if="loading"
+    class="schema-message"
+    role="status"
+  >
+    {{ t('explorer.loading') }}
+  </p>
+  <div
+    v-for="schema in tree"
+    :key="schema.name"
+    class="schema-group"
+  >
+    <button
+      class="schema-heading"
+      :aria-expanded="expanded(schema)"
+      @click="toggleSchema(schema)"
+    >
+      <Icon
+        :name="expanded(schema) ? 'ChevronDown' : 'ChevronRight'"
+        :size="13"
+      />
+      <Icon
+        name="Database"
+        :size="14"
+      />
+      <strong>{{ schema.name }}</strong>
+      <span>{{ t('explorer.schema') }}</span>
+    </button>
+    <SchemaObjects
+      v-if="expanded(schema)"
+      :schema="schema"
+      :closed-groups="schema.state.closedGroups"
+      :sources="catalog.sources"
+      :selected="selected"
+      :blocked="blocked"
+      @select="(object, state) => emit('select', object, state)"
+    />
+  </div>
+  <p
+    v-if="!tree.length && !loading && !errors.length"
+    class="schema-message"
+  >
+    {{ search ? t('explorer.noMatches') : t('explorer.noObjects') }}
+  </p>
+  <OtherSchemas
+    v-if="databaseType !== 'sqlite' && !loading"
+    :states="states"
+    :excluded="catalog.schemas"
+    :database-type="databaseType"
+    :search="search"
+    :selected="selected"
+    :blocked="blocked"
+    @select="(object, state) => emit('select', object, state)"
+    @error="(error, session) => emit('error', error, session)"
+  />
+</template>

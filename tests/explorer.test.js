@@ -1,12 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildObjectTree } from '../src/explorer.js';
+import { buildObjectTree, mergeCatalogs } from '../src/explorer.js';
 import {
   listOracleObjects,
   oracleObjectExists,
 } from '../server/oracle-catalog.js';
 
 const table = { schema: 'APP', name: 'CUSTOMERS', type: 'TABLE' };
+
+test('merged schemas keep distinct objects and live source sessions', () => {
+  const secondCopy = { ...table };
+  const other = { ...table, schema: 'SALES' };
+  const index = { ...table, type: 'INDEX' };
+  const first = { objects: [table] };
+  const second = { objects: [secondCopy, other, index] };
+  const { schemas, sources, objects } = mergeCatalogs([
+    { objects: [] },
+    first,
+    second,
+  ]);
+  assert.deepEqual([...schemas.keys()], ['APP', 'SALES']);
+  assert.deepEqual(objects, [table, other, index]);
+  assert.equal(sources.get(table), first);
+  assert.equal(sources.get(other), second);
+  assert.equal(sources.get(index), second);
+  assert.equal(mergeCatalogs([second]).sources.get(secondCopy), second);
+});
 
 test('Oracle pages another schema with a bound owner', async () => {
   const owner = "Report & 'quoted'";

@@ -492,20 +492,21 @@ panelu **Připojení** otevřete jeho SQL záložku i jeho databázi v průzkumn
 Samotná změna databáze v rozbalovací nabídce nemění spojení SQL záložky. Po
 odpojení posledního účtu vybrané databáze se vybere první zbývající.
 
-Každý připojený účet včetně proxy má vlastní rozbalovací větev. Hledání a
-**Obnovit objekty** platí pro všechny účty vybrané databáze. Detail objektu se
-načte přes účet, pod kterým byl vybrán. **Zobrazit data** otevře novou SQL
-záložku svázanou s tímto účtem.
+Průzkumník zobrazuje přímo schémata s objekty ze všech připojených účtů včetně
+proxy. Pokud je schémat více, jsou zpočátku sbalená. Stejný objekt se zobrazí
+jen jednou. Pro jeho detail se použije první spojení v seznamu účtů, přes které
+byl objekt nalezen. **Zobrazit data** otevře SQL záložku svázanou s tímto
+spojením. Hledání a **Obnovit objekty** platí pro všechny účty vybrané databáze.
 
-V Oracle a PostgreSQL obsahuje každá větev také složku **Ostatní schémata**
-(**Other schemas**). Její rozbalení načte dostupná schémata a teprve rozbalení
-konkrétního schématu načte jeho objekty. Oracle nabízí vlastníky objektů
-viditelných přes `ALL_OBJECTS`; PostgreSQL nesystémová schémata s oprávněním
-`USAGE`. Objekty se zobrazují podle stejných kategorií jako u aktuálního
-schématu. Vyhledávání filtruje již načtené objekty. Seznamy se pamatují po dobu
-připojení; **Obnovit objekty** je vyprázdní a složku opět sbalí. Dotazy
-zůstávají viditelné v SQL aktivitě. SQLite pracuje s jedním databázovým
-souborem, proto tuto složku nenabízí.
+V Oracle a PostgreSQL je na konci jediná složka **Ostatní schémata** (**Other
+schemas**). Její rozbalení načte další dostupná schémata ze všech spojení a
+vynechá schémata už zobrazená výše. Teprve rozbalení konkrétního schématu načte
+jeho objekty. Oracle nabízí vlastníky objektů viditelných přes `ALL_OBJECTS`;
+PostgreSQL nesystémová schémata s oprávněním `USAGE`. Objekty se zobrazují podle
+stejných kategorií jako u aktuálního schématu. Vyhledávání filtruje již načtené
+objekty. Seznamy se pamatují po dobu připojení; **Obnovit objekty** je vyprázdní
+a složku opět sbalí. Dotazy zůstávají viditelné v SQL aktivitě. SQLite pracuje s
+jedním databázovým souborem, proto tuto složku nenabízí.
 
 Režim čtení využívá SQLite read-only otevření a `query_only`, PostgreSQL
 read-only transakce a Oracle SELECT kontrolu s read-only transakcí. Pro skutečné

@@ -1,93 +1,157 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, watchEffect } from 'vue';
 import Icon from './AppIcon.vue';
 import SchemaObjects from './SchemaObjects.vue';
 import { api } from '../api';
-import { buildObjectTree } from '../explorer';
+import { buildObjectTree, mergeCatalogs } from '../explorer';
 import { t, locale, messageText } from '../preferences';
+
 const props = defineProps({
-  cache: Object,
-  sessionId: String,
+  states: Array,
+  excluded: Map,
   databaseType: String,
   search: String,
   selected: Object,
-  disabled: Boolean,
+  blocked: Function,
 });
 const emit = defineEmits(['select', 'error']);
-const trees = computed(() =>
-  Object.fromEntries(
-    Object.entries(props.cache.entries).map(([name, entry]) => [
-      name,
-      buildObjectTree(entry.objects || [], {
-        databaseType: props.databaseType,
-        search: props.search,
-        locale: locale.value,
-      }),
-    ]),
-  ),
+const open = computed(() => props.states.some((s) => s.otherSchemas.open));
+const loading = computed(() =>
+  props.states.some((s) => s.otherSchemas.loading),
 );
-async function load(target, path, apply) {
-  const cache = props.cache,
-    session = props.sessionId;
+const errors = computed(() => props.states.filter((s) => s.otherSchemas.error));
+const schemas = computed(() => {
+  const sources = new Map();
+  for (const state of props.states) {
+    for (const name of state.otherSchemas.schemas ?? []) {
+      if (props.excluded.has(name)) continue;
+      if (!sources.has(name)) sources.set(name, []);
+      sources.get(name).push(state);
+    }
+  }
+  return [...sources].sort(([a], [b]) => a.localeCompare(b, locale.value));
+});
+
+async function load(state, target, path, apply) {
+  const cache = state.otherSchemas;
+  const session = state.sessionId;
+  const current = () =>
+    state.otherSchemas === cache && state.sessionId === session;
   target.loading = true;
-  target.error = '';
   try {
     const data = await api(`/sessions/${session}/${path}`);
-    if (props.cache === cache && props.sessionId === session) apply(data);
+    if (current()) apply(data);
   } catch (error) {
-    if (props.cache !== cache || props.sessionId !== session) return;
+    if (!current()) return;
     target.error = error.message;
     if (error.status === 410) emit('error', error, session);
   } finally {
     target.loading = false;
   }
 }
-async function toggleOther() {
-  const cache = props.cache;
-  cache.open = !cache.open;
-  if (!cache.open || cache.loading || cache.schemas !== null) return;
-  await load(cache, 'schemas', (schemas) => {
-    cache.schemas = schemas;
-  });
+function toggleOther() {
+  const next = !open.value;
+  for (const { otherSchemas: cache } of props.states) {
+    cache.open = next;
+    if (next) cache.error = '';
+  }
 }
-async function toggleSchema(name) {
-  const cache = props.cache;
-  if (!cache.entries[name])
-    cache.entries[name] = {
-      open: false,
-      objects: null,
-      loading: false,
-      error: '',
-      closedGroups: new Set(),
-    };
-  const entry = cache.entries[name];
-  entry.open = !entry.open;
-  if (!entry.open || entry.loading || entry.objects !== null) return;
-  await load(entry, `objects?schema=${encodeURIComponent(name)}`, (objects) => {
+function setExpanded(cache, name, open) {
+  const entry = (cache.entries[name] ??= {
+    objects: null,
+    loading: false,
+    closedGroups: new Set(),
+  });
+  entry.open = open;
+  entry.error = '';
+}
+function toggleSchema(name, states, next) {
+  for (const state of states) setExpanded(state.otherSchemas, name, next);
+}
+function loadObjects(state, name, entry) {
+  const path = `objects?schema=${encodeURIComponent(name)}`;
+  load(state, entry, path, (objects) => {
     entry.objects = objects;
-    if (props.databaseType === 'oracle')
-      for (const schema of buildObjectTree(objects, {
-        databaseType: 'oracle',
-      }))
-        for (const group of schema.groups)
-          entry.closedGroups.add(`${name}:${group.type}`);
+    if (props.databaseType !== 'oracle') return;
+    for (const schema of buildObjectTree(objects, { databaseType: 'oracle' }))
+      for (const group of schema.groups)
+        entry.closedGroups.add(`${name}:${group.type}`);
   });
 }
-function toggleGroup(entry, key) {
-  const groups = entry.closedGroups;
-  groups.has(key) ? groups.delete(key) : groups.add(key);
+
+// Never run two metadata requests on the same connection.
+watchEffect(() => {
+  if (!open.value) return;
+  for (const state of props.states) {
+    const cache = state.otherSchemas;
+    cache.open = true;
+    if (props.blocked(state)) continue;
+    if (!cache.schemas && !cache.error) {
+      load(state, cache, 'schemas', (names) => {
+        cache.schemas = names;
+        // A new connection can join an already expanded schema.
+        for (const { otherSchemas } of props.states) {
+          for (const [name, entry] of Object.entries(otherSchemas.entries)) {
+            if (entry.open && names.includes(name))
+              setExpanded(cache, name, true);
+          }
+        }
+      });
+      continue;
+    }
+    for (const [name, entry] of Object.entries(cache.entries)) {
+      if (props.excluded.has(name)) continue;
+      if (entry.open && !entry.objects && !entry.error) {
+        loadObjects(state, name, entry);
+        break;
+      }
+    }
+  }
+});
+
+function schemaBranch(name, states) {
+  const entries = states
+    .map((s) => s.otherSchemas.entries[name])
+    .filter((entry) => entry?.open);
+  if (!entries.length) return null;
+  const catalog = mergeCatalogs(
+    states,
+    (s) => s.otherSchemas.entries[name]?.objects,
+  );
+  const tree = buildObjectTree(catalog.objects, {
+    databaseType: props.databaseType,
+    search: props.search,
+    locale: locale.value,
+  });
+  const pending = entries.some((e) => !e.objects && !e.error);
+  const failures = entries.filter((e) => e.error);
+  return {
+    tree,
+    loading: pending,
+    errors: failures,
+    empty: !tree.length && !pending && !failures.length,
+    closedGroups: entries[0].closedGroups,
+    sources: catalog.sources,
+  };
 }
+const branches = computed(() =>
+  schemas.value.map(([name, accounts]) => ({
+    name,
+    accounts,
+    branch: schemaBranch(name, accounts),
+  })),
+);
 </script>
 <template>
   <div class="other-schemas">
     <button
       class="schema-heading"
-      :aria-expanded="cache.open"
-      :disabled="disabled"
+      :aria-expanded="open"
+      :disabled="states.every(blocked)"
       @click="toggleOther"
     >
       <Icon
-        :name="cache.open ? 'ChevronDown' : 'ChevronRight'"
+        :name="open ? 'ChevronDown' : 'ChevronRight'"
         :size="13"
       />
       <Icon
@@ -97,42 +161,43 @@ function toggleGroup(entry, key) {
       <strong>{{ t('explorer.otherSchemas') }}</strong>
     </button>
     <div
-      v-if="cache.open"
+      v-if="open"
       class="other-schema-list"
     >
       <p
-        v-if="cache.loading"
+        v-if="loading"
         class="schema-message"
         role="status"
       >
         {{ t('explorer.loadingSchemas') }}
       </p>
       <p
-        v-else-if="cache.error"
+        v-for="state in errors"
+        :key="state.sessionId"
         class="schema-message error-text"
         role="alert"
       >
-        {{ messageText(cache.error) }}
+        {{ messageText(state.otherSchemas.error) }}
       </p>
       <p
-        v-else-if="cache.schemas?.length === 0"
+        v-if="!loading && !errors.length && !schemas.length"
         class="schema-message"
       >
         {{ t('explorer.noOtherSchemas') }}
       </p>
       <div
-        v-for="name in cache.schemas"
+        v-for="{ name, accounts, branch } in branches"
         :key="name"
         class="schema-group"
       >
         <button
           class="schema-heading"
-          :aria-expanded="!!cache.entries[name]?.open"
-          :disabled="disabled"
-          @click="toggleSchema(name)"
+          :aria-expanded="!!branch"
+          :disabled="accounts.every(blocked)"
+          @click="toggleSchema(name, accounts, !branch)"
         >
           <Icon
-            :name="cache.entries[name]?.open ? 'ChevronDown' : 'ChevronRight'"
+            :name="branch ? 'ChevronDown' : 'ChevronRight'"
             :size="13"
           />
           <Icon
@@ -141,39 +206,38 @@ function toggleGroup(entry, key) {
           />
           <strong>{{ name }}</strong><span>{{ t('explorer.schema') }}</span>
         </button>
-        <template v-if="cache.entries[name]?.open">
+        <template v-if="branch">
           <p
-            v-if="cache.entries[name].loading"
+            v-if="branch.loading"
             class="schema-message"
             role="status"
           >
             {{ t('explorer.loading') }}
           </p>
           <p
-            v-else-if="cache.entries[name].error"
+            v-for="(entry, index) in branch.errors"
+            :key="index"
             class="schema-message error-text"
             role="alert"
           >
-            {{ messageText(cache.entries[name].error) }}
+            {{ messageText(entry.error) }}
           </p>
-          <template v-else>
-            <SchemaObjects
-              v-for="schema in trees[name]"
-              :key="schema.name"
-              :schema="schema"
-              :closed-groups="cache.entries[name].closedGroups"
-              :selected="selected"
-              :disabled="disabled"
-              @toggle-group="(key) => toggleGroup(cache.entries[name], key)"
-              @select="(object) => emit('select', object)"
-            />
-            <p
-              v-if="!trees[name]?.length"
-              class="schema-message"
-            >
-              {{ search ? t('explorer.noMatches') : t('explorer.noObjects') }}
-            </p>
-          </template>
+          <SchemaObjects
+            v-for="schema in branch.tree"
+            :key="schema.name"
+            :schema="schema"
+            :sources="branch.sources"
+            :closed-groups="branch.closedGroups"
+            :selected="selected"
+            :blocked="blocked"
+            @select="(object, state) => emit('select', object, state)"
+          />
+          <p
+            v-if="branch.empty"
+            class="schema-message"
+          >
+            {{ search ? t('explorer.noMatches') : t('explorer.noObjects') }}
+          </p>
         </template>
       </div>
     </div>

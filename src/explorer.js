@@ -12,6 +12,24 @@ export const schemaBrowserBusy = (cache) =>
   (cache.loading ||
     Object.values(cache.entries).some((entry) => entry.loading));
 
+// Keep session references separate from the object sent to the server.
+export function mergeCatalogs(states, read = (state) => state.objects) {
+  const schemas = new Map();
+  const sources = new Map();
+  const seen = new Set();
+  for (const state of states) {
+    for (const object of read(state) ?? []) {
+      const { schema, type, name } = object;
+      const key = `${schema}\0${type}\0${name}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!schemas.has(schema)) schemas.set(schema, state);
+      sources.set(object, state);
+    }
+  }
+  return { schemas, sources, objects: [...sources.keys()] };
+}
+
 export const objectKinds = {
   TABLE: { labelKey: 'objects.table', icon: 'Table2' },
   VIEW: { labelKey: 'objects.view', icon: 'Eye' },
