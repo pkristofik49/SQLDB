@@ -81,7 +81,9 @@ test('failed settings changes restore the saved value', async ({ page }) => {
     .click();
   const dialog = page.locator('.app-settings');
   await dialog.getByRole('button', { name: 'SQL editor' }).click();
-  const numbers = dialog.getByRole('switch');
+  const numbers = dialog.getByRole('switch', {
+    name: 'Zobrazovat čísla řádků',
+  });
   await expect(numbers).toBeChecked();
   await page.route('**/api/settings/showLineNumbers', (route) =>
     route.fulfill({ status: 400, json: { error: 'Cannot save' } }),

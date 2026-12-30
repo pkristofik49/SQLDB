@@ -967,7 +967,12 @@ se připojí automaticky. Při zavření nebo obnovení aplikace se prohlížeč
 ukončit její spojení. Záložky ze starší verze bez vazby vyžadují výslovný výběr
 připojení.
 
-Při spuštění SQL v odpojené záložce se editor zeptá, zda se má připojit a
+V **Nastavení → SQL editor** můžete zapnout **Při spuštění SQL se automaticky
+připojit**. Editor pak bez potvrzení obnoví spojení přiřazené k záložce a po
+úspěšném přihlášení spustí SQL. Je-li potřeba heslo, vyžádá si ho. Záložka bez
+přiřazené databáze vždy nabídne výběr spojení.
+
+Ve výchozím nastavení se editor v odpojené záložce zeptá, zda se má připojit a
 spustit SQL. Výchozí volbou je **Ano**. Šipkami vlevo a vpravo přepnete odpověď
 a klávesou Enter ji potvrdíte. Volba **Ne** nebo Esc zachová původní stav. Po
 volbě **Ano** se případně zobrazí výzva k zadání hesla. Po úspěšném připojení se

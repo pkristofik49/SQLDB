@@ -152,6 +152,8 @@
   "nav.settings": "Settings",
   "settings.general": "General",
   "settings.showLineNumbers": "Show line numbers",
+  "settings.autoConnectOnRun": "Automatically connect when running SQL",
+  "settings.autoConnectHelp": "If disconnected, the editor reconnects without confirmation. It still prompts for a password or a connection if needed.",
   "settings.autoSave": "Changes are saved automatically.",
   "settings.invalid": "Invalid setting or value.",
   "settings.example": "Example setting",

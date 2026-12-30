@@ -851,10 +851,13 @@ async function run(mode = 'selection') {
   const sql = selection || source;
   if (!sql.trim()) return notify('editor.noStatements');
   if (!querySession.value) {
-    runConnectionId.value = '';
-    const answer = await showDialog(runDialog.value);
-    if (answer !== 'yes' || target !== tab.value || !runProfile.value) return;
+    if (!target.connectionId || !settings.value?.autoConnectOnRun) {
+      runConnectionId.value = '';
+      const answer = await showDialog(runDialog.value);
+      if (answer !== 'yes' || target !== tab.value) return;
+    }
     const profile = runProfile.value;
+    if (!profile || isQueryBusy(profile.id)) return;
     const connected = await requestConnect(profile, { tabId: target.id });
     if (
       !connected ||
@@ -1227,7 +1230,6 @@ function closeAllConnections(event) {
   }
 }
 onMounted(async () => {
-  loadSettings();
   // Keep the embedded build version offline or without a server checkout.
   api('/health')
     .then((health) => {
@@ -1247,6 +1249,7 @@ onMounted(async () => {
         api('/history'),
         api('/databases'),
         api('/database-groups'),
+        loadSettings(),
       ]);
     const restored = tab.value;
     const demo = connections.value.find(

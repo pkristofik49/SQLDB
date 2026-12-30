@@ -3,6 +3,7 @@ import { translate } from '../shared/i18n.js';
 const defaults = {
   example: false,
   showLineNumbers: true,
+  autoConnectOnRun: false,
 };
 
 export function createSettings(db) {

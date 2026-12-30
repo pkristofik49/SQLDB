@@ -152,6 +152,8 @@
   "nav.settings": "Nastavení",
   "settings.general": "Obecné",
   "settings.showLineNumbers": "Zobrazovat čísla řádků",
+  "settings.autoConnectOnRun": "Při spuštění SQL se automaticky připojit",
+  "settings.autoConnectHelp": "Editor obnoví spojení bez potvrzení. V případě potřeby vás požádá o heslo nebo výběr databáze.",
   "settings.autoSave": "Změny se ukládají automaticky.",
   "settings.invalid": "Neplatná volba nebo hodnota nastavení.",
   "settings.example": "Ukázkové nastavení",

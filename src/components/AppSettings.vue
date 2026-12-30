@@ -22,7 +22,14 @@ const sections = [
   {
     title: 'editor.title',
     icon: 'FileCode2',
-    options: [{ key: 'showLineNumbers', label: 'settings.showLineNumbers' }],
+    options: [
+      { key: 'showLineNumbers', label: 'settings.showLineNumbers' },
+      {
+        key: 'autoConnectOnRun',
+        label: 'settings.autoConnectOnRun',
+        help: 'settings.autoConnectHelp',
+      },
+    ],
   },
 ];
 const dialog = ref(null);
@@ -216,6 +223,11 @@ section {
 h3 {
   font-size: 1.0625rem;
   margin: 0 0 20px;
+}
+section > div + div {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
 label {
   display: flex;

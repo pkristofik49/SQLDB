@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { bindWorksheet, createWorksheet } from '../../src/workspace.js';
 
 async function open(page) {
   await page.goto('/');
@@ -343,6 +344,115 @@ test('disconnected runs require consent and preserve the SQL range', async ({
   expect(sent).toEqual(['connect', 'SELECT 811;']);
 });
 
+test('automatic reconnect runs only the requested SQL on the bound DB', async ({
+  page,
+}) => {
+  const editor = await open(page);
+  const path = '/api/settings/autoConnectOnRun';
+  const settings = await (await page.request.get('/api/settings')).json();
+  const button = page.locator('.activity-bottom').getByRole('button', {
+    name: 'Nastavení',
+    exact: true,
+  });
+  const dialog = page.locator('.app-settings');
+  const auto = dialog.getByRole('switch', { name: /automaticky připojit/ });
+  try {
+    await button.click();
+    await dialog.getByRole('button', { name: 'SQL editor' }).click();
+    await expect(auto).not.toBeChecked();
+    await auto.click();
+    await expect(auto).toBeEnabled();
+    await expect(auto).toBeChecked();
+    await dialog.screenshot({ path: 'test-results/auto-connect.png' });
+    await page.reload();
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    const sent = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/connect'))
+        sent.push(request.url().split('/').at(-2));
+      if (request.url().endsWith('/query'))
+        sent.push(request.postDataJSON().sql);
+    });
+    const sql = 'SELECT 811;\nSELECT 812;\nSELECT 813;';
+    await editor.fill(sql);
+    const disconnect = page.locator('.worksheet-disconnect');
+    const cell = (name) => page.getByRole('cell', { name, exact: true });
+    await disconnect.click();
+    await caret(editor, sql.indexOf('812'));
+    await editor.press('F9');
+    await expect(cell('813')).toBeVisible();
+    expect(sent.splice(0)).toEqual([
+      'demo-sqlite',
+      'SELECT 812;',
+      'SELECT 813;',
+    ]);
+    await disconnect.click();
+    await caret(editor, sql.indexOf('812'));
+    await editor.press('F8');
+    await expect(cell('812')).toBeVisible();
+    expect(sent.splice(0)).toEqual(['demo-sqlite', 'SELECT 812;']);
+    await disconnect.click();
+    await caret(editor, 0, sql.indexOf('\n'));
+    await editor.press('Control+Enter');
+    await expect(cell('811')).toBeVisible();
+    expect(sent.splice(0)).toEqual(['demo-sqlite', 'SELECT 811;']);
+    await disconnect.click();
+    await button.click();
+    await dialog.getByRole('button', { name: 'SQL editor' }).click();
+    await auto.click();
+    await dialog.locator('footer button').click();
+    await page.locator('.run-button').click();
+    await expect(page.locator('#run-connect-title')).toBeVisible();
+    await page.keyboard.press('Escape');
+    expect(sent).toEqual([]);
+  } finally {
+    await page.request.put(path, {
+      data: { value: settings.autoConnectOnRun },
+    });
+  }
+});
+
+async function enableAutoConnect(page) {
+  await page.route('**/api/settings', (route) =>
+    route.fulfill({ json: { autoConnectOnRun: true, showLineNumbers: true } }),
+  );
+}
+
+test('auto-connect still requires missing credentials', async ({ page }) => {
+  const profile = {
+    id: 'test-login',
+    name: 'Test login',
+    type: 'postgres',
+    username: 'reader',
+    host: 'db.test',
+    port: 5432,
+    database: 'test',
+    readOnly: true,
+  };
+  const tab = createWorksheet(1, 'SELECT 1;');
+  bindWorksheet(tab, profile);
+  await enableAutoConnect(page);
+  await page.route('**/api/connections', (route) =>
+    route.fulfill({ json: [profile] }),
+  );
+  await page.addInitScript((tab) => {
+    localStorage.setItem('sqldb-tabs', JSON.stringify([tab]));
+  }, tab);
+  const requests = [];
+  page.on('request', (request) => {
+    if (/\/(connect|query)$/.test(request.url())) requests.push(request.url());
+  });
+  await page.goto('/');
+  await expect(page.locator('.run-button')).toBeEnabled();
+  await page.locator('.run-button').click();
+  await expect(
+    page.locator('.password-modal input[type=password]'),
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  expect(requests).toEqual([]);
+});
+
 test('a failed connection never queues SQL for a later login', async ({
   page,
 }) => {
@@ -370,6 +480,7 @@ test('a failed connection never queues SQL for a later login', async ({
 test('a worksheet without a database asks for a saved profile', async ({
   page,
 }) => {
+  await enableAutoConnect(page);
   await page.addInitScript(() => {
     localStorage.setItem(
       'sqldb-tabs',
