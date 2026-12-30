@@ -724,9 +724,14 @@ porovnání zopakujte s vypnutým formátováním.
 
 U Oracle lze specifikaci a tělo balíčku porovnat jako jeden objekt. Stačí vybrat
 jeden z těchto typů a zapnout sloučení. Obě části se načtou, pokud existují, a
-zobrazí se v jednom detailu. Výchozí porovnání je samostatné.
+zobrazí se v jednom detailu pod názvem `PACKAGE`. Výchozí porovnání je
+samostatné.
 
-Výsledky lze seskupit podle typu objektu, výsledku nebo jejich kombinace.
+Výsledky lze seskupit podle typu objektu nebo výsledku. Volba **Výsledek + typ
+objektu** rozdělí každý výsledek na podskupiny typů objektů. Volba **Typ
+objektu + výsledek** seskupí objekty v opačném pořadí. Každou skupinu i
+podskupinu lze samostatně sbalit nebo vybrat.
+
 Zaškrtněte řádky nebo celé skupiny a použijte **Porovnat znovu (N)**. SQLDB
 načte aktuální katalog, přepočítá jen vybrané objekty a ostatní výsledky
 zachová. Výběr platí i při hledání a filtrování. Zaškrtávací políčko v záhlaví

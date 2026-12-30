@@ -5,7 +5,7 @@ import { objectKinds } from '../explorer';
 import { t, messageText } from '../preferences';
 import { useComparison, sides, states } from '../use-comparison';
 import { relations, packageTypes } from '../comparison';
-import { groupResults } from '../comparison-results';
+import { groupResults, groupingModes } from '../comparison-results';
 import Icon from './AppIcon.vue';
 import CompareDiff from './CompareDiff.vue';
 import '../compare.css';
@@ -147,9 +147,7 @@ const page = computed(() =>
         more: filtered.value.length > limit.value,
       },
 );
-const allClosed = computed(() =>
-  page.value.ids?.every((id) => closed.value.has(id)),
-);
+const allClosed = computed(() => page.value.allClosed);
 const groupAction = computed(() =>
   t(allClosed.value ? 'monitor.expand' : 'monitor.collapse'),
 );
@@ -167,10 +165,13 @@ function selectRows(rows, enabled) {
     if (enabled) checked.add(row);
     else checked.delete(row);
 }
-function groupLabel(group) {
-  return [group.status && t(`compare.${group.status}`), group.type]
-    .filter(Boolean)
-    .join(' · ');
+function groupLabel({ field, value }) {
+  return field === 'status' ? t(`compare.${value}`) : value;
+}
+function groupPath(group) {
+  return group.parent
+    ? groupLabel(group.parent) + ' · ' + groupLabel(group)
+    : groupLabel(group);
 }
 </script>
 
@@ -539,7 +540,7 @@ function groupLabel(group) {
             @change="grouped = true"
           >
             <option
-              v-for="key in ['type', 'status', 'statusType']"
+              v-for="key in groupingModes"
               :key="key"
               :value="key"
             >
@@ -605,12 +606,13 @@ function groupLabel(group) {
               <tr
                 v-if="!item.row"
                 class="compare-group"
+                :data-depth="item.depth"
                 @click="toggleGroup(item.id)"
               >
                 <td @click.stop>
                   <input
                     type="checkbox"
-                    :aria-label="groupLabel(item)"
+                    :aria-label="groupPath(item)"
                     :checked="item.rows.every((r) => checked.has(r))"
                     :indeterminate="
                       item.rows.some((r) => checked.has(r)) &&
@@ -621,7 +623,10 @@ function groupLabel(group) {
                   />
                 </td>
                 <td colspan="4">
-                  <button :aria-expanded="!closed.has(item.id)">
+                  <button
+                    :aria-expanded="!closed.has(item.id)"
+                    :title="groupPath(item)"
+                  >
                     <Icon
                       :name="
                         closed.has(item.id) ? 'ChevronRight' : 'ChevronDown'
@@ -634,6 +639,7 @@ function groupLabel(group) {
               </tr>
               <tr
                 v-else
+                :data-depth="item.depth"
                 :class="[item.row.status, { checked: checked.has(item.row) }]"
                 @click="inspect(item.row)"
               >

@@ -13,7 +13,6 @@ import {
   comparisonOptions,
   comparisonPreferences,
   combinePackages,
-  mergedPackage,
   packageTypes,
   displayText,
   matchObjects,
@@ -194,7 +193,7 @@ export function useComparison(props, emit) {
   async function fetchBatch(config, batch, key) {
     const { session, schema } = config[key];
     const objects = batch.map((row) => row[key]);
-    if (batch[0].type === mergedPackage) {
+    if (batch[0].mergedPackage) {
       for (const type of packageTypes) {
         const rows = objects
           .filter((o) => o.parts[type])
@@ -275,10 +274,8 @@ export function useComparison(props, emit) {
       const kinds = new Set(selected);
       if (
         combinePackages(config) &&
-        (kinds.has(mergedPackage) ||
-          packageTypes.some((type) => kinds.has(type)))
+        packageTypes.some((type) => kinds.has(type))
       ) {
-        kinds.delete(mergedPackage);
         for (const type of packageTypes) kinds.add(type);
       }
       async function loadObjects(side) {
@@ -310,7 +307,7 @@ export function useComparison(props, emit) {
         else if (!row.target) row.status = 'missingTarget';
         else if (ui.mode === 'names') {
           const differs =
-            row.type === mergedPackage &&
+            row.mergedPackage &&
             packageTypes.some(
               (type) => !!row.source.parts[type] !== !!row.target.parts[type],
             );

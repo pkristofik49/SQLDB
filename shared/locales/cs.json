@@ -3,6 +3,7 @@
   "compare.selectAll": "Vybrat všechny výsledky včetně skrytých",
   "compare.mergePackages": "Porovnat specifikaci a tělo balíčku jako jeden objekt",
   "compare.statusType": "Výsledek + typ objektu",
+  "compare.typeStatus": "Typ objektu + výsledek",
   "compare.compact": "Zhuštěné zobrazení se 3 řádky kontextu",
   "compare.expand": "Zobrazit všechny řádky",
   "compare.omitted": "⋯ Vynechané řádky ({count}) ⋯",

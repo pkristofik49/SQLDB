@@ -3,6 +3,7 @@
   "compare.selectAll": "Select all results including hidden rows",
   "compare.mergePackages": "Compare package specification and body as one object",
   "compare.statusType": "Result + object type",
+  "compare.typeStatus": "Object type + result",
   "compare.compact": "Compact view with 3 lines of context",
   "compare.expand": "Show all lines",
   "compare.omitted": "⋯ Omitted lines ({count}) ⋯",

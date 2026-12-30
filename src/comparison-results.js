@@ -47,33 +47,61 @@ export function selectedScope(rows, checked) {
   return { candidates, includes };
 }
 
+const levels = {
+  type: ['type'],
+  status: ['status'],
+  statusType: ['status', 'type'],
+  typeStatus: ['type', 'status'],
+};
+export const groupingModes = Object.keys(levels);
+
 export function groupResults(rows, mode, closed, limit) {
-  const groups = new Map();
-  for (const row of rows) {
-    const status = mode === 'type' ? null : row.status;
-    const type = mode === 'status' ? null : row.type;
-    const id = JSON.stringify([status, type]);
-    if (!groups.has(id)) groups.set(id, { id, status, type, rows: [] });
-    groups.get(id).rows.push(row);
+  const fields = levels[mode];
+  const ids = [];
+  function group(items, depth, parent) {
+    const field = fields[depth];
+    const buckets = new Map();
+    for (const row of items) {
+      const value = row[field];
+      if (!buckets.has(value)) buckets.set(value, []);
+      buckets.get(value).push(row);
+    }
+    return Array.from(buckets, ([value, rows]) => {
+      // Include the parent so sibling branches can fold independently.
+      const id = JSON.stringify([parent?.id, field, value]);
+      ids.push(id);
+      const node = { id, field, value, depth, rows };
+      if (parent) node.parent = { field: parent.field, value: parent.value };
+      if (depth + 1 < fields.length)
+        node.children = group(rows, depth + 1, node);
+      return node;
+    });
   }
+  const roots = group(rows, 0);
   const visible = [];
   let count = 0;
-  let more = false;
-  for (const group of groups.values()) {
-    if (count >= limit) {
-      more = true;
-      break;
-    }
-    visible.push(group);
-    if (closed.has(group.id)) continue;
-    for (const row of group.rows) {
-      if (count >= limit) {
-        more = true;
-        break;
+  function show(groups) {
+    for (const node of groups) {
+      if (count >= limit) return true;
+      visible.push(node);
+      if (closed.has(node.id)) continue;
+      if (node.children) {
+        if (show(node.children)) return true;
+        continue;
       }
-      visible.push({ row });
-      count++;
+      for (const row of node.rows) {
+        if (count >= limit) return true;
+        visible.push({ row, depth: fields.length });
+        count++;
+      }
     }
+    return false;
   }
-  return { visible, more, ids: [...groups.keys()] };
+  const more = show(roots);
+  return {
+    visible,
+    more,
+    ids,
+    allClosed: roots.every((g) => closed.has(g.id)),
+  };
 }

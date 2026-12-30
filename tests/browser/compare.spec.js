@@ -329,9 +329,10 @@ test('merge packages, compact source and refresh only checked rows', async ({
   await pane.getByRole('button', { name: 'Porovnat', exact: true }).click();
   await expect(pane.locator('tr.different')).toHaveCount(2);
   const item = pane.locator('tr.different').filter({ hasText: 'PK_CHANGED' });
-  await expect(item).toContainText('PACKAGE + BODY');
+  await expect(item.locator('td').nth(2)).toHaveText('PACKAGE');
   await item.click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('h2')).toHaveText('PACKAGE · Rozdílné');
   const code = dialog.locator('.source .diff-code');
   await expect(code).toContainText('PACKAGE PK_CHANGED');
   await expect(code).toContainText('PACKAGE BODY PK_CHANGED');
@@ -351,7 +352,7 @@ test('merge packages, compact source and refresh only checked rows', async ({
   await expect(all).toBeVisible();
   await pane.locator('.compare-grouping input').check();
   const group = pane.locator('.compare-group');
-  await expect(group).toContainText('PACKAGE + BODY (2)');
+  await expect(group).toHaveText('PACKAGE (2)');
   await group.locator('button').click();
   await expect(item).toHaveCount(0);
   await group.locator('button').click();
@@ -362,8 +363,13 @@ test('merge packages, compact source and refresh only checked rows', async ({
   await expect(dialog).toHaveCount(0);
   const repeat = pane.getByRole('button', { name: 'Porovnat znovu (1)' });
   await expect(repeat).toBeVisible();
-  await pane.locator('.compare-grouping select').selectOption('statusType');
-  await expect(group).toContainText('Rozdílné · PACKAGE + BODY');
+  const grouping = pane.locator('.compare-grouping select');
+  await grouping.selectOption('statusType');
+  await expect(group).toHaveText(['Rozdílné (2)', 'PACKAGE (2)']);
+  await expect(group.nth(1).locator('input')).toHaveJSProperty(
+    'indeterminate',
+    true,
+  );
   fixed = true;
   calls.length = 0;
   await repeat.click();
@@ -372,7 +378,27 @@ test('merge packages, compact source and refresh only checked rows', async ({
   expect(calls).toHaveLength(4);
   expect(calls.every((c) => c.names.join() === 'PK_CHANGED')).toBe(true);
   await pane.getByRole('button', { name: /^Vše 2/ }).click();
-  await pane.locator('.compare-grouping select').selectOption('status');
+  await expect(group).toHaveText([
+    'Rozdílné (1)',
+    'PACKAGE (1)',
+    'Shodné (1)',
+    'PACKAGE (1)',
+  ]);
+  await group.nth(1).locator('button').click();
+  await expect(pane.locator('tr.different')).toHaveCount(0);
+  await expect(pane.locator('tr.equal')).toHaveCount(1);
+  await grouping.selectOption('typeStatus');
+  await expect(group).toHaveText(['PACKAGE (2)', 'Rozdílné (1)', 'Shodné (1)']);
+  const parent = group.first().locator('input');
+  await group.nth(1).locator('input').check();
+  await expect(parent).toHaveJSProperty('indeterminate', true);
+  await expect(repeat).toBeVisible();
+  await group.nth(2).locator('button').click();
+  await expect(pane.locator('tr.equal')).toHaveCount(0);
+  await parent.check();
+  await expect(pane.locator('thead input')).toBeChecked();
+  await parent.uncheck();
+  await grouping.selectOption('status');
   await expect(group).toHaveCount(2);
   await expect(pane.locator('tr.equal')).toContainText('PK_CHANGED');
   await pane.getByRole('button', { name: 'Sbalit vše' }).click();
@@ -386,6 +412,16 @@ test('merge packages, compact source and refresh only checked rows', async ({
   await pane.getByLabel('Těla balíčků', { exact: true }).check();
   await pane.getByRole('button', { name: 'Porovnat', exact: true }).click();
   await pane.getByRole('button', { name: /^Vše 4/ }).click();
+  await expect(pane.locator('tr.equal')).toHaveCount(4);
+  await grouping.selectOption('statusType');
+  await expect(group).toHaveText([
+    'Shodné (4)',
+    'PACKAGE (2)',
+    'PACKAGE BODY (2)',
+  ]);
+  await pane.getByRole('button', { name: 'Sbalit vše' }).click();
+  await expect(group).toHaveCount(1);
+  await pane.getByRole('button', { name: 'Rozbalit vše' }).click();
   await expect(pane.locator('tr.equal')).toHaveCount(4);
 });
 

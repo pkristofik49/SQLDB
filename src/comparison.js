@@ -135,7 +135,6 @@ function masks(input) {
 }
 
 export const packageTypes = ['PACKAGE', 'PACKAGE BODY'];
-export const mergedPackage = 'PACKAGE + BODY';
 
 export function combinePackages(config) {
   return (
@@ -171,11 +170,12 @@ export function matchObjects(source, target, settings) {
           continue;
         if (exclude.some((mask) => matches(mask, name))) continue;
       }
-      const kind = combined ? mergedPackage : item.type;
+      const kind = combined ? 'PACKAGE' : item.type;
       const key = single ? kind : kind + '\0' + item.name;
       if (!index.has(key)) index.set(key, { type: kind });
       const row = index.get(key);
       if (combined) {
+        row.mergedPackage = true;
         row[side] ??= { name: item.name, parts: {} };
         row[side].parts[item.type] = { ...item };
       } else row[side] = item;

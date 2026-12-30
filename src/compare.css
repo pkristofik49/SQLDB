@@ -81,6 +81,15 @@
 .compare-group td {
   background: var(--bg);
 }
+.compare-group[data-depth='1'] td {
+  background: color-mix(in srgb, var(--green) 6%, var(--panel));
+}
+.compare-list tr[data-depth='1'] td:nth-child(2) button {
+  margin-inline-start: 20px;
+}
+.compare-list tr[data-depth='2'] td:nth-child(2) button {
+  margin-inline-start: 40px;
+}
 .compare-rows-enter-active,
 .compare-rows-leave-active {
   transition:

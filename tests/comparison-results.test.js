@@ -2,11 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { contextRows, paintDifferences } from '../src/diff-display.js';
 import { selectedScope, groupResults } from '../src/comparison-results.js';
-import {
-  comparisonPreferences,
-  matchObjects,
-  mergedPackage,
-} from '../src/comparison.js';
+import { comparisonPreferences, matchObjects } from '../src/comparison.js';
 
 test('compact context includes exactly three lines and unites overlaps', () => {
   const rows = Array.from({ length: 31 }, (_, i) => [
@@ -55,7 +51,8 @@ test('merged package handles missing body and the single object mode', () => {
   const a = [part('PACKAGE BODY'), part('PACKAGE')];
   const b = [part('PACKAGE')];
   const [row] = matchObjects(a, b, settings);
-  assert.equal(row.type, mergedPackage);
+  assert.equal(row.type, 'PACKAGE');
+  assert.equal(row.mergedPackage, true);
   assert.ok(row.source.parts.PACKAGE);
   assert.ok(row.source.parts['PACKAGE BODY']);
   assert.equal(row.target.parts['PACKAGE BODY'], undefined);
@@ -112,6 +109,37 @@ test('group counts cover all pages and collapsing releases page space', () => {
   const next = groupResults(rows, 'type', new Set([first.ids[0]]), 200);
   assert.equal(next.visible.length, 102);
   assert.equal(next.more, false);
-  assert.equal(groupResults(rows, 'statusType', new Set(), 200).ids.length, 3);
+  assert.equal(groupResults(rows, 'statusType', new Set(), 200).ids.length, 5);
   assert.equal(groupResults(rows, 'status', new Set(), 200).ids.length, 2);
+});
+
+test('two levels group independently in either order across pages', () => {
+  const rows = ['different', 'equal'].flatMap((status) =>
+    ['TABLE', 'VIEW'].map((type) => ({ type, status })),
+  );
+  for (const mode of ['statusType', 'typeStatus']) {
+    const closed = new Set();
+    const read = (limit = 10) => groupResults(rows, mode, closed, limit);
+    const first = read();
+    const [parent, child] = first.visible;
+    assert.equal(parent.field, mode === 'typeStatus' ? 'type' : 'status');
+    assert.notEqual(parent.field, child.field);
+    assert.equal(parent.rows.length, 2);
+    assert.deepEqual(child.rows, [rows[0]]);
+    assert.equal(new Set(first.ids).size, 6);
+    assert.deepEqual(
+      first.visible.map((n) => n.depth),
+      [0, 1, 2, 1, 2, 0, 1, 2, 1, 2],
+    );
+    closed.add(child.id);
+    assert.equal(read().visible.filter((n) => n.row).length, 3);
+    assert.equal(read(1).visible.at(-1).row, parent.rows[1]);
+    closed.add(parent.id);
+    assert.equal(read().visible.filter((n) => n.row).length, 2);
+    closed.delete(parent.id);
+    assert.equal(read().visible.filter((n) => n.row).length, 3);
+    for (const id of first.ids) closed.add(id);
+    assert.equal(read().allClosed, true);
+    assert.equal(read().visible.length, 2);
+  }
 });
