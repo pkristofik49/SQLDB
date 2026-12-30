@@ -665,6 +665,11 @@ neukládají. Při otevření objektu z průzkumníku má přednost jeho typ.
   triggery zvolte jako samostatné typy. Při ignorování vlastního schématu se
   vynechají jeho kvalifikátory. Řetězce se zachovají.
 
+Při zahrnutí komentářů do DDL je první komentář k tabulce nebo pohledu.
+Komentáře ke sloupcům SQLDB řadí podle názvu sloupce. Rozdílné pořadí komentářů
+v katalogu tak neovlivní porovnání. Pořadí samotných sloupců v definici zůstává
+zachované.
+
 U definic Oracle, včetně PL/SQL, pohledů a omezení CHECK, se ve výchozím
 nastavení ignorují mezery, zalomení, dvojité uvozovky kolem identifikátorů a
 velikost písmen. Proto `PACKAGE "ISA_PK_COMMON"` a `PACKAGE isa_pk_common`

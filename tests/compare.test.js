@@ -11,6 +11,7 @@ import {
   alignLines,
 } from '../src/comparison.js';
 import { comparisonBatch } from '../server/comparison.js';
+import { generateDefinition } from '../server/definition-generator.js';
 import { sequencePreview } from '../src/sequence-comparison.js';
 import { formatForComparison } from '../src/format-statement.js';
 
@@ -349,6 +350,62 @@ test('report errors separately for each definition', async () => {
   );
   assert.equal(rows[0].error, 'ORA-01031');
   assert.match(rows[1].definition, /CREATE TABLE/);
+});
+
+test('DDL compares column comments in a stable order', async () => {
+  const table = { name: null, comment: 'Invoice footer' };
+  const tax = { name: 'INV_CTVA', comment: 'VAT ID' };
+  const amount = { name: 'INV_BASE', comment: "Value; user's\nbase" };
+  const flag = { name: 'IS_SUPP_REVCHARGE', comment: 'Reverse charge' };
+  const rows = [flag, tax, amount, table];
+  for (const [engine, type] of [
+    ['oracle', 'TABLE'],
+    ['oracle', 'VIEW'],
+    ['postgres', 'MATERIALIZED VIEW'],
+  ]) {
+    const config = comparisonOptions(
+      { ...settings, engine, type, includeComments: true },
+      engine,
+    );
+    const ddl = async (comments) => {
+      const object = { schema: 'S', name: 'ISA_INVOICE_FOOTER', type };
+      const definition = await generateDefinition(
+        async (sql) =>
+          sql.includes('pg_get_viewdef')
+            ? [{ definition: 'SELECT 1' }]
+            : comments,
+        engine,
+        object,
+        { includeComments: true, includeSchema: true },
+        async () => 'CREATE ' + type + ' "S"."ISA_INVOICE_FOOTER";',
+      );
+      return displayText({ definition }, config);
+    };
+    const source = await ddl(rows);
+    const target = await ddl([table, amount, tax, flag]);
+    assert.ok(compareText(target, source, config));
+    assert.equal(target, source);
+    assert.match(source, /Invoice footer[\s\S]*INV_BASE[\s\S]*INV_CTVA/);
+    assert.match(source, /INV_BASE" IS 'Value; user''s\nbase';/);
+    const changed = await ddl([
+      table,
+      amount,
+      { ...tax, comment: 'VAT' },
+      flag,
+    ]);
+    const missing = await ddl([table, amount, flag]);
+    const keys = (text) => comparisonKeys(text, engine, 'S', config);
+    const sourceKeys = keys(source);
+    const lines = source.split('\n');
+    for (const other of [changed, missing]) {
+      assert.ok(!compareText(other, source, config));
+      const diff = alignLines(keys(other), sourceKeys)
+        .filter(([, i, change]) => change && i != null && sourceKeys[i])
+        .map(([, i]) => lines[i]);
+      assert.equal(diff.length, 1);
+      assert.match(diff[0], /INV_CTVA/);
+    }
+  }
 });
 
 test('Oracle sequence counters and minimums are independent', () => {

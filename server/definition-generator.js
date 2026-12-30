@@ -31,7 +31,7 @@ async function comments(records, dialect, object, options) {
           'FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid',
           'JOIN pg_namespace n ON n.oid=c.relnamespace',
           'WHERE n.nspname=$1 AND c.relname=$2 AND a.attnum>0',
-          'AND NOT a.attisdropped ORDER BY name NULLS FIRST',
+          'AND NOT a.attisdropped',
         ].join('\n'),
         binds,
         Infinity,
@@ -41,8 +41,15 @@ async function comments(records, dialect, object, options) {
     oracle && options.transforms && !options.transforms.SQLTERMINATOR
       ? ''
       : ';';
+  // Object first, then exact column names, independent of DB collation.
   return rows
     .filter((row) => row.comment != null)
+    .sort((a, b) => {
+      if (a.name === b.name) return 0;
+      if (a.name == null) return -1;
+      if (b.name == null) return 1;
+      return a.name < b.name ? -1 : 1;
+    })
     .map(
       (row) =>
         `COMMENT ON ${
