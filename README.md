@@ -168,8 +168,14 @@ Uvnitř skupiny má správa připojení tři úrovně:
    údaje i nastavení pouze pro čtení. Heslo se nekopíruje ke každému schématu.
 
 Tlačítkem **Nová databáze** vytvořte první úroveň. Ve **Správě připojení**
-přidejte uživatele tlačítkem `+` u databáze. U uživatele Oracle otevřete
-**Přidat proxy schémata**, zadejte jedno schéma na řádek a seznam uložte.
+přidejte uživatele tlačítkem `+` u databáze. Při vytváření nebo úpravě uživatele
+Oracle vyplňte pole **Proxy schémata Oracle**. Na každý řádek patří jeden název
+schématu bez závorek, například `HR`. Změny se uloží společně s uživatelem.
+Stávající seznam otevřete tužkou u uživatele. Po smazání řádku SQLDB při uložení
+požádá o potvrzení odebrání přístupu a jeho vazeb na projekty. Pro přejmenování
+se zachováním vazeb použijte tužku u konkrétního schématu. Další schémata lze
+přidat i samostatnou akcí **Přidat proxy schémata**.
+
 Databáze i seznam proxy schémat uživatele lze rozbalovat a sbalovat. Volba
 **Rychlé připojení** vytvoří databázi a první přístup v jednom formuláři.
 
@@ -184,11 +190,11 @@ autentizace node-oracledb][oracle-proxy].
 
 Každý uživatel i každé proxy schéma mají vlastní stabilní ID a SQL záložky.
 Změna adresy nebo uživatele nepřesměruje staré SQL záložky na nový cíl. Úprava
-databáze ukončí její otevřená spojení, úprava uživatele jeho spojení a proxy
-spojení. Ostatní databáze zůstávají připojené. Odstranění databáze smaže také
-její uživatele, proxy schémata a uložená hesla; odstranění uživatele smaže jeho
-proxy schémata. Smazáním jednoho proxy schématu zůstane nadřazený uživatel i
-ostatní schémata zachovaná.
+databáze ukončí její otevřená spojení. Změna jména, hesla nebo režimu čtení
+uživatele ukončí jeho spojení i spojení přes proxy. Při úpravě samotného seznamu
+schémat se odpojí jen odebraná schémata. Ostatní databáze zůstávají připojené.
+Odstranění databáze smaže také její uživatele, proxy schémata a uložená hesla.
+Odstranění uživatele smaže jeho proxy schémata.
 
 Dosavadní profily se při prvním spuštění automaticky seskupí podle stejných
 parametrů spojení. Jejich ID, SQL vazby a šifrovaná hesla zůstávají zachovaná.
