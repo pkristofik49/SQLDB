@@ -154,7 +154,10 @@ async function save() {
         <Icon name="X" />
       </button>
     </header>
-    <form @submit.prevent="save">
+    <form
+      id="connection-form"
+      @submit.prevent="save"
+    >
       <div class="connection-identity">
         <label class="field">
           {{ mode === 'connection' ? t('connection.name') : t(labels.name) }}
@@ -406,33 +409,34 @@ async function save() {
       >
         {{ messageText(error) }}
       </p>
-      <footer class="modal-footer">
-        <button
-          type="button"
-          class="button secondary"
-          :disabled="saving"
-          @click="emit('close')"
-        >
-          {{ t('common.cancel') }}
-        </button>
-        <button
-          type="submit"
-          class="button primary"
-          :disabled="saving"
-        >
-          <Icon
-            :name="saving ? 'LoaderCircle' : 'Check'"
-            :class="{ spinning: saving }"
-            :size="16"
-          />{{
-            saving
-              ? t('connection.saving')
-              : mode === 'connection'
-                ? t('connection.save')
-                : t(labels.save)
-          }}
-        </button>
-      </footer>
     </form>
+    <footer class="modal-footer">
+      <button
+        type="button"
+        class="button secondary"
+        :disabled="saving"
+        @click="emit('close')"
+      >
+        {{ t('common.cancel') }}
+      </button>
+      <button
+        type="submit"
+        form="connection-form"
+        class="button primary"
+        :disabled="saving"
+      >
+        <Icon
+          :name="saving ? 'LoaderCircle' : 'Check'"
+          :class="{ spinning: saving }"
+          :size="16"
+        />{{
+          saving
+            ? t('connection.saving')
+            : mode === 'connection'
+              ? t('connection.save')
+              : t(labels.save)
+        }}
+      </button>
+    </footer>
   </dialog>
 </template>

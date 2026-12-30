@@ -162,9 +162,28 @@
 .modal.connection-settings {
   --control-height: 36px;
   --row-gap: 14px;
+  /* Reserve the Oracle Thick + TNS layout before the engine is selected. */
+  --database-height: 512px;
+  --connection-height: 672px;
   width: 900px;
   max-height: calc(100dvh - 24px);
   padding: 20px 24px;
+}
+.connection-settings[data-mode='database'] {
+  height: var(--database-height);
+}
+.connection-settings[data-mode='connection'] {
+  height: var(--connection-height);
+}
+.connection-settings[data-mode][open] {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--row-gap);
+}
+.connection-settings[data-mode] form {
+  margin: 0;
+  align-content: start;
 }
 .connection-settings[data-mode='user'] {
   width: 640px;
@@ -216,7 +235,7 @@
   min-width: 0;
 }
 .connection-settings .full-row,
-.connection-settings .modal-footer,
+.connection-settings.password-modal .modal-footer,
 .connection-settings form > .error-message,
 .connection-settings .read-only-option,
 .connection-settings[data-mode='user'] .password-option,
@@ -284,6 +303,8 @@
   .modal.connection-settings {
     --control-height: 32px;
     --row-gap: 9px;
+    --database-height: 448px;
+    --connection-height: 588px;
     padding: 12px 16px;
     max-height: calc(100dvh - 12px);
   }
@@ -294,6 +315,8 @@
 @media (max-width: 740px) {
   .modal.connection-settings {
     --row-gap: 7px;
+    --database-height: 608px;
+    --connection-height: 800px;
     max-width: calc(100vw - 16px);
     padding: 12px;
   }

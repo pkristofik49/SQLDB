@@ -18,6 +18,39 @@ async function expectNoScroll(dialog) {
   });
 }
 
+test('switching engines keeps the dialog and footer in place', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  for (const name of ['Nové připojení', 'Nová databáze']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    const footer = dialog.locator('.modal-footer');
+    const bounds = () =>
+      Promise.all([dialog.boundingBox(), footer.boundingBox()]);
+    for (const [width, height] of [
+      [1280, 720],
+      [1024, 600],
+      [375, 812],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await dialog.locator('.database-option.postgres').click();
+      const initial = await bounds();
+      await dialog.locator('.database-option.oracle').click();
+      expect(await bounds()).toEqual(initial);
+      await dialog.getByLabel('Režim Oracle').selectOption('thick');
+      await dialog.getByLabel('Způsob připojení Oracle').selectOption('tns');
+      expect(await bounds()).toEqual(initial);
+      await expectNoScroll(dialog);
+      await dialog.locator('.database-option.sqlite').click();
+      expect(await bounds()).toEqual(initial);
+      await expectNoScroll(dialog);
+    }
+    await page.keyboard.press('Escape');
+  }
+});
+
 test('connection forms fit without scrolling', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
