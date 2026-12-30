@@ -8,7 +8,7 @@
     sans-serif;
   color: var(--theme-ink-dce1df, #dce1df);
   background: var(--theme-surface-101416, #101416);
-  font-synthesis: none;
+  font-synthesis: weight style;
   font-size: 100%;
   font-weight: 400;
   --bg: var(--theme-surface-101416, #101416);
@@ -126,7 +126,7 @@ kbd {
   white-space: nowrap;
 }
 strong {
-  font-weight: 550;
+  font-weight: var(--ui-bold, 550);
 }
 .muted {
   color: var(--muted);
@@ -151,7 +151,7 @@ strong {
   padding: 7px 13px;
   border-radius: 6px;
   font-size: 0.875rem;
-  font-weight: 550;
+  font-weight: var(--ui-bold, 550);
   white-space: nowrap;
   transition:
     background 0.15s,
@@ -368,7 +368,7 @@ strong {
   color: var(--theme-ink-8d999a, #8d999a);
   letter-spacing: 1.3px;
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: var(--ui-bold, 600);
   flex-shrink: 0;
 }
 .sidebar-section-heading > span:first-child {
@@ -504,7 +504,7 @@ strong {
   border: 0;
   padding: 0;
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: var(--ui-bold, 600);
   text-overflow: ellipsis;
 }
 .explorer-pane .explorer-search {
@@ -552,11 +552,11 @@ strong {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--theme-ink-c6d3cb, #c6d3cb);
-  font-weight: 500;
+  font-weight: var(--ui-bold, 500);
 }
 .database-tree > .schema-group > .schema-heading > strong {
   color: var(--green);
-  font-weight: 600;
+  font-weight: var(--ui-bold, 600);
 }
 .schema-heading > span {
   font-size: 0.5rem;
@@ -728,7 +728,7 @@ strong {
 }
 .breadcrumbs strong {
   color: var(--theme-ink-c2cec6, #c2cec6);
-  font-weight: 450;
+  font-weight: var(--ui-bold, 450);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

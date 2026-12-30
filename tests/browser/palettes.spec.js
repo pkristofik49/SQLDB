@@ -84,6 +84,11 @@ test('table settings adjust cells and survive reload', async ({ page }) => {
     await dialog.getByLabel('Vodorovné odsazení').fill('13');
     await dialog.getByLabel('Svislé odsazení').fill('0');
     await dialog.getByLabel('Velikost písma').fill('16');
+    await dialog.getByLabel('Řez písma').selectOption('boldItalic');
+    await expect(dialog.locator('.grid-sample td').first()).toHaveCSS(
+      'font-weight',
+      '700',
+    );
     await dialog.getByLabel('Svislé čáry').uncheck();
     await dialog.getByLabel('Čísla ve výsledcích').check();
     await expect(dialog.locator('.grid-sample td').first()).toHaveCSS(
@@ -99,10 +104,14 @@ test('table settings adjust cells and survive reload', async ({ page }) => {
     await page.reload();
     await expect(cell).toHaveCSS('padding-top', '0px');
     await expect(cell).toHaveCSS('font-size', '16px');
+    await expect(cell).toHaveCSS('font-weight', '700');
+    await expect(cell).toHaveCSS('font-style', 'italic');
+    await expect(page.locator('.code-input')).toHaveCSS('font-style', 'normal');
     await expect(cell).toHaveCSS('border-right-width', '0px');
     await expect(cell).toHaveCSS('text-align', 'right');
     await page.getByRole('button', { name: 'customers', exact: true }).click();
     const field = page.locator('.structure-table td').first();
+    await expect(field).toHaveCSS('font-style', 'italic');
     await expect(field).toHaveCSS('padding-left', '13px');
     await open(page);
     await show();

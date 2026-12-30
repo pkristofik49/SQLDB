@@ -163,6 +163,10 @@
 :root
   :is(
     .code-highlight,
+    .code-input,
+    .kill-session-dialog textarea,
+    .ut-code code,
+    .ut-detail pre,
     .sample-source,
     .sql-code,
     .diff-code code,

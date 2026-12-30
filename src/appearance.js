@@ -1,4 +1,5 @@
 import { computed, ref, watch } from 'vue';
+import { fontFace } from '../shared/font-styles';
 import {
   builtins,
   palettes,
@@ -105,7 +106,7 @@ export const syntaxPalettes = syntaxLibrary.list;
 export const loadThemes = () =>
   Promise.all([themeLibrary.load(), syntaxLibrary.load()]);
 
-function applySyntax(styles) {
+function applySyntax(styles, face) {
   const { base, values } =
     syntaxLibrary.preview.value ?? syntaxLibrary.active.value;
   const get = (key) =>
@@ -117,8 +118,10 @@ function applySyntax(styles) {
     const color = get(key);
     styles['--' + key] = readableColor(color, source);
     styles['--editor-' + key] = readableColor(color, editor);
-    styles['--' + key + '-weight'] = get(key + '-bold') ? 700 : 400;
-    styles['--' + key + '-style'] = get(key + '-italic') ? 'italic' : 'normal';
+    styles['--' + key + '-weight'] = get(key + '-bold') ? 700 : face.fontWeight;
+    styles['--' + key + '-style'] = get(key + '-italic')
+      ? 'italic'
+      : face.fontStyle;
   }
   for (const key of ['--sql-gutter', '--sql-caret'])
     styles[key] = readableColor(styles[key], editor);
@@ -150,7 +153,9 @@ function ensureContrast(styles) {
 
 export function themeStyles(item) {
   const { base, values } = item;
-  const styles = { '--sql-scheme': base };
+  const styles = { '--sql-scheme': base, ...fontFace(values.uiStyle) };
+  // Keep the original label weights unless the whole UI is bold.
+  styles['--ui-bold'] = styles.fontWeight === 700 ? 700 : 'initial';
   for (const key of Object.keys(colorFields)) {
     const value = values[key];
     styles['--' + key] = validAttribute(key, value)
@@ -158,7 +163,7 @@ export function themeStyles(item) {
       : defaultValue(base, key);
   }
   ensureContrast(styles);
-  applySyntax(styles);
+  applySyntax(styles, fontFace(values.codeStyle));
   if (validAttribute('uiFont', values.uiFont))
     styles.fontFamily = values.uiFont + ', system-ui, sans-serif';
   if (validAttribute('codeFont', values.codeFont))

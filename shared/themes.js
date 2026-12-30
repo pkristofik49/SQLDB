@@ -1,4 +1,5 @@
 import colors from './theme-colors.json' with { type: 'json' };
+import { fontStyles } from './font-styles.js';
 
 export const colorGroups = colors;
 export const colorFields = Object.assign({}, ...Object.values(colors));
@@ -11,10 +12,17 @@ export const sizes = {
   codeSize: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24],
   lineHeight: [1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2],
 };
-export const typography = { ...fonts, ...sizes };
+export const typography = {
+  ...fonts,
+  uiStyle: fontStyles,
+  codeStyle: fontStyles,
+  ...sizes,
+};
 export const defaults = {
   uiFont: fonts.uiFont[0],
+  uiStyle: 'normal',
   codeFont: fonts.codeFont[0],
+  codeStyle: 'normal',
   uiSize: 16,
   codeSize: 14,
   lineHeight: 1.5,

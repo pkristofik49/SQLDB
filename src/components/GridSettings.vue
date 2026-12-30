@@ -10,6 +10,7 @@ import {
 import { api } from '../api';
 import { t, messageText } from '../preferences';
 import Icon from './AppIcon.vue';
+import FontStyleSelect from './FontStyleSelect.vue';
 
 const emit = defineEmits(['close']);
 const settings = defineModel({ type: Object });
@@ -22,7 +23,8 @@ const dirty = computed(() =>
   reset.value
     ? !!settings.value.grid
     : Object.keys(defaultGrid).some(
-        (key) => draft.value[key] !== (settings.value.grid ?? defaultGrid)[key],
+        (key) =>
+          draft.value[key] !== (settings.value.grid?.[key] ?? defaultGrid[key]),
       ),
 );
 const title = (key) => t(`grid.${key}`);
@@ -101,6 +103,10 @@ async function save() {
           :step="field.step ?? 1"
           required
         />
+      </label>
+      <label>
+        {{ title('fontStyle') }}
+        <FontStyleSelect v-model="draft.fontStyle" />
       </label>
       <label
         v-for="(_, key) in gridFlags"
@@ -187,6 +193,10 @@ label {
 input[type='number'] {
   padding: 6px 8px;
   width: 80px;
+}
+select {
+  width: 142px;
+  padding: 6px 8px;
 }
 input[type='checkbox'] {
   width: 16px;

@@ -1,3 +1,11 @@
+.result-table,
+.activity-history-list table,
+.ut-grid table {
+  --ui-bold: initial;
+  font-weight: var(--grid-weight, 400);
+  font-style: var(--grid-style, normal);
+}
+
 /* Keep the original per-view defaults until the user sets a common layout. */
 .grid-configured
   :is(.result-table, .activity-history-list table, .ut-grid table) {
@@ -8,6 +16,8 @@
   :is(th, td) {
   border-bottom-width: var(--grid-row);
   font-size: var(--grid-font);
+  font-weight: var(--grid-weight);
+  font-style: var(--grid-style);
 }
 .grid-configured
   :is(.result-table, .activity-history-list table, .ut-grid table)
@@ -33,6 +43,8 @@
 }
 .grid-configured .result-table :is(th, td) > button {
   font-size: var(--grid-font);
+  font-weight: inherit;
+  font-style: inherit;
 }
 .grid-configured
   :is(.data-grid, .grid-sample)

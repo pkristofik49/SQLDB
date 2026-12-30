@@ -472,6 +472,11 @@ světlého či tmavého základu. Změny potvrďte volbou **Uložit a použít**
 zapisuje motivy do tabulky `display_themes` ve stejné SQLite databázi. Vestavěné
 motivy lze upravit, smazat lze jen vlastní varianty.
 
+V nabídce **Zobrazení → Písmo a řádkování** se řez písma rozhraní a kódu SQL
+volí samostatně. Můžete vybrat normální nebo tučné písmo, kurzívu či tučnou
+kurzívu. Paleta syntaxe může ke zvolenému řezu SQL přidat tučné písmo nebo
+kurzívu pro jednotlivé části kódu.
+
 V horní liště je volba **Čeština / English** a rozbalovací nabídka motivů.
 Slunce a měsíc rychle přepínají vestavěné motivy. Volba jazyka a motivu platí
 pro tento prohlížeč (`sqldb-locale`, `sqldb-theme-id`, `sqldb-theme`). Kopie
@@ -490,9 +495,9 @@ Pozadí editoru, aktivního řádku, výběru a zdrojového kódu se nastavuje p
 konkrétní pozadí. Uložené barvy palety zůstávají stejné.
 
 V části **Tabulkové zobrazení** nastavíte odsazení buněk, výšku záhlaví,
-velikost písma, řádkování, mřížku a střídání barev řádků. Pro výsledky dotazů
-lze omezit šířku buňky a zarovnat čísla vpravo. Nastavení si ověřte v náhledu a
-potvrďte tlačítkem **Uložit a použít**. Volby se ukládají v SQLite do
+velikost a řez písma, řádkování, mřížku a střídání barev řádků. U výsledků
+dotazů lze omezit šířku buňky a zarovnat čísla vpravo. Nastavení si ověřte v
+náhledu a potvrďte tlačítkem **Uložit a použít**. Volby se ukládají v SQLite do
 `app_settings` pod klíčem `grid`. Obnova výchozích hodnot vrátí původní
 rozložení jednotlivých tabulek.
 

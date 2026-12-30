@@ -35,8 +35,26 @@ test('custom theme, syntax, fonts, reload, rename and delete', async ({
     await expect(root).toHaveAttribute('data-theme', 'dark');
     await dialog.screenshot({ path: 'test-results/theme-dark.png' });
     await group.selectOption('typography');
+    await dialog.locator('#field-uiStyle').selectOption('boldItalic');
+    await dialog.locator('#field-codeStyle').selectOption('bold');
+    await expect(code).toHaveCSS('font-weight', '700');
+    await expect(code).toHaveCSS('font-style', 'normal');
+    await dialog.locator('#field-codeStyle').selectOption('italic');
+    const tree = dialog.locator('.sample-tree span');
+    await expect(tree).toHaveCSS('font-weight', '700');
+    await expect(tree).toHaveCSS('font-style', 'italic');
+    await expect(page.locator('.data-grid .result-table')).toHaveCSS(
+      'font-style',
+      'normal',
+    );
+    const keyword = page.locator('.code-highlight .syntax-keyword').first();
+    await expect(keyword).toHaveCSS('font-weight', '700');
+    await expect(keyword).toHaveCSS('font-style', 'italic');
+    await expect(code).toHaveCSS('font-weight', '400');
+    await expect(code).toHaveCSS('font-style', 'italic');
     await dialog.locator('#field-codeSize').selectOption('18');
     await dialog.locator('#field-lineHeight').selectOption('1.8');
+    await dialog.screenshot({ path: 'test-results/theme-fonts.png' });
     await expect(code).toHaveCSS('font-size', '18px');
     await expect(code).toHaveCSS('line-height', '32.4px');
     await expect(page.locator('.editor-gutter')).toHaveCSS(
@@ -59,10 +77,21 @@ test('custom theme, syntax, fonts, reload, rename and delete', async ({
     await page.evaluate(() => localStorage.removeItem('sqldb-theme-cache'));
     await page.reload();
     await expect(picker).toHaveValue(id);
+    await expect(root).toHaveCSS('font-weight', '700');
+    await expect(root).toHaveCSS('font-style', 'italic');
+    await expect(page.locator('.run-button')).toHaveCSS('font-weight', '700');
+    await expect(code).toHaveCSS('font-style', 'italic');
+    await expect(page.locator('.code-highlight')).toHaveCSS(
+      'font-style',
+      'italic',
+    );
     await expect(code).toHaveValue('SELECT 1;\nSELECT 2;');
     await expect(editor).toHaveCSS('background-color', 'rgb(1, 2, 3)');
     await picker.selectOption('light');
     await expect(code).toHaveCSS('font-size', '14px');
+    await expect(code).toHaveCSS('font-style', 'normal');
+    await expect(root).toHaveCSS('font-style', 'normal');
+    await expect(root).toHaveCSS('font-weight', '400');
     await expect(root).toHaveAttribute('data-theme', 'light');
     await picker.selectOption({ label: name });
     await expect(code).toHaveCSS('font-size', '18px');

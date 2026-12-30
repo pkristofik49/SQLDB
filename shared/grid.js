@@ -1,3 +1,5 @@
+import { fontFace, fontStyles } from './font-styles.js';
+
 export const gridFields = {
   paddingX: { initial: 8, min: 0, max: 32 },
   paddingY: { initial: 5, min: 0, max: 24 },
@@ -13,6 +15,7 @@ export const gridFlags = {
   numericRight: false,
 };
 export const defaultGrid = {
+  fontStyle: 'normal',
   ...Object.fromEntries(
     Object.entries(gridFields).map(([key, { initial }]) => [key, initial]),
   ),
@@ -20,15 +23,14 @@ export const defaultGrid = {
 };
 
 export function validGrid(value) {
-  if (
-    !value ||
-    typeof value !== 'object' ||
-    Array.isArray(value) ||
-    Object.keys(value).length !== Object.keys(defaultGrid).length
-  )
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  // Saved layouts from before the font style option omit just this field.
+  const grid = { fontStyle: defaultGrid.fontStyle, ...value };
+  if (Object.keys(grid).length !== Object.keys(defaultGrid).length)
     return false;
   return Object.keys(defaultGrid).every((key) => {
-    const v = value[key];
+    const v = grid[key];
+    if (key === 'fontStyle') return fontStyles.includes(v);
     if (Object.hasOwn(gridFlags, key)) return typeof v === 'boolean';
     const { min, max, step = 1 } = gridFields[key];
     return (
@@ -42,7 +44,10 @@ export function validGrid(value) {
 
 export function gridStyles(grid) {
   if (!validGrid(grid)) return {};
+  const face = fontFace(grid.fontStyle);
   return {
+    '--grid-weight': face.fontWeight,
+    '--grid-style': face.fontStyle,
     '--cell-x': grid.paddingX + 'px',
     '--cell-y': grid.paddingY + 'px',
     '--grid-height': grid.headerHeight + 'px',

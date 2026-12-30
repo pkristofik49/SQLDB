@@ -53,7 +53,13 @@ test('themes persist and only accept supported attributes', async () => {
     original.map((i) => i.id),
     ['dark', 'light'],
   );
-  const values = { codeSize: 18, 'sql-background': '#112233', lineHeight: 1.6 };
+  const values = {
+    codeSize: 18,
+    codeStyle: 'bold',
+    uiStyle: 'italic',
+    'sql-background': '#112233',
+    lineHeight: 1.6,
+  };
   const input = { name: 'Ocean', base: 'light', values };
   for (const bad of [
     { name: ' ' },
@@ -64,6 +70,8 @@ test('themes persist and only accept supported attributes', async () => {
     { values: { 'sql-keyword': '#111111' } },
     { values: { margin: '#123456' } },
     { values: { codeFont: 'Cursive' } },
+    { values: { uiStyle: 700 } },
+    { values: { codeStyle: 'unsupported' } },
   ]) {
     const r = await request(url, 'POST', { ...input, ...bad });
     assert.equal(r.status, 400);
@@ -141,7 +149,12 @@ test('SQLite settings persist and validate individual switches', async () => {
   };
   assert.deepEqual((await request(path)).data, initial);
   const put = (name, value) => request(path + '/' + name, 'PUT', { value });
-  const grid = { ...defaultGrid, paddingY: 0, paddingX: 13 };
+  const legacyGrid = { ...defaultGrid, paddingY: 0, paddingX: 13 };
+  delete legacyGrid.fontStyle;
+  assert.equal((await put('grid', legacyGrid)).status, 200);
+  const invalid = { ...legacyGrid, fontStyle: 'unknown' };
+  assert.equal((await put('grid', invalid)).status, 400);
+  const grid = { ...legacyGrid, fontStyle: 'boldItalic' };
   assert.equal((await put('grid', grid)).status, 200);
   for (const paddingX of [true, -1, 1000, 1.5, '1px'])
     assert.equal((await put('grid', { ...grid, paddingX })).status, 400);

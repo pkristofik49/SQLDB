@@ -33,7 +33,7 @@
   white-space: nowrap;
 }
 .project-tabs button {
-  font-weight: 600;
+  font-weight: var(--ui-bold, 600);
   border-bottom: 2px solid transparent;
 }
 .workspace-tabs [role='tab']:hover {

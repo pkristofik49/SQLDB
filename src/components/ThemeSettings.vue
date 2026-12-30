@@ -11,6 +11,7 @@ import {
 } from '../../shared/themes';
 import Icon from './AppIcon.vue';
 import ThemeSample from './ThemeSample.vue';
+import FontStyleSelect from './FontStyleSelect.vue';
 
 const props = defineProps({ syntax: Boolean });
 const library = props.syntax ? syntaxLibrary : themeLibrary;
@@ -318,8 +319,14 @@ async function save(remove = false) {
               :title="title(key)"
               >{{ title(key) }}</label
             >
+            <FontStyleSelect
+              v-if="key === 'uiStyle' || key === 'codeStyle'"
+              :id="'field-' + key"
+              :model-value="value(key)"
+              @update:model-value="set(key, $event)"
+            />
             <select
-              v-if="typography[key]"
+              v-else-if="typography[key]"
               :id="'field-' + key"
               :value="value(key)"
               @change="set(key, typography[key][$event.target.selectedIndex])"
