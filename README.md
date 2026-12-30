@@ -670,6 +670,11 @@ Komentáře ke sloupcům SQLDB řadí podle názvu sloupce. Rozdílné pořadí 
 v katalogu tak neovlivní porovnání. Pořadí samotných sloupců v definici zůstává
 zachované.
 
+Při porovnání DDL tabulek Oracle SQLDB sjednotí pořadí samostatně uvedených
+omezení `PRIMARY KEY`, `UNIQUE`, `FOREIGN KEY` a `CHECK` na obou stranách.
+Pořadí sloupců v tabulce i ve složených klíčích se dál porovnává. Řazení se týká
+jen porovnání a jeho detailu. Exportované DDL se nemění.
+
 U definic Oracle, včetně PL/SQL, pohledů a omezení CHECK, se ve výchozím
 nastavení ignorují mezery, zalomení, dvojité uvozovky kolem identifikátorů a
 velikost písmen. Proto `PACKAGE "ISA_PK_COMMON"` a `PACKAGE isa_pk_common`

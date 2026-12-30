@@ -196,7 +196,7 @@ export function useComparison(props, emit) {
     objects.forEach((object, i) => {
       if (data[i].error) object.error = data[i].error;
       else {
-        const text = displayText(data[i], config, batch[0].type);
+        const text = displayText(data[i], config, batch[0].type, schema);
         if (
           batch[0].type === 'SEQUENCE' &&
           config.engine === 'oracle' &&

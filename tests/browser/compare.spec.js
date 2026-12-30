@@ -153,15 +153,21 @@ END;`,
         if (name === 'ARCHIVE' && schema === 'DEV')
           return { error: 'ORA-01031' };
         const changed = schema === 'DEV' && name === 'INVOICES';
+        const constraints = [
+          '  PRIMARY KEY ("ID")\n  USING INDEX ENABLE',
+          '  CHECK ("CUSTOMER_ID" IS NOT NULL) ENABLE',
+        ];
+        if (schema === 'PROD') constraints.reverse();
         return {
           definition: [
             'CREATE TABLE "' + schema + '"."' + name + '" (',
-            '  ID NUMBER PRIMARY KEY,',
+            '  ID NUMBER,',
             '  CUSTOMER_ID NUMBER,',
             changed ? '  TOTAL NUMBER(12,2),' : '  TOTAL NUMBER(8,2),',
             ...(changed ? ['  TAX NUMBER(8,2),'] : []),
             '  DATA CLOB, RESPONSE_DATA CLOB,',
-            '  CREATED_AT DATE DEFAULT SYSDATE',
+            '  CREATED_AT DATE DEFAULT SYSDATE,',
+            constraints.join(',\n'),
             schema === 'PROD'
               ? ')  NO INMEMORY ;'
               : ')\nLOB ("DATA") STORE AS SECUREFILE "SYS_LOB1$$"(NOCACHE)' +
@@ -358,6 +364,11 @@ test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
   await expect(modal.locator('.source .changed').first()).toContainText('12,2');
   await expect(modal.locator('.target')).toContainText('NO INMEMORY');
   await expect(modal.locator('.source')).not.toContainText('STORE AS');
+  await expect(
+    modal
+      .locator('.changed')
+      .filter({ hasText: /CHECK|PRIMARY KEY|USING INDEX/ }),
+  ).toHaveCount(0);
   await expect(
     modal.locator('.target .changed').filter({
       hasText: 'NO INMEMORY',

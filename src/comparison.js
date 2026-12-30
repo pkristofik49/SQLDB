@@ -1,6 +1,7 @@
 import { scanSql } from './sql-highlight.js';
 import { tokenize } from './sql-statements.js';
 import { omitTableStorage } from './oracle-storage.js';
+import { sortTableConstraints } from './oracle-constraints.js';
 import { sequenceText } from './sequence-comparison.js';
 
 export const relations = ['TABLE', 'VIEW', 'MATERIALIZED VIEW'];
@@ -252,23 +253,21 @@ export function comparisonKeys(
   return lines.map((tokens) => tokens.join('|'));
 }
 
-export function compareText(target, source, settings, type = settings.type) {
-  const keys = (side, text) =>
-    comparisonKeys(
-      text,
-      settings.engine,
-      settings[side].schema,
-      settings,
-      type,
-    );
-  const left = keys('target', target);
-  const right = keys('source', source);
-  const join = (lines) =>
-    settings.ignoreSpace ? lines.filter(Boolean).join('|') : lines.join('\n');
-  return join(left) === join(right);
+function comparisonKey(text, schema, settings, type) {
+  const lines = comparisonKeys(text, settings.engine, schema, settings, type);
+  return settings.ignoreSpace
+    ? lines.filter(Boolean).join('|')
+    : lines.join('\n');
 }
 
-export function displayText(data, settings, type = settings.type) {
+export function compareText(target, source, settings, type = settings.type) {
+  return (
+    comparisonKey(target, settings.target.schema, settings, type) ===
+    comparisonKey(source, settings.source.schema, settings, type)
+  );
+}
+
+export function displayText(data, settings, type = settings.type, schema = '') {
   if (data.definition != null) {
     const text = data.definition.replace(/\r\n?/g, '\n');
     if (
@@ -280,10 +279,13 @@ export function displayText(data, settings, type = settings.type) {
     if (
       settings.engine === 'oracle' &&
       settings.mode === 'definition' &&
-      type === 'TABLE' &&
-      settings.ignoreStorage
-    )
-      return omitTableStorage(text);
+      type === 'TABLE'
+    ) {
+      const ddl = settings.ignoreStorage ? omitTableStorage(text) : text;
+      return sortTableConstraints(ddl, (clause) =>
+        comparisonKey(clause, schema, settings, type),
+      );
+    }
     return text;
   }
   const comment = (value) =>

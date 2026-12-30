@@ -145,6 +145,69 @@ test('ignore only trailing NO INMEMORY on Oracle tables', () => {
   assert.ok(!compareText(base + ' /* NO INMEMORY */;', source, options));
 });
 
+test('Oracle CHECK and primary key order in ISA_SMR_HEADER', () => {
+  const options = comparisonOptions(settings, 'oracle');
+  const header = [
+    'CREATE TABLE "ITFS4H_OWN"."ISA_SMR_HEADER" (',
+    '  "HEADER_ID" NUMBER(16,0),',
+    '  "REFERENCE_ID" NUMBER,',
+    '  "INVOICE_RECEIPT_DATE" DATE,',
+  ].join('\n');
+  const check = '  CHECK ("REFERENCE_ID" IS NOT NULL) ENABLE';
+  const pk = '  PRIMARY KEY ("HEADER_ID")\n  USING INDEX ENABLE';
+  const comment = "COMMENT ON TABLE t IS 'CHECK (a,b), PRIMARY KEY';";
+  const ddl = (constraints, tail) =>
+    [header, constraints.join(',\n'), '  )' + tail + ' ;', comment].join('\n');
+  const target = ddl([pk, check], '  NO INMEMORY');
+  const source = ddl([check, pk], '');
+  const clean = (definition) => displayText({ definition }, options);
+  assert.ok(compareText(clean(target), clean(source), options));
+  assert.deepEqual(
+    comparisonKeys(clean(target), 'oracle', 'PROD', options),
+    comparisonKeys(clean(source), 'oracle', 'DEV', options),
+  );
+  assert.ok(clean(target).endsWith(comment));
+  for (const other of [
+    source.replace('IS NOT NULL', 'IS NULL'),
+    source.replace('ENABLE', 'DISABLE'),
+    source.replace('USING INDEX', ''),
+    ddl([pk], ''),
+    ddl([pk, check, check], ''),
+  ])
+    assert.ok(!compareText(clean(target), clean(other), options));
+  assert.equal(displayText({ definition: target }, options, 'VIEW'), target);
+});
+
+test('constraint sorting preserves column order, expressions and keys', () => {
+  const options = comparisonOptions(settings, 'oracle');
+  const clauses = [
+    'CONSTRAINT "X,Y" UNIQUE (a,b)',
+    'FOREIGN KEY (a,b) REFERENCES parent(x,y)',
+    "CHECK (coalesce(a,b) IN (1,2) AND c <> q'[), CHECK (]')",
+    "CHECK (c IN ('A,B', 'C'))",
+    'PRIMARY KEY (b,a) USING INDEX ENABLE',
+  ];
+  const columns = 'a NUMBER, b NUMBER CHECK (b > 0), "CHECK" VARCHAR2(10)';
+  const ddl = (list) =>
+    'CREATE TABLE t (' + columns + ', ' + list.join(', ') + ');';
+  const a = ddl(clauses);
+  const b = ddl([...clauses].reverse());
+  const clean = (definition) => displayText({ definition }, options);
+  assert.equal(clean(a), clean(b));
+  assert.ok(clean(a).includes(columns));
+  for (const clause of clauses) assert.ok(clean(a).includes(clause));
+  for (const changed of [
+    b.replace('(b,a)', '(a,b)'),
+    b.replace('a NUMBER, b NUMBER', 'b NUMBER, a NUMBER'),
+    b.replace('(x,y)', '(y,x)'),
+    b.replace("'A,B'", "'B,A'"),
+    b.replace('b > 0', 'b > 1'),
+  ])
+    assert.ok(!compareText(clean(a), clean(changed), options));
+  const incomplete = a.slice(0, -2);
+  assert.equal(clean(incomplete), incomplete);
+});
+
 test('Oracle table storage is optional in comparison and diff', () => {
   const options = comparisonOptions(settings, 'oracle');
   const base = [
