@@ -109,6 +109,20 @@ test('explorer merges schemas and keeps object sessions', async ({ page }) => {
     await other.getByRole('button', { name: 'REPORTS Schéma' }).click();
     await other.getByRole('button', { name: 'Tabulky 2' }).click();
     await expect(other.locator('.object-item')).toHaveText(['COMMON', 'EXTRA']);
+    const refreshed = [];
+    await page.route('**/objects?schema=REPORTS&type=TABLE', (route) => {
+      const session = route.request().url().split('/').at(-2);
+      refreshed.push(session);
+      return route.fulfill({
+        json: [{ schema: 'REPORTS', name: 'FRESH', type: 'TABLE' }],
+      });
+    });
+    await other
+      .getByRole('button', { name: 'Obnovit Tabulky ve schématu REPORTS' })
+      .click();
+    await expect(other.locator('.object-item')).toHaveText(['FRESH']);
+    expect(refreshed.sort()).toEqual([...sessions.values()].sort());
+    expect(lists).toHaveLength(3);
     await folder.click();
     await expect(page.locator('.worksheet-binding')).toContainText('Demo');
     const branch = schemas.first();

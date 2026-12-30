@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildObjectTree, mergeCatalogs } from '../src/explorer.js';
+import {
+  buildObjectTree,
+  mergeCatalogs,
+  replaceObjectGroup,
+} from '../src/explorer.js';
 import {
   listOracleObjects,
   oracleObjectExists,
@@ -20,11 +24,42 @@ test('merged schemas keep distinct objects and live source sessions', () => {
     second,
   ]);
   assert.deepEqual([...schemas.keys()], ['APP', 'SALES']);
+  assert.deepEqual(schemas.get('APP'), [first, second]);
   assert.deepEqual(objects, [table, other, index]);
   assert.equal(sources.get(table), first);
   assert.equal(sources.get(other), second);
   assert.equal(sources.get(index), second);
   assert.equal(mergeCatalogs([second]).sources.get(secondCopy), second);
+});
+
+test('refresh replaces only one type, including an empty category', () => {
+  const view = { ...table, type: 'VIEW' };
+  const other = { ...table, schema: 'OTHER' };
+  const state = { objects: [table, view, other] };
+  replaceObjectGroup(state, 'APP', 'TABLE', []);
+  assert.deepEqual(state.objects, [view, other]);
+  const { objects, emptyGroups } = mergeCatalogs([state]);
+  const [schema] = buildObjectTree(objects, { emptyGroups });
+  assert.equal(schema.groups[0].type, 'TABLE');
+  assert.equal(schema.groups[0].items.length, 0);
+  replaceObjectGroup(state, 'APP', 'TABLE', [table, view, other]);
+  assert.deepEqual(state.objects, [view, other, table]);
+  assert.equal(state.emptyGroups.size, 0);
+});
+
+test('Oracle binds the object type before page bounds', async () => {
+  const pages = [];
+  const records = async (sql, binds, limit) => {
+    assert.match(sql, /owner=:1 AND object_type=:2/);
+    assert.match(sql, /catalog_row > :3 AND catalog_row <= :4/);
+    pages.push(binds);
+    return pages.length === 1 ? Array(limit).fill(table) : [];
+  };
+  await listOracleObjects(records, 'APP', 'PACKAGE BODY');
+  assert.deepEqual(pages, [
+    ['APP', 'PACKAGE BODY', 0, 2000],
+    ['APP', 'PACKAGE BODY', 2000, 4000],
+  ]);
 });
 
 test('Oracle pages another schema with a bound owner', async () => {

@@ -114,11 +114,9 @@ function schemaBranch(name, states) {
     .map((s) => s.otherSchemas.entries[name])
     .filter((entry) => entry?.open);
   if (!entries.length) return null;
-  const catalog = mergeCatalogs(
-    states,
-    (s) => s.otherSchemas.entries[name]?.objects,
-  );
+  const catalog = mergeCatalogs(states, (s) => s.otherSchemas.entries[name]);
   const tree = buildObjectTree(catalog.objects, {
+    emptyGroups: catalog.emptyGroups,
     databaseType: props.databaseType,
     search: props.search,
     locale: locale.value,
@@ -226,10 +224,13 @@ const branches = computed(() =>
             v-for="schema in branch.tree"
             :key="schema.name"
             :schema="schema"
+            :accounts="accounts"
+            other
             :sources="branch.sources"
             :closed-groups="branch.closedGroups"
             :selected="selected"
             :blocked="blocked"
+            @error="(error, session) => emit('error', error, session)"
             @select="(object, state) => emit('select', object, state)"
           />
           <p

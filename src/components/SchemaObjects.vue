@@ -1,16 +1,55 @@
 <script setup>
+import { computed, ref } from 'vue';
 import Icon from './AppIcon.vue';
-import { objectKinds } from '../explorer';
-import { t } from '../preferences';
+import { api } from '../api';
+import { objectKinds, replaceObjectGroup } from '../explorer';
+import { t, messageText } from '../preferences';
 const props = defineProps({
   schema: Object,
+  accounts: Array,
+  other: Boolean,
   closedGroups: Set,
   selected: Object,
   sources: Map,
   blocked: Function,
 });
-const emit = defineEmits(['select']);
+const emit = defineEmits(['select', 'error']);
 const icon = (type) => objectKinds[type]?.icon || 'FileCode2';
+const label = (type) =>
+  objectKinds[type] ? t(objectKinds[type].labelKey) : type;
+const refreshLabel = (type) =>
+  t('explorer.refreshGroup', { group: label(type), schema: props.schema.name });
+const errors = ref(new Map());
+const busy = computed(() => props.accounts.some(props.blocked));
+const refreshing = (type) =>
+  props.accounts.some(
+    (state) => state.refreshingGroup === `${props.schema.name}\0${type}`,
+  );
+async function refresh(type) {
+  if (busy.value) return;
+  const schema = props.schema.name;
+  const query = new URLSearchParams({ schema, type });
+  errors.value.delete(type);
+  await Promise.all(
+    props.accounts.map(async (state) => {
+      const session = state.sessionId;
+      const target = props.other ? state.otherSchemas.entries[schema] : state;
+      if (!session || !target) return;
+      state.refreshingGroup = `${schema}\0${type}`;
+      try {
+        const rows = await api(`/sessions/${session}/objects?${query}`);
+        if (state.sessionId === session)
+          replaceObjectGroup(target, schema, type, rows);
+      } catch (error) {
+        if (state.sessionId !== session) return;
+        if (error.status === 410) emit('error', error, session);
+        else errors.value.set(type, error.message);
+      } finally {
+        state.refreshingGroup = null;
+      }
+    }),
+  );
+}
 function toggleGroup(key) {
   const groups = props.closedGroups;
   if (groups.has(key)) groups.delete(key);
@@ -23,29 +62,47 @@ function toggleGroup(key) {
     :key="group.type"
     class="object-group"
   >
-    <button
-      class="object-group-heading"
-      :aria-expanded="!closedGroups.has(`${schema.name}:${group.type}`)"
-      @click="toggleGroup(`${schema.name}:${group.type}`)"
+    <div class="object-group-row">
+      <button
+        class="object-group-heading"
+        :aria-expanded="!closedGroups.has(`${schema.name}:${group.type}`)"
+        @click="toggleGroup(`${schema.name}:${group.type}`)"
+      >
+        <Icon
+          :name="
+            closedGroups.has(`${schema.name}:${group.type}`)
+              ? 'ChevronRight'
+              : 'ChevronDown'
+          "
+          :size="12"
+        /><Icon
+          :name="icon(group.type)"
+          :size="14"
+        />
+        <span>{{ label(group.type) }}</span>
+        <small>{{ group.items.length }}</small>
+      </button>
+      <button
+        class="icon-button group-refresh"
+        :aria-label="refreshLabel(group.type)"
+        :title="refreshLabel(group.type)"
+        :disabled="busy"
+        @click="refresh(group.type)"
+      >
+        <Icon
+          name="RefreshCw"
+          :size="13"
+          :class="{ spinning: refreshing(group.type) }"
+        />
+      </button>
+    </div>
+    <p
+      v-if="errors.has(group.type)"
+      class="schema-message error-text"
+      role="alert"
     >
-      <Icon
-        :name="
-          closedGroups.has(`${schema.name}:${group.type}`)
-            ? 'ChevronRight'
-            : 'ChevronDown'
-        "
-        :size="12"
-      /><Icon
-        :name="icon(group.type)"
-        :size="14"
-      />
-      <span>{{
-        objectKinds[group.type]
-          ? t(objectKinds[group.type].labelKey)
-          : group.type
-      }}</span>
-      <small>{{ group.items.length }}</small>
-    </button>
+      {{ messageText(errors.get(group.type)) }}
+    </p>
     <div
       v-if="!closedGroups.has(`${schema.name}:${group.type}`)"
       class="object-items"

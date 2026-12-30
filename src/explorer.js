@@ -13,21 +13,51 @@ export const schemaBrowserBusy = (cache) =>
     Object.values(cache.entries).some((entry) => entry.loading));
 
 // Keep session references separate from the object sent to the server.
-export function mergeCatalogs(states, read = (state) => state.objects) {
+export function mergeCatalogs(states, read = (state) => state) {
   const schemas = new Map();
   const sources = new Map();
   const seen = new Set();
+  const emptyGroups = [];
+  function addSchema(schema, state) {
+    if (!schemas.has(schema)) schemas.set(schema, []);
+    const accounts = schemas.get(schema);
+    if (accounts.at(-1) !== state) accounts.push(state);
+  }
   for (const state of states) {
-    for (const object of read(state) ?? []) {
+    const target = read(state);
+    if (!target) continue;
+    for (const object of target.objects ?? []) {
       const { schema, type, name } = object;
+      addSchema(schema, state);
       const key = `${schema}\0${type}\0${name}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      if (!schemas.has(schema)) schemas.set(schema, state);
       sources.set(object, state);
     }
+    for (const group of target.emptyGroups?.values() ?? []) {
+      addSchema(group.schema, state);
+      emptyGroups.push(group);
+    }
   }
-  return { schemas, sources, objects: [...sources.keys()] };
+  return { schemas, sources, objects: [...sources.keys()], emptyGroups };
+}
+
+export function replaceObjectGroup(target, schema, type, rows) {
+  const matches = (item) => item.schema === schema && item.type === type;
+  // Older servers return the whole schema even with a type parameter.
+  const fresh = rows.filter(matches);
+  const previous = target.objects ?? [];
+  const index = previous.findIndex(matches);
+  const rest = previous.filter((item) => !matches(item));
+  const split = index < 0 ? rest.length : index;
+  target.objects = [...rest.slice(0, split), ...fresh, ...rest.slice(split)];
+  // Keep the refresh control available after the last object disappears.
+  const key = `${schema}\0${type}`;
+  if (fresh.length) target.emptyGroups?.delete(key);
+  else {
+    target.emptyGroups ??= new Map();
+    target.emptyGroups.set(key, { schema, type });
+  }
 }
 
 export const objectKinds = {
@@ -72,7 +102,7 @@ const defaultOracleTypes = [
 
 export function buildObjectTree(
   objects,
-  { databaseType = '', search = '', locale = 'cs' } = {},
+  { databaseType = '', search = '', locale = 'cs', emptyGroups = [] } = {},
 ) {
   const term = search.trim().toLocaleLowerCase(locale);
   const matches = (text) =>
@@ -83,6 +113,11 @@ export function buildObjectTree(
     if (!schemas.get(schema).has(type)) schemas.get(schema).set(type, []);
     return schemas.get(schema).get(type);
   };
+  for (const { schema, type } of emptyGroups) {
+    const label = objectKinds[type]?.labelKey;
+    if (matches(`${schema} ${type} ${label ? translate(locale, label) : ''}`))
+      group(schema, type);
+  }
   if (databaseType === 'oracle') {
     for (const schema of new Set(objects.map((object) => object.schema))) {
       for (const type of defaultOracleTypes) {

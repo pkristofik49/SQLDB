@@ -69,6 +69,45 @@ function value(page, name) {
   return page.getByRole('cell', { name, exact: true });
 }
 
+test('refresh reads only one group and keeps the tree open', async ({
+  page,
+}) => {
+  const workspace = await setup(page);
+  try {
+    const session = await connect(page, 'ALPHA');
+    const tree = page.locator('.database-tree');
+    const button = (name) => tree.getByRole('button', { name, exact: true });
+    const refresh = button('Obnovit Tabulky ve schématu main');
+    await expect(button('Tabulky 2')).toBeVisible();
+    const database = new DatabaseSync(workspace.profiles[0].filename);
+    try {
+      database.exec(
+        'CREATE TABLE extra(id INTEGER); CREATE VIEW v AS SELECT 1;',
+      );
+    } finally {
+      database.close();
+    }
+    const request = page.waitForResponse((response) =>
+      response
+        .url()
+        .endsWith(`/sessions/${session}/objects?schema=main&type=TABLE`),
+    );
+    await refresh.click();
+    const rows = await (await request).json();
+    expect(rows).toHaveLength(3);
+    await expect(button('Tabulky 3')).toHaveAttribute('aria-expanded', 'true');
+    await expect(button('extra')).toBeVisible();
+    await expect(button('v')).toHaveCount(0);
+    await button('Tabulky 3').click();
+    await refresh.focus();
+    await refresh.press('Enter');
+    await expect(refresh).toBeEnabled();
+    await expect(button('Tabulky 3')).toHaveAttribute('aria-expanded', 'false');
+  } finally {
+    await workspace.cleanup();
+  }
+});
+
 test('full export stays bound when another database runs SQL', async ({
   page,
 }) => {

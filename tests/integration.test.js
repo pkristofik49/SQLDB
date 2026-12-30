@@ -159,6 +159,9 @@ test('schema API validates names and sessions', async () => {
     'schema=',
     'schema=x&schema=y',
     'schema=' + 'x'.repeat(129),
+    'type=',
+    'type=TABLE&type=VIEW',
+    'type=' + 'x'.repeat(129),
   ]) {
     assert.equal(
       (await request(`/sessions/${sessionId}/objects?${query}`)).status,
@@ -186,6 +189,13 @@ test(
     'definitions',
   async () => {
     const catalog = await request(`/sessions/${sessionId}/objects`);
+    const tables = await request(
+      `/sessions/${sessionId}/objects?schema=main&type=TABLE`,
+    );
+    assert.deepEqual(
+      tables.data,
+      catalog.data.filter((o) => o.type === 'TABLE'),
+    );
     for (const type of ['TABLE', 'VIEW', 'INDEX', 'TRIGGER'])
       assert.ok(catalog.data.some((o) => o.type === type));
     const customers = catalog.data.find((o) => o.name === 'customers');

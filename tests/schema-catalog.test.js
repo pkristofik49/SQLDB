@@ -49,4 +49,7 @@ test('Postgres catalogs bind owners and retain all rows', async (context) => {
   assert.deepEqual(calls[2].values, ['Report & Co']);
   assert.ok(!calls[2].text.includes('Report & Co'));
   assert.ok(calls[2].text.includes('schema=COALESCE($1, current_schema())'));
+  await adapter.objects('Report & Co', 'TABLE');
+  assert.deepEqual(calls[3].values, ['Report & Co', 'TABLE']);
+  assert.ok(calls[3].text.includes('AND type=$2'));
 });

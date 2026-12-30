@@ -571,10 +571,21 @@ strong {
   margin-left: auto;
   margin-right: 8px;
 }
+.object-group-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding-right: 4px;
+}
+.object-group-row .group-refresh {
+  width: 24px;
+  height: 24px;
+}
 .object-group-heading {
   display: flex;
-  padding: 7px 15px 7px 20px;
-  width: 100%;
+  padding: 7px 0 7px 20px;
+  flex: 1;
+  min-width: 0;
   font-size: 0.8125rem;
   justify-content: flex-start;
   gap: 7px;
@@ -582,6 +593,11 @@ strong {
 }
 .object-group-heading:hover {
   color: var(--theme-ink-d5e3d8, #d5e3d8);
+}
+.object-group-heading > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 .object-group-heading > svg:nth-child(2) {
   color: var(--theme-ink-a4b3b0, #a4b3b0);

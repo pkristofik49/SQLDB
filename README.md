@@ -498,6 +498,10 @@ jen jednou. Pro jeho detail se použije první spojení v seznamu účtů, přes
 byl objekt nalezen. **Zobrazit data** otevře SQL záložku svázanou s tímto
 spojením. Hledání a **Obnovit objekty** platí pro všechny účty vybrané databáze.
 
+Ikona obnovení vedle počtu objektů načte z databáze jen vybranou kategorii
+daného schématu. Například u tabulek se aktualizuje jejich seznam a počet.
+Rozbalené větve a vyhledávací filtr zůstanou zachované.
+
 V Oracle a PostgreSQL je na konci jediná složka **Ostatní schémata** (**Other
 schemas**). Její rozbalení načte další dostupná schémata ze všech spojení a
 vynechá schémata už zobrazená výše. Teprve rozbalení konkrétního schématu načte

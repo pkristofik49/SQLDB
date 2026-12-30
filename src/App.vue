@@ -300,6 +300,7 @@ function isQueryBusy(id) {
 }
 function isConnectionBusy(id) {
   return (
+    !!databases.value.get(id)?.refreshingGroup ||
     databases.value.get(id)?.exporting ||
     tabs.value.some(
       (item) =>
@@ -739,6 +740,7 @@ async function refreshObjects(id = active.value?.id) {
     if (databases.value.get(id) !== state || state.sessionId !== session)
       return;
     state.objects = catalog;
+    state.emptyGroups = null;
     state.loaded = true;
     state.error = '';
     if (state.profile.type === 'oracle') {

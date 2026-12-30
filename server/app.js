@@ -173,7 +173,7 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     res.json(await sessions.call(req.params.id, 'schemas')),
   );
   app.get('/api/sessions/:id/objects', async (req, res) => {
-    const schema = req.query.schema;
+    const { schema, type } = req.query;
     if (
       schema !== undefined &&
       (typeof schema !== 'string' || !schema.trim() || schema.length > 128)
@@ -181,7 +181,14 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
       return res.status(400).json({
         error: translate('cs', 'error.invalidSchema'),
       });
-    res.json(await sessions.call(req.params.id, 'objects', schema));
+    if (
+      type !== undefined &&
+      (typeof type !== 'string' || !type.trim() || type.length > 128)
+    )
+      return res.status(400).json({
+        error: translate('cs', 'error.invalidObject'),
+      });
+    res.json(await sessions.call(req.params.id, 'objects', schema, type));
   });
   registerActivityHistory(app, sessions);
   app.post('/api/sessions/:id/details', async (req, res) => {

@@ -1,6 +1,13 @@
-export async function listOracleObjects(records, schema) {
+export async function listOracleObjects(records, schema, type) {
   const pageSize = 2000;
   const objects = [];
+  const binds = [];
+  const owner =
+    schema == null
+      ? "SYS_CONTEXT('USERENV','CURRENT_SCHEMA')"
+      : `:${binds.push(schema)}`;
+  const filter = type ? ` AND object_type=:${binds.push(type)}` : '';
+  const start = binds.length + 1;
   for (let offset = 0; ; offset += pageSize) {
     // ROW_NUMBER also works with older databases supported by Thick mode.
     // Array binds follow occurrence order, even with numeric placeholders.
@@ -12,17 +19,11 @@ export async function listOracleObjects(records, schema) {
         '        ROW_NUMBER() OVER (ORDER BY object_type, object_name) ' +
           'AS catalog_row',
         '      FROM all_objects',
-        (schema == null
-          ? "      WHERE owner=SYS_CONTEXT('USERENV','CURRENT_SCHEMA') AND "
-          : '      WHERE owner=:1 AND ') + 'subobject_name IS NULL',
-        (schema == null
-          ? '    ) WHERE catalog_row > :1 AND catalog_row <= :2'
-          : '    ) WHERE catalog_row > :2 AND catalog_row <= :3') +
+        `      WHERE owner=${owner}${filter} AND subobject_name IS NULL`,
+        `    ) WHERE catalog_row > :${start} AND catalog_row <= :${start + 1}` +
           ' ORDER BY catalog_row',
       ].join('\n'),
-      schema == null
-        ? [offset, offset + pageSize]
-        : [schema, offset, offset + pageSize],
+      [...binds, offset, offset + pageSize],
       pageSize,
     );
     objects.push(...page);

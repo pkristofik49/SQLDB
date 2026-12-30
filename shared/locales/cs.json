@@ -219,6 +219,7 @@
   "projects.invalidUrl": "Zadejte platný odkaz na JIRA s http:// nebo https:// bez přihlašovacích údajů.",
   "projects.invalidConnection": "Vybrané připojení není dostupné. Obnovte seznam připojení.",
   "explorer.refresh": "Obnovit objekty",
+  "explorer.refreshGroup": "Obnovit {group} ve schématu {schema}",
   "explorer.searchPlaceholder": "Hledat objekt…",
   "explorer.search": "Hledat databázový objekt",
   "explorer.noMatches": "Žádný objekt neodpovídá hledání.",

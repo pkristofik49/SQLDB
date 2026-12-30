@@ -324,12 +324,15 @@ export async function connectAdapter(profile, password, onActivity) {
     );
     return rows.map((row) => row.schema);
   }
-  async function objects(schema) {
+  async function objects(schema, type) {
     if (profile.type === 'sqlite')
       return records(
         "SELECT 'main' AS schema, name, upper(type) AS type FROM " +
-          "sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type, " +
-          'name',
+          "sqlite_schema WHERE name NOT LIKE 'sqlite_%'" +
+          (type ? ' AND upper(type)=?' : '') +
+          ' ORDER BY type, name',
+        type ? [type] : [],
+        Infinity,
       );
     if (profile.type === 'postgres')
       return records(
@@ -355,13 +358,14 @@ export async function connectAdapter(profile, password, onActivity) {
             'c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace ' +
             'WHERE NOT t.tgisinternal AND n.nspname NOT IN ' +
             "('pg_catalog','information_schema')",
-          ') catalog WHERE schema=COALESCE($1, current_schema())',
+          ') catalog WHERE schema=COALESCE($1, current_schema())' +
+            (type ? ' AND type=$2' : ''),
           'ORDER BY 1,3,2',
         ].join('\n'),
-        [schema ?? null],
+        type ? [schema ?? null, type] : [schema ?? null],
         Infinity,
       );
-    return listOracleObjects(records, schema);
+    return listOracleObjects(records, schema, type);
   }
 
   const getOracleCatalog = createOracleCatalog(records);
@@ -578,7 +582,7 @@ export async function connectAdapter(profile, password, onActivity) {
       }
     },
     schemas: () => oracleReadOnly(schemas),
-    objects: (schema) => oracleReadOnly(() => objects(schema)),
+    objects: (schema, type) => oracleReadOnly(() => objects(schema, type)),
     details: (...args) => oracleReadOnly(() => details(...args)),
     close: () => (profile.type === 'postgres' ? db.end() : db.close()),
   };

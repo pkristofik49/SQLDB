@@ -23,19 +23,20 @@ const catalog = computed(() =>
 );
 const tree = computed(() =>
   buildObjectTree(catalog.value.objects, {
+    emptyGroups: catalog.value.emptyGroups,
     databaseType: props.databaseType,
     search: props.search,
     locale: locale.value,
   }).map((schema) => ({
     ...schema,
-    state: catalog.value.schemas.get(schema.name),
+    accounts: catalog.value.schemas.get(schema.name),
   })),
 );
-function expanded({ name, state }) {
-  return state.schemaExpansion.get(name) ?? tree.value.length === 1;
+function expanded({ name, accounts }) {
+  return accounts[0].schemaExpansion.get(name) ?? tree.value.length === 1;
 }
 function toggleSchema(schema) {
-  schema.state.schemaExpansion.set(schema.name, !expanded(schema));
+  schema.accounts[0].schemaExpansion.set(schema.name, !expanded(schema));
 }
 </script>
 
@@ -86,10 +87,12 @@ function toggleSchema(schema) {
     <SchemaObjects
       v-if="expanded(schema)"
       :schema="schema"
-      :closed-groups="schema.state.closedGroups"
+      :closed-groups="schema.accounts[0].closedGroups"
+      :accounts="schema.accounts"
       :sources="catalog.sources"
       :selected="selected"
       :blocked="blocked"
+      @error="(error, session) => emit('error', error, session)"
       @select="(object, state) => emit('select', object, state)"
     />
   </div>

@@ -219,6 +219,7 @@
   "projects.invalidUrl": "Enter a valid HTTP or HTTPS JIRA link without credentials.",
   "projects.invalidConnection": "A selected connection is unavailable. Refresh the connection list.",
   "explorer.refresh": "Refresh objects",
+  "explorer.refreshGroup": "Refresh {group} in schema {schema}",
   "explorer.searchPlaceholder": "Find object…",
   "explorer.search": "Find database object",
   "explorer.noMatches": "No objects match your search.",
