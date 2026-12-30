@@ -3,7 +3,8 @@ import { onMounted, ref } from 'vue';
 import { t, messageText } from '../preferences';
 import { alignLines, comparisonKeys } from '../comparison';
 import { highlightSql } from '../sql-highlight';
-import { sequencePreview } from '../sequence-comparison';
+import { migrationScripts } from '../migrations';
+import MigrationScripts from './MigrationScripts.vue';
 import Icon from './AppIcon.vue';
 
 const props = defineProps({ row: Object, config: Object });
@@ -11,7 +12,7 @@ const emit = defineEmits(['close']);
 const dialog = ref(null);
 const selected = ref(0);
 const { row, config } = props;
-const preview = sequencePreview(row, config);
+const scripts = migrationScripts(row, config);
 const keys = ['target', 'source'];
 const sides = keys.map((key) => {
   const item = row[key];
@@ -59,13 +60,27 @@ function move(step) {
     pane.scrollTop = line.offsetTop - pane.clientHeight / 3;
   }
 }
-function sync(event, i) {
-  const other = dialog.value.querySelectorAll('.diff-scroll')[1 - i];
-  if (other && other.scrollTop !== event.target.scrollTop)
-    other.scrollTop = event.target.scrollTop;
+function sync(event) {
+  const pane = event.currentTarget;
+  for (const other of dialog.value.querySelectorAll('.diff-scroll')) {
+    if (pane === other) continue;
+    if (other.scrollTop !== pane.scrollTop) other.scrollTop = pane.scrollTop;
+    if (other.scrollLeft !== pane.scrollLeft)
+      other.scrollLeft = pane.scrollLeft;
+  }
+}
+function matchWidths() {
+  if (!dialog.value) return;
+  const code = [...dialog.value.querySelectorAll('.diff-code')];
+  if (code.length !== 2) return;
+  // Both scrollbars need the same range, even when one side has short lines.
+  const width = Math.max(...code.map((el) => el.scrollWidth));
+  for (const el of code) el.style.minWidth = width + 'px';
 }
 onMounted(() => {
   dialog.value.showModal();
+  matchWidths();
+  document.fonts.ready.then(matchWidths);
   move(0);
 });
 </script>
@@ -106,14 +121,6 @@ onMounted(() => {
         <Icon name="X" />
       </button>
     </header>
-    <details
-      v-if="preview"
-      class="sequence-preview"
-    >
-      <summary>{{ t('compare.sequence.preview') }}</summary>
-      <p>{{ t('compare.sequence.warning') }}</p>
-      <pre v-html="highlightSql(preview, config.engine, true)"></pre>
-    </details>
     <div class="diff-grid">
       <section
         v-for="({ key, item, html }, i) in sides"
@@ -134,7 +141,7 @@ onMounted(() => {
         <div
           v-else
           class="diff-scroll"
-          @scroll="sync($event, i)"
+          @scroll="sync"
         >
           <div class="diff-code">
             <div
@@ -156,5 +163,11 @@ onMounted(() => {
         </div>
       </section>
     </div>
+    <MigrationScripts
+      v-if="scripts"
+      :scripts="scripts"
+      :config="config"
+      :sequence="row.type === 'SEQUENCE'"
+    />
   </dialog>
 </template>

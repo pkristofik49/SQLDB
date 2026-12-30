@@ -702,11 +702,10 @@ PostgreSQL. Při použití cache se hodnoty mohou lišit od posledního vydanéh
 čísla. PostgreSQL může vrátit i `null`. Počáteční hodnota `start_value` v
 PostgreSQL se porovnává vždy. SQLDB nevolá `NEXTVAL`.
 
-V Oracle je ve výchozím stavu zapnutý také náhled **DROP a CREATE**. V detailu
-rozdílných sekvencí lze rozbalit návrh SQL pro cílovou sekvenci. Vypnuté
-parametry přebírá návrh z cíle. Náhled vyžaduje čitelné DDL obou sekvencí a
-žádné příkazy nespouští. Před případným ručním použitím zkontrolujte aktuální
-čítač, platné meze, závislosti a oprávnění.
+V Oracle je ve výchozím stavu zapnutý náhled **DROP a CREATE**. Vypnuté
+parametry přebírá návrh z upravované sekvence. Po vypnutí této volby se pro
+rozdílné sekvence navrhne `ALTER SEQUENCE`. Před případným ručním použitím
+zkontrolujte aktuální čítač, platné meze, závislosti a oprávnění.
 
 Volba **Formátovat před porovnáním** formátuje obě strany v prohlížeči a v
 detailu zobrazí upravené rozložení. Pokud formátovač nedokáže zachovat všechny
@@ -721,6 +720,27 @@ vidí objekt bez přístupu k definici, porovnání jej označí jako **Nelze
 porovnat**. Během porovnání lze přejít na jinou záložku. Zrušení zastaví
 načítání po aktuální dávce. Porovnání nemění databáze a nečte řádky
 porovnávaných tabulek.
+
+### Migrační skripty v detailu rozdílu
+
+Obě definice se posouvají společně vodorovně i svisle. Pod nimi je vlevo skript
+**Zdroj → Cíl**, který upravuje cíl podle zdroje, a vpravo **Cíl → Zdroj** pro
+opačný směr. Každý skript můžete samostatně zkopírovat. Kliknutím na záhlaví
+panel sbalíte. SQLDB příkazy nespouští.
+
+- U tabulek se navrhují změny sloupců, komentářů a rozpoznaných omezení. Nový
+  sloupec se přidává na konec. Případné přejmenování může vypadat jako přidání a
+  odebrání dvou různých sloupců.
+- U sekvencí, indexů a materializovaných pohledů závisí návrh na typu databáze a
+  dostupném DDL. V SQLite se podporují i pohledy a triggery. U objektů s
+  `CREATE OR REPLACE` se panel nezobrazuje.
+- Skripty vycházejí z metadat v okamžiku porovnání. U složitějších změn,
+  například odebrání nepojmenovaného omezení nebo změny typu v SQLite, panel
+  upozorní na nutnost ruční úpravy. Pro vytvoření chybějící tabulky použijte
+  režim **Definice (DDL)**.
+
+Před použitím ověřte schéma, závislosti, oprávnění a případné dopady na data.
+**Opačný skript neobnovuje smazaná data.**
 
 ## Prohlížeč relací (Session Browser)
 

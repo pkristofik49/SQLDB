@@ -10,6 +10,7 @@ import {
   relations,
 } from './comparison';
 import { t } from './preferences';
+import { supportsMigration } from './migrations';
 
 export const sides = ['source', 'target'];
 export const states = [
@@ -197,13 +198,10 @@ export function useComparison(props, emit) {
       if (data[i].error) object.error = data[i].error;
       else {
         const text = displayText(data[i], config, batch[0].type, schema);
-        if (
-          batch[0].type === 'SEQUENCE' &&
-          config.engine === 'oracle' &&
-          config.mode === 'definition' &&
-          config.sequence.recreate
-        )
-          object.sequenceDdl = data[i].definition;
+        // Keep the original metadata for SQL previews. The diff may omit
+        // physical clauses or contain formatted, non-executable text.
+        if (supportsMigration(batch[0].type, config.engine))
+          object.metadata = data[i];
         object.text = format ? format(text) : text;
         if (object.text == null) object.error = t('compare.formatError');
       }
@@ -270,6 +268,10 @@ export function useComparison(props, emit) {
               : compareText(target.text, source.text, config, row.type)
                 ? 'equal'
                 : 'different';
+          if (row.status !== 'different') {
+            delete source.metadata;
+            delete target.metadata;
+          }
         }
         i += batch.length;
       }

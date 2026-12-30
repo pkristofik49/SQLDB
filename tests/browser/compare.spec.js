@@ -41,10 +41,22 @@ test('compare schemas and individual objects across SQLite files', async ({
     const modal = page.getByRole('dialog');
     await expect(modal.locator('.source')).toContainText('specialty');
     await expect(modal.locator('.target')).toContainText('email');
+    await expect(modal.locator('.migrate-target pre')).toContainText(
+      'ADD COLUMN "specialty" TEXT;',
+    );
+    await expect(modal.locator('.migrate-source pre')).toContainText(
+      'DROP COLUMN "specialty";',
+    );
     await page.keyboard.press('Escape');
     await pane.locator('tr.missingTarget').click();
     await expect(modal.locator('.source')).toContainText('source_only');
     await expect(modal.locator('.target')).toContainText('není dostupný');
+    await expect(modal.locator('.migrate-target pre')).toContainText(
+      'CREATE TABLE "main"."source_only"',
+    );
+    await expect(modal.locator('.migrate-source pre')).toContainText(
+      'DROP TABLE "main"."source_only";',
+    );
     await page.keyboard.press('Escape');
     await pane.getByText('Změnit nastavení').click();
     await pane.getByText('Porovnat objekty').click();
@@ -166,6 +178,9 @@ END;`,
             changed ? '  TOTAL NUMBER(12,2),' : '  TOTAL NUMBER(8,2),',
             ...(changed ? ['  TAX NUMBER(8,2),'] : []),
             '  DATA CLOB, RESPONSE_DATA CLOB,',
+            "  NOTE VARCHAR2(300) DEFAULT '" +
+              'a'.repeat(changed ? 250 : 100) +
+              "',",
             '  CREATED_AT DATE DEFAULT SYSDATE,',
             constraints.join(',\n'),
             schema === 'PROD'
@@ -215,11 +230,14 @@ test('sequence rules affect matching, detail and preview', async ({ page }) => {
   await different.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('.source')).not.toContainText('MINVALUE');
-  await dialog.locator('.sequence-preview summary').click();
-  await expect(dialog.locator('pre')).toContainText(
+  await expect(dialog.locator('.migrate-target pre')).toContainText(
     'DROP SEQUENCE "PROD"."SEQ_CACHE";',
   );
-  await expect(dialog.locator('pre')).toContainText('CACHE 50');
+  await expect(dialog.locator('.migrate-target pre')).toContainText('CACHE 50');
+  await expect(dialog.locator('.migrate-source pre')).toContainText(
+    'DROP SEQUENCE "DEV"."SEQ_CACHE";',
+  );
+  await expect(dialog.locator('.migrate-source pre')).toContainText('CACHE 20');
   await page.keyboard.press('Escape');
   await edit.click();
   await current.check();
@@ -228,7 +246,12 @@ test('sequence rules affect matching, detail and preview', async ({ page }) => {
   await expect(different).toHaveCount(2);
   await different.filter({ hasText: 'SEQ_COUNTER' }).click();
   await expect(dialog.locator('.source')).toContainText('START WITH 200');
-  await expect(dialog.locator('.sequence-preview')).toHaveCount(0);
+  await expect(dialog.locator('.migrate-target pre')).toContainText(
+    'ALTER SEQUENCE "PROD"."SEQ_COUNTER" RESTART START WITH 200;',
+  );
+  await expect(dialog.locator('.migrate-source pre')).toContainText(
+    'ALTER SEQUENCE "DEV"."SEQ_COUNTER" RESTART START WITH 100;',
+  );
   await page.keyboard.press('Escape');
   await edit.click();
   await current.uncheck();
@@ -315,6 +338,7 @@ test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
   await submit.click();
   await pane.locator('tr.different').click();
   const changed = page.locator('.compare-diff .source .changed');
+  await expect(page.locator('.compare-diff .migration')).toHaveCount(0);
   await expect(changed).toHaveCount(1);
   await expect(changed).toContainText("'abc'");
   await page.keyboard.press('Escape');
@@ -364,6 +388,41 @@ test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
   await expect(modal.locator('.source .changed').first()).toContainText('12,2');
   await expect(modal.locator('.target')).toContainText('NO INMEMORY');
   await expect(modal.locator('.source')).not.toContainText('STORE AS');
+  const leftSql = modal.locator('.migrate-target pre');
+  const rightSql = modal.locator('.migrate-source pre');
+  await expect(leftSql).toContainText(
+    'ALTER TABLE "PROD"."INVOICES" ADD ("TAX" NUMBER(8,2));',
+  );
+  await expect(rightSql).toContainText(
+    'ALTER TABLE "DEV"."INVOICES" DROP COLUMN "TAX";',
+  );
+  await expect(leftSql).toContainText('MODIFY ("TOTAL" NUMBER(12,2))');
+  await expect(rightSql).toContainText('MODIFY ("TOTAL" NUMBER(8,2))');
+  await expect(modal.locator('.migrate-target')).toContainText(
+    'Pořadí sloupců zůstane odlišné',
+  );
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (value) => {
+      window.copied = value;
+    };
+  });
+  await modal.locator('.migrate-target button').click();
+  expect(await page.evaluate(() => window.copied)).toBe(
+    await leftSql.textContent(),
+  );
+  await modal.locator('.migration-bar').click();
+  await expect(leftSql).toBeHidden();
+  await modal.locator('.migration-bar').click();
+  await expect(rightSql).toBeVisible();
+  const left = modal.locator('.target .diff-scroll');
+  const right = modal.locator('.source .diff-scroll');
+  const offset = (pane) => pane.evaluate((el) => el.scrollLeft);
+  await right.evaluate((el) => (el.scrollLeft = 800));
+  await expect.poll(() => offset(left)).toBe(800);
+  await left.evaluate((el) => (el.scrollLeft = 120));
+  await expect.poll(() => offset(right)).toBe(120);
+  await right.evaluate((el) => (el.scrollLeft = 0));
+  await expect.poll(() => offset(left)).toBe(0);
   await expect(
     modal
       .locator('.changed')

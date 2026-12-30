@@ -253,7 +253,7 @@ export function comparisonKeys(
   return lines.map((tokens) => tokens.join('|'));
 }
 
-function comparisonKey(text, schema, settings, type) {
+export function comparisonKey(text, schema, settings, type) {
   const lines = comparisonKeys(text, settings.engine, schema, settings, type);
   return settings.ignoreSpace
     ? lines.filter(Boolean).join('|')

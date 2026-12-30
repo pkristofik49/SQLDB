@@ -522,7 +522,10 @@ test('Oracle preview keeps ignored target values and quotes names', () => {
   );
   assert.match(preview({ compareMin: true }), /MINVALUE 3 START WITH 9/);
   assert.match(preview({ compareCurrent: true }), /MINVALUE 1 START WITH 100/);
-  assert.equal(preview({ recreate: false }), null);
+  assert.equal(
+    preview({ recreate: false }),
+    'ALTER SEQUENCE "PROD"."S""2" CACHE 30;',
+  );
   row.source.sequenceDdl += ' DROP SEQUENCE DEV.S;';
   assert.equal(preview({}), null);
 });

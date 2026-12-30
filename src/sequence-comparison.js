@@ -53,7 +53,6 @@ export function sequencePreview(row, config) {
   if (
     row.type !== 'SEQUENCE' ||
     row.status !== 'different' ||
-    !config.sequence?.recreate ||
     !row.source?.sequenceDdl ||
     !row.target?.sequenceDdl
   )
@@ -61,12 +60,33 @@ export function sequencePreview(row, config) {
   const text = row.source.sequenceDdl;
   const source = parseSequence(text);
   const target = parseSequence(row.target.sequenceDdl);
-  if (!source || !target || !source.parts.compareCurrent) return null;
+  if (!source || !target) return null;
+  const quote = (value) => '"' + value.replaceAll('"', '""') + '"';
+  const name = quote(config.target.schema) + '.' + quote(row.target.name);
+  if (!config.sequence.recreate) {
+    const options = { ...config.sequence, compareCurrent: false };
+    const clauses = (sql, parsed) =>
+      rewrite(sql, parsed, options)
+        .slice(parsed.nameEnd)
+        .replace(/;\s*$/, '')
+        .trim();
+    const changes = [];
+    const tail = clauses(text, source);
+    if (tail && tail !== clauses(row.target.sequenceDdl, target))
+      changes.push('ALTER SEQUENCE ' + name + ' ' + tail + ';');
+    const start = source.parts.compareCurrent?.clause;
+    if (
+      config.sequence.compareCurrent &&
+      start &&
+      start !== target.parts.compareCurrent?.clause
+    )
+      changes.push('ALTER SEQUENCE ' + name + ' RESTART ' + start + ';');
+    return changes.join('\n') || null;
+  }
+  if (!source.parts.compareCurrent) return null;
   if (!config.sequence.compareMin && !source.parts.compareMin) return null;
   const tail = rewrite(text, source, config.sequence, target);
   if (!tail) return null;
-  const quote = (value) => '"' + value.replaceAll('"', '""') + '"';
-  const name = quote(config.target.schema) + '.' + quote(row.target.name);
   return [
     'DROP SEQUENCE ' + name + ';',
     'CREATE SEQUENCE ' + name + tail.trimEnd().replace(/;$/, '') + ';',
