@@ -1,7 +1,7 @@
 <script setup>
 import SlideBranch from './SlideBranch.vue';
 import { ref, computed } from 'vue';
-import { t } from '../preferences';
+import { locale, t } from '../preferences';
 import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
 import AccountActions from './AccountActions.vue';
@@ -11,6 +11,7 @@ import {
   databaseFolders,
   databaseNames,
   liveConnectionIds,
+  userLabel,
 } from '../connection-tree';
 const props = defineProps({
   groups: Array,
@@ -40,7 +41,9 @@ const emit = defineEmits([
   'add-database',
   'move-database',
 ]);
-const tree = computed(() => databaseFolders(props.folders, props.groups));
+const tree = computed(() =>
+  databaseFolders(props.folders, props.groups, locale.value),
+);
 const collapsed = ref(new Set());
 const draggedId = ref(''),
   dropTarget = ref('');
@@ -92,9 +95,6 @@ function toggle(id) {
   const next = new Set(collapsed.value);
   next.has(id) ? next.delete(id) : next.add(id);
   collapsed.value = next;
-}
-function userLabel(user) {
-  return user.hierarchical ? user.userLabel : user.name;
 }
 function userDescription(user) {
   const account = user.username || t('common.localDatabase');

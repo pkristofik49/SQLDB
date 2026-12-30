@@ -6,7 +6,11 @@ import { join } from 'node:path';
 import { createStore } from '../server/store.js';
 import { createApp } from '../server/app.js';
 import { connectionTarget } from '../src/workspace.js';
-import { databaseFolders } from '../src/connection-tree.js';
+import {
+  connectionTree,
+  databaseFolders,
+  userLabel,
+} from '../src/connection-tree.js';
 
 const oracle = {
   name: 'Production',
@@ -127,6 +131,48 @@ test('folder API does not disconnect live profiles', async (context) => {
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('sidebar sorts each level by the displayed name', () => {
+  const db = { id: 'db', name: 'SLUNO', groupId: 'f' };
+  const catalog = [
+    db,
+    { id: 'a', name: 'ahold', groupId: 'f' },
+    { id: 'b', name: 'Chrudim' },
+    { id: 'c', name: 'Hradec' },
+  ];
+  const accounts = [
+    {
+      id: 'u',
+      databaseId: 'db',
+      name: 'Alpha',
+      hierarchical: true,
+      userLabel: 'Zdeněk',
+    },
+    { id: 'v', databaseId: 'db', name: 'adam' },
+    ...['itfs4_own', 'itffos_own', 'GCEN_OWN'].map((proxySchema) => ({
+      id: proxySchema,
+      proxySchema,
+      parentUserId: 'u',
+    })),
+  ];
+  const groups = connectionTree(catalog, accounts);
+  const folders = [{ id: 'f' }];
+  const [folder, other] = databaseFolders(folders, groups, 'cs');
+  const names = (group) => group.databases.map((d) => d.name);
+  assert.deepEqual(names(folder), ['ahold', 'SLUNO']);
+  const { users } = folder.databases[1];
+  assert.deepEqual(users.map(userLabel), ['adam', 'Zdeněk']);
+  assert.deepEqual(
+    users[1].proxies.map((p) => p.proxySchema),
+    ['GCEN_OWN', 'itffos_own', 'itfs4_own'],
+  );
+  assert.deepEqual(names(other), ['Hradec', 'Chrudim']);
+  assert.deepEqual(names(databaseFolders(folders, groups, 'en')[1]), [
+    'Chrudim',
+    'Hradec',
+  ]);
+  assert.equal(groups[0].users[0].proxies[0].proxySchema, 'itfs4_own');
 });
 
 test('folder tree keeps empty groups and unassigned databases', () => {

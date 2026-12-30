@@ -59,7 +59,29 @@ export function liveConnectionIds(database, states) {
     .filter((id) => states.get(id)?.sessionId);
 }
 
-export function databaseFolders(folders, databases) {
+export function userLabel(user) {
+  return user.hierarchical ? user.userLabel : user.name;
+}
+
+export function databaseFolders(folders, groups, locale = 'cs') {
+  const { compare } = new Intl.Collator(locale, {
+    sensitivity: 'accent',
+    numeric: true,
+  });
+  // Sort the sidebar without changing the active explorer or saved order.
+  const databases = groups
+    .map((db) => ({
+      ...db,
+      users: (db.users ?? [])
+        .map((user) => ({
+          ...user,
+          proxies: [...user.proxies].sort((a, b) =>
+            compare(a.proxySchema, b.proxySchema),
+          ),
+        }))
+        .sort((a, b) => compare(userLabel(a), userLabel(b))),
+    }))
+    .sort((a, b) => compare(a.name, b.name));
   const known = new Set(folders.map((folder) => folder.id));
   return [
     ...folders.map((folder) => ({

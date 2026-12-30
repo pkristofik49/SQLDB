@@ -42,7 +42,7 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
     database = await readTree();
     expect(database.users).toHaveLength(0);
     const group = page.locator(`[data-database-id="${database.id}"]`);
-    for (const username of ['GATEWAY', 'READER']) {
+    for (const username of ['READER', 'GATEWAY']) {
       await group
         .getByRole('button', {
           name: `Přidat uživatele do ${name}`,
@@ -88,6 +88,12 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
       group.locator('.proxy-connections .connection-select'),
     ).toHaveCount(2);
     await expectAlignedAccounts(group);
+    await expect(group.locator('.connection-label')).toHaveText([
+      'GATEWAY',
+      'GATEWAY[HR]',
+      'GATEWAY[SALES]',
+      'READER',
+    ]);
     await page.screenshot({
       path: 'test-results/connection-hierarchy.png',
       fullPage: true,
@@ -239,10 +245,10 @@ test('Oracle user dialog creates and updates proxy schemas', async ({
       await prompt.accept();
     });
     await save.click();
-    await expect(rows).toHaveText(['GATEWAY[SALES]', 'GATEWAY[REPORTS]']);
+    await expect(rows).toHaveText(['GATEWAY[REPORTS]', 'GATEWAY[SALES]']);
     await page.reload();
     await edit.click();
-    await expect(schemas).toHaveValue('SALES\nREPORTS');
+    await expect(schemas).toHaveValue('REPORTS\nSALES');
     await expect(auto).not.toBeChecked();
     await expect(readOnly).not.toBeChecked();
     const accounts = await (await page.request.get('/api/connections')).json();
