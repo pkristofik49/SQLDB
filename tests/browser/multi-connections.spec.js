@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -430,6 +431,53 @@ test('cancelling one database leaves the other connection usable', async ({
   } finally {
     release();
     await page.unrouteAll({ behavior: 'wait' });
+    await workspace.cleanup();
+  }
+});
+
+test('UUID drafts keep the original project and connection', async ({
+  page,
+}) => {
+  const workspace = await setup(page);
+  try {
+    const [alpha] = workspace.profiles;
+    const user = randomUUID();
+    const project = randomUUID();
+    await page.route('**/api/legacy-ids', (route) =>
+      route.fulfill({
+        json: [
+          { entity: 'connections', old_id: user, new_id: Number(alpha.id) },
+          { entity: 'projects', old_id: project, new_id: 7 },
+        ],
+      }),
+    );
+    await page.route('**/api/projects', (route) =>
+      route.fulfill({
+        json: [{ id: '7', name: 'Migrated', connectionIds: [alpha.id] }],
+      }),
+    );
+    await connect(page, 'ALPHA');
+    await page.locator('.code-input').fill('SELECT 42;');
+    await page.evaluate(
+      ({ user, project, id }) => {
+        const tab = JSON.parse(localStorage.getItem('sqldb-tabs')).find(
+          (item) => item.connectionId === id,
+        );
+        tab.connectionId = user;
+        tab.projectId = project;
+        localStorage.setItem('sqldb-tabs', JSON.stringify([tab]));
+        localStorage.setItem('sqldb-current-tab', '0');
+      },
+      { user, project, id: alpha.id },
+    );
+    await page.reload();
+    await expect(page.locator('.project-tabs [aria-selected=true]')).toHaveText(
+      'Migrated',
+    );
+    await expect(page.locator('.worksheet-binding')).toContainText('ALPHA');
+    await expect(page.locator('.code-input')).toHaveValue('SELECT 42;');
+    await expect(page.locator('.run-button')).toBeEnabled();
+  } finally {
     await workspace.cleanup();
   }
 });

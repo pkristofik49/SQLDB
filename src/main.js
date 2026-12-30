@@ -7,6 +7,7 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import '@fontsource/ibm-plex-mono/600.css';
 import App from './App.vue';
+import { prepareWorkspace } from './migrate-workspace.js';
 import './style.css';
 import './themes.css';
 import './activity.css';
@@ -18,7 +19,7 @@ registerSW({
     window.dispatchEvent(new Event('sqldb-update'));
   },
 });
-createApp(App).mount('#app');
+prepareWorkspace().then(() => createApp(App).mount('#app'));
 import './workspace.css';
 import './connections.css';
 import './splitters.css';

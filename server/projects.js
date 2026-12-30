@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { hierarchyError } from './connection-hierarchy.js';
 import { checkDirectory } from './project-directory.js';
 
@@ -29,23 +28,7 @@ function validate(input) {
   return { name, patch, jiraUrl, connectionIds: [...new Set(ids)] };
 }
 
-export function createProjects(db) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS projects (
-      id TEXT PRIMARY KEY, name TEXT NOT NULL,
-      jiraUrl TEXT NOT NULL, patch TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS project_connections (
-      projectId TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-      connectionId TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
-      PRIMARY KEY (projectId, connectionId)
-    );
-  `);
-  const columns = db.prepare('PRAGMA table_info(projects)').all();
-  if (!columns.some((column) => column.name === 'directory'))
-    db.exec(
-      "ALTER TABLE projects ADD COLUMN directory TEXT NOT NULL DEFAULT ''",
-    );
+export function createProjects(db, connectionKey) {
   const find = db.prepare('SELECT id,directory FROM projects WHERE id=?');
   const connection = db.prepare('SELECT id FROM connections WHERE id=?');
   const link = db.prepare('INSERT INTO project_connections VALUES (?, ?)');
@@ -59,19 +42,20 @@ export function createProjects(db) {
       const projects = db
         .prepare('SELECT * FROM projects ORDER BY rowid DESC')
         .all()
-        .map((row) => ({ ...row, connectionIds: [] }));
+        .map((row) => ({ ...row, id: String(row.id), connectionIds: [] }));
       const byId = new Map(projects.map((item) => [item.id, item]));
-      const links = db.prepare(
-        'SELECT * FROM project_connections ORDER BY rowid',
-      );
+      const links = db.prepare(`
+        SELECT p.projectId, coalesce(c.alias, CAST(c.id AS TEXT)) connectionId
+        FROM project_connections p JOIN connections c ON c.id=p.connectionId
+        ORDER BY p.rowid
+      `);
       for (const row of links.iterate())
-        byId.get(row.projectId).connectionIds.push(row.connectionId);
+        byId.get(String(row.projectId)).connectionIds.push(row.connectionId);
       return projects;
     },
     saveProject(input, projectId) {
       const data = validate(input);
-      const id = projectId ?? randomUUID();
-      const previous = projectId ? find.get(id) : null;
+      const previous = projectId ? find.get(projectId) : null;
       if (projectId && !previous)
         throw hierarchyError('projects.notFound', 404);
       const directory = field(
@@ -85,17 +69,28 @@ export function createProjects(db) {
           : directory;
       db.exec('BEGIN IMMEDIATE');
       try {
-        db.prepare(
-          `
+        const row = db
+          .prepare(
+            `
           INSERT INTO projects (id, name, jiraUrl, patch, directory)
           VALUES (?, ?, ?, ?, ?)
           ON CONFLICT(id) DO UPDATE SET name=excluded.name,
             jiraUrl=excluded.jiraUrl, patch=excluded.patch,
             directory=excluded.directory
+          RETURNING id
         `,
-        ).run(id, data.name, data.jiraUrl, data.patch, data.directory);
+          )
+          .get(
+            projectId ?? null,
+            data.name,
+            data.jiraUrl,
+            data.patch,
+            data.directory,
+          );
+        const id = String(row.id);
         db.prepare('DELETE FROM project_connections WHERE projectId=?').run(id);
-        for (const key of data.connectionIds) {
+        for (const account of data.connectionIds) {
+          const key = connectionKey(account);
           if (!connection.get(key))
             throw hierarchyError('projects.invalidConnection');
           link.run(id, key);

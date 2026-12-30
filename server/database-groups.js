@@ -1,14 +1,14 @@
-import { randomUUID } from 'node:crypto';
 import { hierarchyError } from './connection-hierarchy.js';
 
 export function createDatabaseGroups(db, hierarchy) {
-  db.exec(
-    'CREATE TABLE IF NOT EXISTS database_groups ' +
-      '(id TEXT PRIMARY KEY, name TEXT NOT NULL)',
-  );
   const listGroups = () =>
-    db.prepare('SELECT id,name FROM database_groups ORDER BY rowid').all();
+    db
+      .prepare(
+        'SELECT CAST(id AS TEXT) id,name FROM database_groups ORDER BY rowid',
+      )
+      .all();
   const get = (id) =>
+    /^[1-9]\d*$/.test(id) &&
     db.prepare('SELECT id,name FROM database_groups WHERE id=?').get(id);
   function validateGroupId(value) {
     if (value === undefined || value === null || value === '') return null;
@@ -19,7 +19,7 @@ export function createDatabaseGroups(db, hierarchy) {
   return {
     listGroups,
     validateGroupId,
-    saveGroup(input, id = randomUUID(), updating = false) {
+    saveGroup(input, id, updating = false) {
       if (updating && !get(id)) throw hierarchyError('groups.notFound', 404);
       const name = typeof input.name === 'string' ? input.name.trim() : '';
       if (!name || name.length > 80) throw hierarchyError('groups.invalidName');
@@ -31,11 +31,13 @@ export function createDatabaseGroups(db, hierarchy) {
         )
       )
         throw hierarchyError('groups.duplicate');
-      db.prepare(
-        'INSERT INTO database_groups VALUES (?,?) ON CONFLICT(id) ' +
-          'DO UPDATE SET name=excluded.name',
-      ).run(id, name);
-      return { group: { id, name }, affectedIds: [] };
+      const row = db
+        .prepare(
+          'INSERT INTO database_groups VALUES (?,?) ON CONFLICT(id) ' +
+            'DO UPDATE SET name=excluded.name RETURNING id',
+        )
+        .get(id ?? null, name);
+      return { group: { id: String(row.id), name }, affectedIds: [] };
     },
     moveDatabase(id, groupId) {
       const database = hierarchy.database(id);

@@ -13,7 +13,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createStore, validateProfile } from '../server/store.js';
 import { createApp } from '../server/app.js';
 
-const profile = (id = 'profile') =>
+const profile = (id = '1') =>
   validateProfile(
     {
       name: 'Saved Oracle',
@@ -94,12 +94,12 @@ test(
       );
       db.prepare('INSERT INTO connections VALUES (?,?)').run(
         'profile',
-        JSON.stringify(profile()),
+        JSON.stringify(profile('profile')),
       );
       db.close();
       store = createStore(dir);
-      assert.equal(store.get('profile').name, 'Saved Oracle');
-      assert.equal(store.get('profile').hasSavedPassword, false);
+      assert.equal(store.get('1').name, 'Saved Oracle');
+      assert.equal(store.get('1').hasSavedPassword, false);
       store.save(profile(), { savePassword: true, password: secret });
       assert.throws(
         () =>
@@ -109,18 +109,18 @@ test(
           ),
         /heslo/,
       );
-      assert.equal(store.get('profile').host, 'localhost');
+      assert.equal(store.get('1').host, 'localhost');
       store.save({ ...profile(), host: 'another-host' });
-      assert.equal(store.getPassword('profile'), undefined);
+      assert.equal(store.getPassword('1'), undefined);
       store.save(profile(), { savePassword: true, password: secret });
       store.save(
         validateProfile(
           { name: 'Now SQLite', type: 'sqlite', filename: 'local.sqlite' },
-          'profile',
+          '1',
         ),
         { savePassword: true, password: secret },
       );
-      assert.equal(store.get('profile').hasSavedPassword, false);
+      assert.equal(store.get('1').hasSavedPassword, false);
     } finally {
       store?.close();
       rmSync(dir, { recursive: true, force: true });
@@ -139,18 +139,18 @@ test(
       store = createStore(dir);
       store.save(profile(), { savePassword: true, password: secret });
       renameSync(join(dir, 'credentials.key'), join(dir, 'original.key'));
-      assert.throws(() => store.getPassword('profile'), /credentials.key/);
+      assert.throws(() => store.getPassword('1'), /credentials.key/);
       assert.throws(
         () =>
-          store.save(profile('second'), {
+          store.save(profile('2'), {
             savePassword: true,
             password: 'new',
           }),
         /credentials.key/,
       );
-      assert.equal(store.get('second'), null);
+      assert.equal(store.get('2'), null);
       renameSync(join(dir, 'original.key'), join(dir, 'credentials.key'));
-      assert.equal(store.getPassword('profile'), secret);
+      assert.equal(store.getPassword('1'), secret);
     } finally {
       store?.close();
       rmSync(dir, { recursive: true, force: true });

@@ -242,8 +242,19 @@ potvrzení. Smazáním odeberete ze SQLDB příslušnou konfiguraci včetně pod
 přístupů, proxy schémat a uložených hesel. Databáze, soubory SQLite i účty na
 databázovém serveru zůstanou zachované.
 
-Dosavadní profily se při prvním spuštění automaticky seskupí podle stejných
-parametrů spojení. Jejich ID, SQL vazby a šifrovaná hesla zůstávají zachovaná.
+Složky, databáze, přístupy, projekty a historie mají v SQLite vlastní číselné
+řady (`INTEGER PRIMARY KEY AUTOINCREMENT`). Nastavení se dál identifikují
+názvem. API předává ID jako řetězce a pro ukázkový profil zachovává alias
+`demo-sqlite`.
+
+Při prvním spuštění nad databází s UUID server vytvoří konzistentní zálohu
+`data/sqldb-before-ids-<čas>.sqlite`. V jedné transakci převede ID a vazby,
+znovu zašifruje hesla s novými ID a ověří integritu. Při chybě změny vrátí. Pro
+případ obnovy uchovejte také původní `credentials.key`. Po aktualizaci znovu
+načtěte všechna okna SQLDB. Prohlížeč využije mapování starých ID spojení a
+projektů z `legacy_ids` pro rozepsané dotazy, pořadí záložek a nastavení DDL.
+SQL texty se při tom nemění.
+
 Parametry databází jsou v tabulce `databases`, přístupy a vztahy k uživatelům v
 `connections`. Starší API `/api/connections` nadále vrací jednotlivé
 připojitelné profily. Strom a společné parametry spravuje `/api/databases`,

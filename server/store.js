@@ -2,7 +2,7 @@ import { translate } from '../shared/i18n.js';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { prepareStore } from './store-schema.js';
 import { createCredentialVault, sameCredentialTarget } from './credentials.js';
 import { validTnsAlias } from '../shared/oracle-settings.js';
 import { createDatabaseGroups } from './database-groups.js';
@@ -20,31 +20,18 @@ export const dataDir = resolve(process.env.SQLDB_DATA_DIR || 'data');
 export function createStore(directory = dataDir) {
   mkdirSync(directory, { recursive: true });
   const db = new DatabaseSync(resolve(directory, 'sqldb.sqlite'));
-  db.exec(
-    [
-      'PRAGMA journal_mode=WAL;',
-      '    PRAGMA foreign_keys=ON;',
-      '    CREATE TABLE IF NOT EXISTS connections (id TEXT PRIMARY ' +
-        'KEY, profile TEXT NOT NULL);',
-      '    CREATE TABLE IF NOT EXISTS credentials (connection_id ' +
-        'TEXT PRIMARY KEY REFERENCES connections(id) ON DELETE ' +
-        'CASCADE, encrypted TEXT NOT NULL);',
-      '    CREATE TABLE IF NOT EXISTS history (',
-      '      id TEXT PRIMARY KEY, connection_id TEXT, ' +
-        'connection_name TEXT, sql TEXT,',
-      '      status TEXT, duration REAL, row_count INTEGER, error ' +
-        'TEXT, created_at TEXT',
-      '    );',
-    ].join('\n'),
-  );
   const vault = createCredentialVault(directory);
-  const hierarchy = createConnectionHierarchy(db);
+  let hierarchy;
+  try {
+    prepareStore(db, directory, vault);
+    hierarchy = createConnectionHierarchy(db);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  const { connectionKey, writeConnection } = hierarchy;
   const groups = createDatabaseGroups(db, hierarchy);
-  const publicProfile = (row) =>
-    row ? hierarchy.resolve(JSON.parse(row.profile)) : null;
-  const selectProfiles = 'SELECT c.profile FROM connections c';
-  const get = (id) =>
-    publicProfile(db.prepare(`${selectProfiles} WHERE c.id=?`).get(id));
+  const get = (id) => hierarchy.resolve(hierarchy.raw(id));
   function applyProxyChanges(user, changes) {
     if (user.type !== 'oracle') throw hierarchyError('hierarchy.oracleOnly');
     const { add, remove } = changes ?? {};
@@ -60,17 +47,17 @@ export function createStore(directory = dataDir) {
   }
   const store = {
     ...groups,
-    ...createProjects(db),
+    ...createProjects(db, connectionKey),
     ...createSettings(db),
-    list: () =>
-      db.prepare(`${selectProfiles} ORDER BY c.rowid`).all().map(publicProfile),
+    list: () => hierarchy.allUsers().map(hierarchy.resolve),
     get,
+    legacyIds: () => db.prepare('SELECT * FROM legacy_ids').all(),
     getPassword(id) {
-      id = get(id)?.credentialId ?? id;
+      const key = connectionKey(get(id)?.credentialId ?? id);
       const row = db
         .prepare('SELECT encrypted FROM credentials WHERE connection_id=?')
-        .get(id);
-      return row ? vault.decrypt(id, row.encrypted) : undefined;
+        .get(key);
+      return row ? vault.decrypt(String(key), row.encrypted) : undefined;
     },
     save(profile, { savePassword, password } = {}, proxyChanges) {
       if (hierarchy.raw(profile.id)?.parentUserId)
@@ -89,16 +76,6 @@ export function createStore(directory = dataDir) {
         error.status = 400;
         throw error;
       }
-      const encrypted =
-        profile.type !== 'sqlite' &&
-        savePassword === true &&
-        password !== undefined
-          ? vault.encrypt(
-              profile.id,
-              password,
-              !db.prepare('SELECT 1 FROM credentials LIMIT 1').get(),
-            )
-          : null;
       // Secret fields never belong to the public connection JSON.
       const {
         password: ignoredPassword,
@@ -108,30 +85,32 @@ export function createStore(directory = dataDir) {
       } = profile;
       // A new SQLite file and its first access share the parent transaction.
       db.exec('SAVEPOINT save_connection');
+      let attached;
       try {
-        const attached = hierarchy.attach(safeProfile);
-        db.prepare(
-          'INSERT INTO connections VALUES (?, ?) ON CONFLICT(id) DO ' +
-            'UPDATE SET profile=excluded.profile',
-        ).run(profile.id, JSON.stringify(attached));
-        for (const id of hierarchy.relatedIds(profile.id)) {
+        attached = writeConnection(hierarchy.attach(safeProfile));
+        const key = connectionKey(attached.id);
+        for (const id of hierarchy.relatedIds(attached.id)) {
           const child = hierarchy.raw(id);
-          if (!child.parentUserId) continue;
-          db.prepare('UPDATE connections SET profile=? WHERE id=?').run(
-            JSON.stringify({ ...child, databaseId: attached.databaseId }),
-            id,
-          );
+          if (child.parentUserId)
+            writeConnection({ ...child, databaseId: attached.databaseId });
         }
-        if (remove)
-          db.prepare('DELETE FROM credentials WHERE connection_id=?').run(
-            profile.id,
+        if (
+          attached.type !== 'sqlite' &&
+          savePassword &&
+          password !== undefined
+        ) {
+          const encrypted = vault.encrypt(
+            String(key),
+            password,
+            !db.prepare('SELECT 1 FROM credentials LIMIT 1').get(),
           );
-        if (encrypted !== null)
           db.prepare(
             'INSERT INTO credentials VALUES (?, ?) ON ' +
               'CONFLICT(connection_id) DO UPDATE SET ' +
               'encrypted=excluded.encrypted',
-          ).run(profile.id, encrypted);
+          ).run(key, encrypted);
+        } else if (remove)
+          db.prepare('DELETE FROM credentials WHERE connection_id=?').run(key);
         if (proxyChanges !== undefined)
           applyProxyChanges(attached, proxyChanges);
         db.exec('RELEASE save_connection');
@@ -139,13 +118,15 @@ export function createStore(directory = dataDir) {
         db.exec('ROLLBACK TO save_connection; RELEASE save_connection');
         throw error;
       }
-      return get(profile.id);
+      return get(attached.id);
     },
     remove(id) {
       db.exec('SAVEPOINT remove_connection');
       try {
         for (const child of hierarchy.relatedIds(id))
-          db.prepare('DELETE FROM connections WHERE id=?').run(child);
+          db.prepare('DELETE FROM connections WHERE id=?').run(
+            connectionKey(child),
+          );
         db.exec('RELEASE remove_connection');
       } catch (error) {
         db.exec('ROLLBACK TO remove_connection; RELEASE remove_connection');
@@ -173,7 +154,7 @@ export function createStore(directory = dataDir) {
           })),
       }));
     },
-    saveDatabase(input, id = randomUUID()) {
+    saveDatabase(input, id) {
       const profile = validateProfile(
         { ...input, username: '__database_validation__' },
         id,
@@ -185,7 +166,7 @@ export function createStore(directory = dataDir) {
       const ids = hierarchy.databaseIds(id);
       if (previous && previous.type !== profile.type)
         throw hierarchyError('hierarchy.typeLocked');
-      const database = {
+      let database = {
         id,
         name: profile.name,
         ...endpoint(profile),
@@ -204,9 +185,9 @@ export function createStore(directory = dataDir) {
       let undoFile;
       db.exec('BEGIN');
       try {
-        hierarchy.writeDatabase(database);
+        database = hierarchy.writeDatabase(database);
         if (createFile) {
-          store.saveUser(id, {
+          store.saveUser(database.id, {
             name: 'SQLite',
             readOnly: profile.readOnly,
             autoCommit: profile.autoCommit,
@@ -216,7 +197,7 @@ export function createStore(directory = dataDir) {
         if (previous && !sameCredentialTarget(previous, database))
           for (const child of affectedIds)
             db.prepare('DELETE FROM credentials WHERE connection_id=?').run(
-              child,
+              connectionKey(child),
             );
         db.exec('COMMIT');
       } catch (error) {
@@ -239,7 +220,7 @@ export function createStore(directory = dataDir) {
       }
       return affectedIds;
     },
-    saveUser(databaseId, input, id = randomUUID(), options = {}) {
+    saveUser(databaseId, input, id, options = {}) {
       const database = hierarchy.database(databaseId);
       if (!database) throw hierarchyError('error.connectionMissing', 404);
       const previous = hierarchy.raw(id);
@@ -303,22 +284,20 @@ export function createStore(directory = dataDir) {
       }
     },
     log(entry) {
-      const item = {
-        id: randomUUID(),
-        createdAt: new Date().toISOString(),
-        ...entry,
-      };
-      db.prepare('INSERT INTO history VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-        item.id,
-        item.connectionId,
-        item.connectionName,
-        item.sql,
-        item.status,
-        item.duration,
-        item.rowCount ?? null,
-        item.error ?? null,
-        item.createdAt,
-      );
+      const item = { createdAt: new Date().toISOString(), ...entry };
+      const added = db
+        .prepare('INSERT INTO history VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(
+          connectionKey(get(item.connectionId)?.id),
+          item.connectionName,
+          item.sql,
+          item.status,
+          item.duration,
+          item.rowCount ?? null,
+          item.error ?? null,
+          item.createdAt,
+        );
+      item.id = String(added.lastInsertRowid);
       db.prepare(
         'DELETE FROM history WHERE id NOT IN (SELECT id FROM history ' +
           'ORDER BY rowid DESC LIMIT 500)',
@@ -328,13 +307,14 @@ export function createStore(directory = dataDir) {
     history: () =>
       db
         .prepare(
-          [
-            'SELECT id, connection_id AS connectionId, connection_name AS ' +
-              'connectionName,',
-            '      sql, status, duration, row_count AS rowCount, error, ' +
-              'created_at AS createdAt FROM history ORDER BY rowid DESC ' +
-              'LIMIT 500',
-          ].join('\n'),
+          `
+      SELECT CAST(h.id AS TEXT) id,
+        coalesce(c.alias, CAST(h.connection_id AS TEXT)) connectionId,
+        h.connection_name connectionName, h.sql, h.status, h.duration,
+        h.row_count rowCount, h.error, h.created_at createdAt
+      FROM history h LEFT JOIN connections c ON c.id=h.connection_id
+      ORDER BY h.id DESC LIMIT 500
+    `,
         )
         .all(),
     clearHistory: () => db.prepare('DELETE FROM history').run(),
@@ -343,7 +323,7 @@ export function createStore(directory = dataDir) {
   return store;
 }
 
-export function validateProfile(input, id = randomUUID()) {
+export function validateProfile(input, id) {
   const text = (value, max = 250) =>
     typeof value === 'string' ? value.trim().slice(0, max) : '';
   const name = text(input.name, 80);

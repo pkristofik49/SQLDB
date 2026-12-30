@@ -58,6 +58,7 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   );
   app.get('/api/connections', (req, res) => res.json(store.list()));
   app.get('/api/settings', (req, res) => res.json(store.getSettings()));
+  app.get('/api/legacy-ids', (req, res) => res.json(store.legacyIds()));
   app.put('/api/settings/:name', (req, res) =>
     res.json(store.saveSetting(req.params.name, req.body?.value)),
   );

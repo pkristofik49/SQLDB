@@ -102,10 +102,12 @@ test('legacy grouping preserves IDs, worksheet targets and secrets', () => {
   let store = createStore(directory);
   try {
     const first = store.save(
-      validateProfile({ ...database, username: 'ONE' }, 'one'),
+      validateProfile({ ...database, username: 'ONE' }),
       { savePassword: true, password: 'legacy-secret' },
     );
-    store.save(validateProfile({ ...database, username: 'TWO' }, 'two'));
+    const second = store.save(
+      validateProfile({ ...database, username: 'TWO' }),
+    );
     const key = readFileSync(join(directory, 'credentials.key'));
     store.close();
     const raw = new DatabaseSync(join(directory, 'sqldb.sqlite'));
@@ -122,11 +124,14 @@ test('legacy grouping preserves IDs, worksheet targets and secrets', () => {
     assert.equal(store.listDatabases().length, 1);
     assert.deepEqual(
       store.listDatabases()[0].users.map((item) => item.id),
-      ['one', 'two'],
+      [first.id, second.id],
     );
-    assert.equal(store.getPassword('one'), 'legacy-secret');
+    assert.equal(store.getPassword(first.id), 'legacy-secret');
     assert.deepEqual(readFileSync(join(directory, 'credentials.key')), key);
-    assert.equal(connectionTarget(store.get('one')), connectionTarget(first));
+    assert.equal(
+      connectionTarget(store.get(first.id)),
+      connectionTarget(first),
+    );
     assert.ok(!JSON.stringify(store.listDatabases()).includes('legacy-secret'));
   } finally {
     store.close();

@@ -115,8 +115,9 @@ test('existing projects migrate without losing their metadata', (context) => {
     assert.equal(old.directory, '');
     assert.equal(old.patch, 'patch');
     assert.equal(old.jiraUrl, 'https://jira.test/1');
-    assert.equal(store.saveProject({ ...old, directory }, old.id).id, 'old');
-    assert.equal(store.projectDirectory('old'), directory);
+    assert.equal(old.id, '1');
+    assert.equal(store.saveProject({ ...old, directory }, old.id).id, old.id);
+    assert.equal(store.projectDirectory(old.id), directory);
   } finally {
     store.close();
   }

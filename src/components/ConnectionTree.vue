@@ -341,15 +341,17 @@ function addDatabase(folder) {
                 <button
                   v-if="user.proxies.length"
                   class="icon-button user-proxy-toggle"
-                  :aria-expanded="!collapsed.has(user.id)"
+                  :aria-expanded="!collapsed.has('user:' + user.id)"
                   :aria-label="
                     t('hierarchy.proxyToggle', { name: user.username })
                   "
-                  @click="toggle(user.id)"
+                  @click="toggle('user:' + user.id)"
                 >
                   <Icon
                     :name="
-                      collapsed.has(user.id) ? 'ChevronRight' : 'ChevronDown'
+                      collapsed.has('user:' + user.id)
+                        ? 'ChevronRight'
+                        : 'ChevronDown'
                     "
                     :size="11"
                   />
@@ -393,7 +395,9 @@ function addDatabase(folder) {
                 />
               </div>
               <SlideBranch
-                :open="!!user.proxies.length && !collapsed.has(user.id)"
+                :open="
+                  !!user.proxies.length && !collapsed.has('user:' + user.id)
+                "
                 class="proxy-connections"
               >
                 <div

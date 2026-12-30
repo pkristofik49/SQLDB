@@ -31,8 +31,7 @@ before(async () => {
   db.exec('CREATE TABLE writes(id INTEGER);');
   db.close();
   store = createStore(directory);
-  store.save({
-    id: 'source',
+  const source = store.save({
     name: 'Source',
     type: 'sqlite',
     filename,
@@ -45,7 +44,8 @@ before(async () => {
   );
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${server.address().port}/api`;
-  session = (await request('/connections/source/connect', {})).data.sessionId;
+  session = (await request(`/connections/${source.id}/connect`, {})).data
+    .sessionId;
 });
 after(async () => {
   await sessions.shutdown();
