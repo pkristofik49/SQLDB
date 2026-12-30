@@ -200,10 +200,10 @@ test(
       fullPage: true,
     });
     await page
-      .getByRole('button', { name: 'Quick connection', exact: true })
+      .getByRole('button', { name: 'New database', exact: true })
       .click();
     await expect(
-      page.getByRole('textbox', { name: 'Connection name', exact: true }),
+      page.getByRole('textbox', { name: 'Database name', exact: true }),
     ).toBeVisible();
     await page.screenshot({
       path: 'test-results/light-connection.png',

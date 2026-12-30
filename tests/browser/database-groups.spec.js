@@ -7,6 +7,7 @@ test('the Connections header has two creation icons', async ({ page }) => {
   const pane = page.locator('.connections-pane');
   const header = pane.locator('.sidebar-section-heading');
   await expect(pane.locator('.connection-create-actions')).toHaveCount(0);
+  await expect(pane.getByText('Quick connection')).toHaveCount(0);
   await pane.screenshot({ path: 'test-results/directories.png' });
   for (const name of ['New directory', 'New database']) {
     const icon = header.getByRole('button', { name, exact: true });

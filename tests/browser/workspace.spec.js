@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openPostgresUser } from './fixtures';
 
 test('database icons match the engine across both themes', async ({ page }) => {
   const demo = (await (await page.request.get('/api/connections')).json()).find(
@@ -40,7 +40,7 @@ test('database icons match the engine across both themes', async ({ page }) => {
     }
     expect(colors.size).toBe(3);
     await page
-      .getByRole('button', { name: 'Rychlé připojení', exact: true })
+      .getByRole('button', { name: 'Nová databáze', exact: true })
       .click();
     const options = page.locator('.database-options');
     for (const { type } of catalog) {
@@ -51,6 +51,7 @@ test('database icons match the engine across both themes', async ({ page }) => {
     }
     await options.screenshot({ path: `test-results/icons-${theme}.png` });
     await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Databázový průzkumník' }).click();
   }
 });
 
@@ -120,42 +121,31 @@ test(
   },
 );
 
-test(
-  'connection form validates and saves real ' +
-    'profiles without ' +
-    'passwords',
-  async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-    await page
-      .getByRole('button', { name: 'Rychlé připojení', exact: true })
-      .click();
-    await page
-      .getByRole('textbox', { name: 'Název připojení', exact: true })
-      .fill('Test PostgreSQL');
-    await page
-      .getByRole('textbox', { name: 'Databáze', exact: true })
-      .fill('example');
-    await page
-      .getByRole('textbox', { name: 'Uživatelské jméno', exact: true })
-      .fill('reader');
-    await page
-      .getByRole('button', { name: 'Uložit připojení', exact: true })
-      .click();
-    await expect(page.getByRole('dialog')).not.toBeVisible();
-    await page
-      .getByRole('button', { name: /Test PostgreSQL PostgreSQL/ })
-      .click();
+test('PostgreSQL user without a saved password prompts at login', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const name = `Test PostgreSQL ${Date.now()}`;
+  await openPostgresUser(page, name);
+  await page.getByRole('button', { name: 'Uložit uživatele' }).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  const profiles = await (await page.request.get('/api/connections')).json();
+  const profile = profiles.find((p) => p.databaseName === name);
+  try {
+    expect(profile.password).toBeUndefined();
+    const group = page.locator(`[data-database-id="${profile.databaseId}"]`);
+    await group.getByRole('button', { name: /Reader PostgreSQL/ }).click();
     await expect(
       page.getByRole('heading', { name: 'Připojit k databázi' }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Zrušit', exact: true }).click();
-    const profiles = await (await page.request.get('/api/connections')).json();
-    const profile = profiles.find((p) => p.name === 'Test PostgreSQL');
-    expect(profile.password).toBeUndefined();
-    await page.request.delete(`/api/connections/${profile.id}`, { data: {} });
-  },
-);
+  } finally {
+    await page.request.delete(`/api/databases/${profile.databaseId}`, {
+      data: {},
+    });
+  }
+});
 
 test(
   'Oracle Thick profile can be saved and reopened ' +
@@ -165,18 +155,14 @@ test(
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
     await page
-      .getByRole('button', { name: 'Rychlé připojení', exact: true })
+      .getByRole('button', { name: 'Nová databáze', exact: true })
       .click();
-    await page
-      .getByRole('textbox', { name: 'Název připojení', exact: true })
-      .fill('Test Oracle Thick');
+    const name = `Test Oracle Thick ${Date.now()}`;
+    await page.getByLabel('Název databáze', { exact: true }).fill(name);
     await page.locator('.database-option.oracle').click();
     await page
       .getByRole('textbox', { name: 'Service name', exact: true })
       .fill('testservice');
-    await page
-      .getByRole('textbox', { name: 'Uživatelské jméno', exact: true })
-      .fill('reader');
     await page
       .getByLabel('Režim Oracle', { exact: true })
       .selectOption('thick');
@@ -187,21 +173,18 @@ test(
       })
       .fill('C:\\Oracle\\client');
     await page
-      .getByRole('button', { name: 'Uložit připojení', exact: true })
+      .getByRole('button', { name: 'Uložit databázi', exact: true })
       .click();
     await expect(page.getByRole('dialog')).not.toBeVisible();
-    const profiles = await (await page.request.get('/api/connections')).json();
-    const profile = profiles.find((p) => p.name === 'Test Oracle Thick');
+    const databases = await (await page.request.get('/api/databases')).json();
+    const database = databases.find((db) => db.name === name);
     try {
-      expect(profile.oracleMode).toBe('thick');
-      expect(profile.oracleClientLibDir).toBe('C:\\Oracle\\client');
-      expect(profile.password).toBeUndefined();
-      await page
-        .getByRole('button', { name: 'Správa připojení', exact: true })
-        .click();
+      expect(database.oracleMode).toBe('thick');
+      expect(database.oracleClientLibDir).toBe('C:\\Oracle\\client');
+      expect(database.password).toBeUndefined();
       await page
         .getByRole('button', {
-          name: 'Upravit databázi Test Oracle Thick',
+          name: `Upravit databázi ${name}`,
           exact: true,
         })
         .click();
@@ -215,8 +198,8 @@ test(
         }),
       ).toHaveValue('C:\\Oracle\\client');
     } finally {
-      if (profile)
-        await page.request.delete(`/api/connections/${profile.id}`, {
+      if (database)
+        await page.request.delete(`/api/databases/${database.id}`, {
           data: {},
         });
     }

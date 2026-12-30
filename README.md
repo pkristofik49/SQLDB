@@ -139,8 +139,7 @@ se u něj nezobrazují.
 
 V záhlaví **Připojení** klikněte na ikonu složky s plusem a zadejte název nové
 složky. Samostatné `+` v záhlaví otevře dialog **Nová databáze**. Tlačítko `+`
-přímo u složky předvybere tuto složku pro novou databázi. **Rychlé připojení**
-najdete pod seznamem databází.
+přímo u složky předvybere tuto složku pro novou databázi.
 
 Ve **Správě připojení** vyberte složku pomocí ikony složky u názvu databáze.
 Složku lze vybrat také při vytváření nebo úpravě databáze. Databázi můžete
@@ -179,8 +178,7 @@ požádá o potvrzení odebrání přístupu a jeho vazeb na projekty. Pro přej
 se zachováním vazeb použijte tužku u konkrétního schématu. Další schémata lze
 přidat i samostatnou akcí **Přidat proxy schémata**.
 
-Databáze i seznam proxy schémat uživatele lze rozbalovat a sbalovat. Volba
-**Rychlé připojení** vytvoří databázi a první přístup v jednom formuláři.
+Databáze i seznam proxy schémat uživatele lze rozbalovat a sbalovat.
 
 Kliknutím na uživatele nebo schéma se otevře samostatné spojení. Oracle používá
 skutečné proxy přihlášení `nadrazeny_uzivatel[schema]`, ne změnu aktuálního

@@ -11,7 +11,7 @@ import { api } from '../api';
 const props = defineProps({
   profile: Object,
   database: Object,
-  mode: { type: String, default: 'connection' },
+  mode: { type: String, required: true },
   folders: { type: Array, default: () => [] },
   defaultGroupId: { type: String, default: null },
 });
@@ -113,13 +113,11 @@ async function save() {
       }
       if (add.length || remove.length) body.proxyChanges = { add, remove };
     }
-    let path = `/connections${props.profile ? `/${props.profile.id}` : ''}`;
-    if (props.mode === 'database')
-      path = `/databases${props.profile ? `/${props.profile.id}` : ''}`;
-    if (props.mode === 'user')
-      path =
-        `/databases/${props.database.id}/users` +
-        (props.profile ? `/${props.profile.id}` : '');
+    const base =
+      props.mode === 'user'
+        ? `/databases/${props.database.id}/users`
+        : '/databases';
+    const path = props.profile ? `${base}/${props.profile.id}` : base;
     const result = await api(path, {
       method: props.profile ? 'PUT' : 'POST',
       body,
@@ -150,15 +148,7 @@ async function save() {
           :size="20"
       /></span>
       <div>
-        <h2 id="connection-title">
-          {{
-            mode === 'connection'
-              ? profile
-                ? t('connections.edit')
-                : t('connections.new')
-              : t(labels.title)
-          }}
-        </h2>
+        <h2 id="connection-title">{{ t(labels.title) }}</h2>
         <p
           v-if="database"
           class="muted"
@@ -181,7 +171,7 @@ async function save() {
     >
       <div class="connection-identity">
         <label class="field">
-          {{ mode === 'connection' ? t('connection.name') : t(labels.name) }}
+          {{ t(labels.name) }}
           <input
             v-model="form.name"
             :placeholder="t('connection.namePlaceholder')"
@@ -210,7 +200,7 @@ async function save() {
           </select>
         </label>
       </div>
-      <template v-if="mode !== 'user'">
+      <template v-if="mode === 'database'">
         <div class="field">
           <span id="engine-label">{{ t('connection.system') }}</span>
           <div
@@ -343,7 +333,7 @@ async function save() {
           </div>
         </template>
       </template>
-      <template v-if="mode !== 'database'">
+      <template v-else>
         <label
           v-if="form.type !== 'sqlite'"
           class="field username-field"
@@ -472,13 +462,7 @@ async function save() {
           :name="saving ? 'LoaderCircle' : 'Check'"
           :class="{ spinning: saving }"
           :size="16"
-        />{{
-          saving
-            ? t('connection.saving')
-            : mode === 'connection'
-              ? t('connection.save')
-              : t(labels.save)
-        }}
+        />{{ saving ? t('connection.saving') : t(labels.save) }}
       </button>
     </footer>
   </dialog>

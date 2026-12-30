@@ -173,16 +173,12 @@
   --row-gap: 14px;
   /* Reserve the Oracle Thick + TNS layout before the engine is selected. */
   --database-height: 512px;
-  --connection-height: 672px;
   width: 900px;
   max-height: calc(100dvh - 24px);
   padding: 20px 24px;
 }
 .connection-settings[data-mode='database'] {
   height: var(--database-height);
-}
-.connection-settings[data-mode='connection'] {
-  height: var(--connection-height);
 }
 .connection-settings[data-mode][open] {
   display: grid;
@@ -321,7 +317,6 @@
     --control-height: 32px;
     --row-gap: 9px;
     --database-height: 448px;
-    --connection-height: 588px;
     padding: 12px 16px;
     max-height: calc(100dvh - 12px);
   }
@@ -333,18 +328,11 @@
   .modal.connection-settings {
     --row-gap: 7px;
     --database-height: 608px;
-    --connection-height: 800px;
     max-width: calc(100vw - 16px);
     padding: 12px;
   }
   .connection-settings form {
     grid-template-columns: minmax(0, 1fr);
-  }
-  [data-mode='connection'] .connection-identity .field,
-  [data-mode='connection'] .username-field {
-    display: grid;
-    grid-template-columns: 120px minmax(0, 1fr);
-    align-items: center;
   }
   .read-only-option {
     gap: 8px;

@@ -32,3 +32,17 @@ export const test = base.extend({
   },
 });
 export { expect };
+
+export async function openPostgresUser(page, name) {
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Nová databáze' }).click();
+  await dialog.getByLabel('Název databáze', { exact: true }).fill(name);
+  await dialog.getByLabel('Databáze', { exact: true }).fill('example');
+  await dialog.getByRole('button', { name: 'Uložit databázi' }).click();
+  await expect(dialog).not.toBeVisible();
+  await page
+    .getByRole('button', { name: `Přidat uživatele do ${name}`, exact: true })
+    .click();
+  await dialog.getByLabel('Název uživatele / přístupu').fill('Reader');
+  await dialog.getByLabel('Uživatelské jméno').fill('reader');
+}

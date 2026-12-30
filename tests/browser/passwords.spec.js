@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openPostgresUser } from './fixtures';
 
 test(
   'saved passwords can be kept, replaced and ' +
@@ -7,35 +7,24 @@ test(
   async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-    const name = 'Password settings test';
+    const name = `Password settings test ${Date.now()}`;
     let profile;
     const readProfile = async () => {
       const profiles = await (
         await page.request.get('/api/connections')
       ).json();
-      return profiles.find((p) => p.name === name);
+      return profiles.find((p) => p.databaseName === name);
     };
     const edit = async () => {
       await page
         .getByRole('button', { name: 'Správa připojení', exact: true })
         .click();
       await page
-        .getByRole('button', { name: `Upravit ${name}`, exact: true })
+        .getByRole('button', { name: `Upravit ${profile.name}`, exact: true })
         .click();
     };
     try {
-      await page
-        .getByRole('button', { name: 'Rychlé připojení', exact: true })
-        .click();
-      await page
-        .getByRole('textbox', { name: 'Název připojení', exact: true })
-        .fill(name);
-      await page
-        .getByRole('textbox', { name: 'Databáze', exact: true })
-        .fill('test');
-      await page
-        .getByRole('textbox', { name: 'Uživatelské jméno', exact: true })
-        .fill('reader');
+      await openPostgresUser(page, name);
       await page
         .getByRole('checkbox', { name: 'Uložit heslo', exact: true })
         .check();
@@ -44,7 +33,7 @@ test(
         .getByLabel('Heslo', { exact: true })
         .fill('saved-password-canary');
       await page
-        .getByRole('button', { name: /^Uložit (připojení|uživatele)$/ })
+        .getByRole('button', { name: 'Uložit uživatele', exact: true })
         .click();
       await expect(page.getByRole('dialog')).not.toBeVisible();
       profile = await readProfile();
@@ -58,7 +47,7 @@ test(
         page.getByRole('dialog').getByLabel('Heslo', { exact: true }),
       ).toHaveAttribute('placeholder', 'Ponechat uložené heslo');
       await page
-        .getByRole('button', { name: /^Uložit (připojení|uživatele)$/ })
+        .getByRole('button', { name: 'Uložit uživatele', exact: true })
         .click();
       await expect(page.getByRole('dialog')).not.toBeVisible();
       expect((await readProfile()).hasSavedPassword).toBe(true);
@@ -68,7 +57,7 @@ test(
         .getByLabel('Heslo', { exact: true })
         .fill('replacement-password-canary');
       await page
-        .getByRole('button', { name: /^Uložit (připojení|uživatele)$/ })
+        .getByRole('button', { name: 'Uložit uživatele', exact: true })
         .click();
       await expect(page.getByRole('dialog')).not.toBeVisible();
       expect((await readProfile()).hasSavedPassword).toBe(true);
@@ -80,7 +69,7 @@ test(
         page.getByText('Uložením připojení se uložené heslo odstraní.'),
       ).toBeVisible();
       await page
-        .getByRole('button', { name: /^Uložit (připojení|uživatele)$/ })
+        .getByRole('button', { name: 'Uložit uživatele', exact: true })
         .click();
       await expect(page.getByRole('dialog')).not.toBeVisible();
       expect((await readProfile()).hasSavedPassword).toBe(false);
@@ -89,7 +78,7 @@ test(
       ).not.toContain('password-canary');
     } finally {
       if (profile)
-        await page.request.delete(`/api/connections/${profile.id}`, {
+        await page.request.delete(`/api/databases/${profile.databaseId}`, {
           data: {},
         });
     }

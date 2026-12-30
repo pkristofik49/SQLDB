@@ -476,23 +476,6 @@ strong {
   color: var(--theme-ink-ec9b98, #ec9b98);
   background: var(--theme-surface-422b2c, #422b2c);
 }
-.add-connection {
-  flex-shrink: 0;
-  justify-content: flex-start;
-  font-size: 0.8125rem;
-  color: var(--theme-ink-8b9994, #8b9994);
-  margin: 9px 16px 0;
-  padding: 9px 4px;
-  gap: 8px;
-}
-.add-connection > span {
-  margin-left: auto;
-  font-size: 1.0625rem;
-  color: var(--theme-ink-67756f, #67756f);
-}
-.add-connection:hover:not(:disabled) {
-  color: var(--green);
-}
 .sidebar-separator {
   height: 1px;
   background: var(--theme-surface-293134, #293134);

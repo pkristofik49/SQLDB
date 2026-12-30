@@ -93,7 +93,7 @@ const initializing = ref(true),
   error = ref(''),
   toast = ref('');
 const modalOpen = ref(false),
-  hierarchyMode = ref('connection'),
+  hierarchyMode = ref('database'),
   editDatabase = ref(null),
   proxyDialog = ref(null),
   folderModalOpen = ref(false),
@@ -318,12 +318,6 @@ function toggleSchema(key) {
   next.has(key) ? next.delete(key) : next.add(key);
   closedSchemas.value = next;
 }
-function newConnection(profile = null) {
-  hierarchyMode.value = 'connection';
-  editDatabase.value = null;
-  editProfile.value = profile;
-  modalOpen.value = true;
-}
 function hierarchyModal(mode, database = null, profile = null) {
   newDatabaseGroupId.value = null;
   if (!profile) sideMode.value = 'connections';
@@ -501,26 +495,6 @@ function invalidateConnection(id, expectedSession) {
     }
   }
   if (active.value?.id === id) clearObject();
-}
-async function saved(profile) {
-  if (hierarchyMode.value !== 'connection') return hierarchySaved(profile);
-  modalOpen.value = false;
-  const affected = connections.value
-    .filter(
-      (item) => item.id === profile.id || item.parentUserId === profile.id,
-    )
-    .map((item) => item.id);
-  await reloadConnections(affected);
-  for (const item of tabs.value) {
-    if (
-      item.connectionId === profile.id &&
-      item.target === connectionTarget(profile)
-    ) {
-      item.connectionName = profile.name;
-    }
-  }
-  if (active.value?.id === profile.id) active.value = null;
-  notify('connections.saved');
 }
 async function removeConnection(profile) {
   const key = connections.value.some((item) => item.parentUserId === profile.id)
@@ -1419,17 +1393,6 @@ onBeforeUnmount(() => {
               @add-database="newDatabaseInGroup"
               @move-database="moveDatabase"
             />
-            <button
-              class="add-connection"
-              :disabled="!!connecting"
-              @click="newConnection()"
-            >
-              <Icon
-                name="Plus"
-                :size="15"
-              />{{ t('hierarchy.quickConnection')
-              }}<span aria-hidden="true">↗</span>
-            </button>
           </section>
         </template>
         <template #splitter>
@@ -2562,7 +2525,7 @@ onBeforeUnmount(() => {
       :folders="folders"
       :default-group-id="newDatabaseGroupId"
       @close="modalOpen = false"
-      @saved="saved"
+      @saved="hierarchySaved"
     />
     <DatabaseGroupModal
       v-if="folderModalOpen"
