@@ -120,6 +120,12 @@ test(
     await field.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.locator('tbody tr')).not.toHaveCount(0);
+    await expect(dialog.locator('th.activity-connection')).toHaveText(
+      'Připojení',
+    );
+    await expect(
+      dialog.locator('td.activity-connection').first(),
+    ).toContainText('Demo');
     const size = await dialog.boundingBox();
     expect(size.width).toBeGreaterThan(1100);
     await expect(dialog.locator('.activity-detail-code')).toHaveText(
@@ -179,6 +185,9 @@ test(
     expect(mobile.y + mobile.height).toBeLessThanOrEqual(844);
     await field.click();
     await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(dialog.locator('th.activity-connection')).toHaveText(
+      'Connection',
+    );
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

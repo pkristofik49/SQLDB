@@ -12,6 +12,7 @@ import {
   compareText,
   comparisonOptions,
   comparisonPreferences,
+  comparisonSchema,
   combinePackages,
   packageTypes,
   displayText,
@@ -80,6 +81,8 @@ export function useComparison(props, emit) {
     ),
   );
   const schemas = ref({});
+  const listing = ref('');
+  let failedListing = '';
   const suggestions = ref({});
   const error = ref('');
   const loading = ref(false);
@@ -131,10 +134,12 @@ export function useComparison(props, emit) {
     loading.value = true;
     cancelled.value = false;
     error.value = '';
+    failedListing = '';
     try {
       await task();
     } catch (cause) {
       error.value = cause.message;
+      failedListing = listing.value;
     } finally {
       loading.value = false;
       progress.value = null;
@@ -145,47 +150,51 @@ export function useComparison(props, emit) {
     if (type) params.set('type', type);
     return request(session, 'objects?' + params);
   };
-  async function loadChoices() {
-    for (const key of sides) {
-      const side = ui[key];
-      const id = side.session;
-      const state = find(id);
-      if (!state) continue;
-      const names = (schemas.value[id] ??=
-        props.engine === 'sqlite'
-          ? ['main']
-          : await request(id, 'schemas?includeCurrent=1'));
-      if (!names.includes(side.schema)) {
-        const profile = state.profile;
-        const own =
-          state.objects[0]?.schema ??
-          (props.engine === 'postgres'
-            ? 'public'
-            : (profile.proxySchema || profile.username)?.toUpperCase());
-        const preferred =
-          key === 'target' && ui.source.session === id ? '' : own;
-        side.schema = names.includes(preferred) ? preferred : '';
-        if (!side.schema && names.length === 1) side.schema = names[0];
-      }
-      suggestions.value[key] = [];
-      if (ui.single && side.schema) {
-        const rows = await catalog(side, ui.type);
-        suggestions.value[key] = rows.map((row) => row.name);
-      }
+  function schemaOptions({ session, schema }) {
+    const names = schemas.value[session] ?? [];
+    return schema && !names.includes(schema) ? [schema, ...names] : names;
+  }
+  async function listSchemas(id) {
+    if (props.engine === 'sqlite' || schemas.value[id] || loading.value) return;
+    listing.value = id;
+    try {
+      await run(async () => {
+        const names = await request(id, 'schemas?includeCurrent=1');
+        const own = comparisonSchema(find(id));
+        if (own && !names.includes(own)) names.unshift(own);
+        schemas.value[id] = names;
+      });
+    } finally {
+      listing.value = '';
     }
   }
   function choices() {
     if (!options.value.includes(ui.type)) ui.type = 'TABLE';
-    return run(loadChoices);
+    for (const key of sides) {
+      const side = ui[key];
+      const state = find(side.session);
+      if (state && !side.schema) side.schema = comparisonSchema(state);
+    }
+    suggestions.value = {};
+    if (!ui.single || blocked.value) return;
+    return run(async () => {
+      for (const key of sides) {
+        const side = ui[key];
+        if (!side.schema) continue;
+        const rows = await catalog(side, ui.type);
+        suggestions.value[key] = rows.map((row) => row.name);
+      }
+    });
   }
-  if (!ui.report && !blocked.value) choices();
+  if (!ui.report) choices();
   watch(blocked, (busy) => {
     if (
       !busy &&
       !loading.value &&
       !ui.report &&
       !error.value &&
-      sides.some((key) => !schemas.value[ui[key].session])
+      ui.single &&
+      !suggestions.value.source
     )
       choices();
   });
@@ -365,6 +374,8 @@ export function useComparison(props, emit) {
     });
   }
   function edit() {
+    if (failedListing && !ui.report) return listSchemas(failedListing);
+    error.value = '';
     checked.clear();
     ui.report = null;
     schemas.value = {};
@@ -372,7 +383,9 @@ export function useComparison(props, emit) {
   }
   return {
     connections,
-    schemas,
+    listing,
+    listSchemas,
+    schemaOptions,
     suggestions,
     options,
     choices,

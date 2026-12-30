@@ -235,6 +235,8 @@ test('activity follows a view refresh on another connection', async ({
     await expect(dialog.locator('.activity-history-heading')).toContainText(
       'Demo',
     );
+    const connection = dialog.locator('tr.selected .activity-connection');
+    await expect(connection).toContainText('Demo');
     await expect(
       dialog.locator('.activity-detail-bindings').first(),
     ).toContainText('VIEW');
@@ -242,6 +244,9 @@ test('activity follows a view refresh on another connection', async ({
     await run(page, 'SELECT 42 FROM marker;');
     await expect(bar.locator('code')).toContainText('SELECT 42 FROM marker');
     await expect(bar.locator('.query-activity-connection')).toHaveCount(0);
+    await bar.click();
+    await expect(connection).toContainText('ALPHA');
+    await page.keyboard.press('Escape');
   } finally {
     await workspace.cleanup();
   }

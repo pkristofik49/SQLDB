@@ -377,8 +377,11 @@ onBeforeUnmount(() => {
               <tr>
                 <th>#</th>
                 <th>{{ t('activity.started') }}</th>
+                <th class="activity-connection">
+                  {{ t('activity.connection') }}
+                </th>
                 <th>SQL</th>
-                <th>{{ t('activity.runCount') }}</th>
+                <th class="activity-run-count">{{ t('activity.runCount') }}</th>
                 <th
                   class="activity-row-count"
                   :title="t('activity.latestRows')"
@@ -397,6 +400,12 @@ onBeforeUnmount(() => {
               >
                 <td>{{ entry.sequence }}</td>
                 <td>{{ time(entry) }}</td>
+                <td
+                  class="activity-connection"
+                  :title="context.name"
+                >
+                  {{ context.name }}
+                </td>
                 <td>
                   <button
                     class="activity-entry-sql"

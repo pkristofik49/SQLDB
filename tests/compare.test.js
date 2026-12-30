@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   comparisonSettings,
+  comparisonSchema,
   comparisonPreferences,
   comparisonOptions,
   comparisonKeys,
@@ -21,6 +22,17 @@ const settings = {
   source: { schema: 'DEV' },
   target: { schema: 'PROD' },
 };
+test('default schema follows the Oracle login, including proxies', () => {
+  const schema = (username, proxySchema) =>
+    comparisonSchema({
+      profile: { type: 'oracle', username, proxySchema },
+      objects: [{ schema: 'OTHER' }],
+    });
+  assert.equal(schema('gcen_own'), 'GCEN_OWN');
+  assert.equal(schema('xxx', 'itfs4_own'), 'ITFS4_OWN');
+  assert.equal(schema('xxx[itfs4_own]'), 'ITFS4_OWN');
+});
+
 test('comparison preferences only include reusable settings', () => {
   const ui = comparisonSettings('session-id', {
     name: 'MY_PACKAGE',

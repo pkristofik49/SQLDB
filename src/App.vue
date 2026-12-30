@@ -26,6 +26,7 @@ import {
   databaseAddress,
   databaseNames,
   liveConnectionIds,
+  projectAccountLabel,
 } from './connection-tree';
 import SqlEditor from './components/SqlEditor.vue';
 import DataGrid from './components/DataGrid.vue';
@@ -2394,7 +2395,7 @@ onBeforeUnmount(() => {
         <QueryActivity
           :session-id="state.sessionId"
           :database-type="state.profile.type"
-          :connection-name="state.profile.name"
+          :connection-name="projectAccountLabel(state.profile)"
           :show-connection="activeState !== state"
           :paused="activityState !== state"
           @closed="activityClosed"

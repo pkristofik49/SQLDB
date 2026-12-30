@@ -293,6 +293,8 @@ kamkoli na tento řádek otevře velké okno. Každý shodný text SQL má vlevo
 jeden řádek s počtem spuštění, i když se mění bind parametry. Skupiny jsou
 řazené podle prvního výskytu; další běhy aktualizují původní řádek. Shodné SQL z
 editoru i interních operací patří do stejné skupiny s označením obou zdrojů.
+Sloupec **Připojení** ukazuje databázi a účet včetně případného proxy schématu.
+Každé připojení má vlastní historii.
 
 Vpravo je celý text vybraného SQL a seznam jednotlivých běhů. Každý běh má
 vlastní čas, stav, dobu trvání, bind parametry a případnou chybu. Zachovávají se
@@ -645,6 +647,11 @@ Po připojení otevřete **Porovnání** vedle **Prohlížeče relací**. Z deta
 objektu se jeho název, typ a zdrojové schéma předvyplní. Vyberte zdroj a cíl
 mezi aktivními spojeními stejného typu. Lze použít dvě schémata jednoho spojení
 i různé databáze. SQLite používá schéma `main`.
+
+V Oracle se pro obě strany předvyplní schéma přihlášeného uživatele. Pro proxy
+připojení `xxx[itfs4_own]` je to `ITFS4_OWN`. Seznam dalších schémat se načte až
+při rozbalení pole **Schéma** a sdílí se pro stejné připojení na obou stranách
+porovnání.
 
 SQLDB si v prohlížeči automaticky pamatuje způsob porovnání, vybrané typy
 objektů, oba filtry názvů a zaškrtnuté volby včetně pravidel SQL a PL/SQL. Nová

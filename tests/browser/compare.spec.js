@@ -78,8 +78,8 @@ test('compare schemas and individual objects across SQLite files', async ({
   }
 });
 
-async function mockOracle(page, onCompare = () => {}) {
-  const profile = {
+async function mockOracle(page, onCompare = () => {}, account = {}, extra) {
+  const primary = {
     id: 'compare-ora',
     name: 'Reports',
     username: 'DEV',
@@ -89,12 +89,17 @@ async function mockOracle(page, onCompare = () => {}) {
     database: 'ORCL',
     readOnly: true,
     hasSavedPassword: true,
+    ...account,
   };
+  const profiles = [primary];
+  if (extra) profiles.push({ ...primary, ...extra, id: 'compare-extra' });
   await page.route('**/api/connections', async (route) => {
     const data = await (await route.fetch()).json();
-    await route.fulfill({ json: [...data, profile] });
+    await route.fulfill({ json: [...data, ...profiles] });
   });
-  await page.route('**/connections/compare-ora/connect', async (route) => {
+  await page.route('**/connections/compare-*/connect', async (route) => {
+    const id = route.request().url().split('/').at(-2);
+    const profile = profiles.find((p) => p.id === id);
     const session = await page.request.post(
       '/api/connections/demo-sqlite/connect',
       { data: {} },
@@ -241,6 +246,82 @@ async function openOracleComparison(page) {
   await page.locator('.compare-open').click();
 }
 
+async function chooseProd(pane) {
+  const target = pane.locator('.target select').last();
+  await target.click();
+  await target.selectOption('PROD');
+}
+
+test('compare two accounts without listing schemas', async ({ page }) => {
+  const requests = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/schemas')) requests.push(request.url());
+  });
+  await mockOracle(
+    page,
+    undefined,
+    { username: 'gcen_own' },
+    { name: 'Gateway', username: 'xxx', proxySchema: 'itfs4_own' },
+  );
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await page
+    .locator('.connection-select')
+    .filter({ hasText: 'Gateway' })
+    .click();
+  await expect(page.locator('.worksheet-binding')).toContainText('Gateway');
+  await openOracleComparison(page);
+  const pane = page.locator('.comparison');
+  const source = pane.locator('.source select').last();
+  const target = pane.locator('.target select').last();
+  await expect(source).toHaveValue('GCEN_OWN');
+  await expect(target).toHaveValue('ITFS4_OWN');
+  const connection = pane.locator('.target select').first();
+  await connection.selectOption({ label: 'Reports' });
+  await expect(target).toHaveValue('GCEN_OWN');
+  await connection.selectOption({ label: 'Gateway' });
+  await expect(target).toHaveValue('ITFS4_OWN');
+  await pane.getByLabel('Pouze názvy a typy').check();
+  await pane.getByRole('button', { name: 'Porovnat', exact: true }).click();
+  await expect(pane.locator('tr.both').first()).toBeVisible();
+  await pane.getByText('Změnit nastavení').click();
+  await expect(target).toHaveValue('ITFS4_OWN');
+  expect(requests).toHaveLength(0);
+});
+
+test('schema list loads only on demand and is shared by session', async ({
+  page,
+}) => {
+  const requests = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/schemas')) requests.push(request.url());
+  });
+  await mockOracle(page, undefined, {
+    username: 'xxx',
+    proxySchema: 'itfs4_own',
+  });
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await openOracleComparison(page);
+  const pane = page.locator('.comparison');
+  const source = pane.locator('.source select').last();
+  const target = pane.locator('.target select').last();
+  await expect(source).toHaveValue('ITFS4_OWN');
+  await expect(target).toHaveValue('ITFS4_OWN');
+  await source.focus();
+  await source.press('Tab');
+  expect(requests).toHaveLength(0);
+  await chooseProd(pane);
+  await expect(source).toHaveValue('ITFS4_OWN');
+  await expect(target).toHaveValue('PROD');
+  await source.press('ArrowDown');
+  await expect(source).toHaveValue('DEV');
+  await pane.getByLabel('Pouze názvy a typy').check();
+  await pane.getByRole('button', { name: 'Porovnat', exact: true }).click();
+  await expect(pane.locator('tr.missingTarget')).toBeVisible();
+  expect(requests).toHaveLength(1);
+});
+
 test('match Oracle SYS indexes and remember strict comparison', async ({
   page,
 }) => {
@@ -252,7 +333,7 @@ test('match Oracle SYS indexes and remember strict comparison', async ({
   const pane = page.locator('.comparison');
   const ignore = pane.getByLabel(/Ignorovat názvy indexů SYS_/);
   const run = pane.getByRole('button', { name: 'Porovnat', exact: true });
-  await pane.locator('.target select').last().selectOption('PROD');
+  await chooseProd(pane);
   await expect(ignore).toHaveCount(0);
   await pane.getByText('Zrušit výběr', { exact: true }).click();
   await pane.getByLabel('Indexy', { exact: true }).check();
@@ -278,7 +359,7 @@ test('match Oracle SYS indexes and remember strict comparison', async ({
   await page.reload();
   await openOracleComparison(page);
   await expect(ignore).not.toBeChecked();
-  await pane.locator('.target select').last().selectOption('PROD');
+  await chooseProd(pane);
   await ignore.check();
   await pane.getByLabel('Tabulky', { exact: true }).check();
   await pane.getByLabel(/Ignorovat podmínky uložení/).uncheck();
@@ -320,7 +401,7 @@ test('merge packages, compact source and refresh only checked rows', async ({
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
   await openOracleComparison(page);
   const pane = page.locator('.comparison');
-  await pane.locator('.target select').last().selectOption('PROD');
+  await chooseProd(pane);
   await pane.getByText('Zrušit výběr', { exact: true }).click();
   await pane.getByLabel('Balíčky', { exact: true }).check();
   const merge = pane.getByLabel(/Porovnat specifikaci/);
@@ -438,7 +519,7 @@ test('sequence rules affect matching, detail and preview', async ({ page }) => {
   const run = pane.getByRole('button', { name: 'Porovnat', exact: true });
   const edit = pane.getByText('Změnit nastavení');
   const different = pane.locator('tr.different');
-  await pane.locator('.target select').last().selectOption('PROD');
+  await chooseProd(pane);
   await expect(rules).toHaveCount(0);
   await pane.getByText('Zrušit výběr', { exact: true }).click();
   await pane.getByLabel('Sekvence', { exact: true }).check();
@@ -500,7 +581,7 @@ test('restore only comparison preferences after reload', async ({ page }) => {
   const storage = pane.getByLabel(/Ignorovat podmínky uložení/);
   const format = pane.getByLabel('Formátovat před porovnáním');
   const names = pane.getByLabel('Pouze názvy a typy');
-  await target.selectOption('PROD');
+  await chooseProd(pane);
   await views.uncheck();
   await packages.check();
   await include.fill('ISA_*, APP_*');
@@ -511,7 +592,7 @@ test('restore only comparison preferences after reload', async ({ page }) => {
   await page.reload();
   await openOracleComparison(page);
   await expect(names).toBeChecked();
-  await expect(target).toHaveValue('');
+  await expect(target).toHaveValue('DEV');
   await expect(views).not.toBeChecked();
   await expect(packages).toBeChecked();
   await expect(include).toHaveValue('ISA_*, APP_*');
@@ -540,7 +621,7 @@ test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
   await expect(page.locator('.worksheet-binding')).toContainText('Reports');
   await page.locator('.compare-open').click();
   const pane = page.locator('.comparison');
-  await pane.locator('.target select').last().selectOption('PROD');
+  await chooseProd(pane);
   await pane.getByText('Zrušit výběr', { exact: true }).click();
   await pane.getByLabel('Balíčky', { exact: true }).check();
   const rules = pane.locator('.compare-code-rules');

@@ -87,6 +87,14 @@ export function comparisonPreferences(engine, value) {
   return prefs;
 }
 
+export function comparisonSchema({ profile, objects }) {
+  if (profile.type === 'sqlite') return 'main';
+  if (profile.type === 'postgres') return objects[0]?.schema || 'public';
+  const login = profile.username?.trim() || '';
+  const proxy = profile.proxySchema || login.match(/\[([^\]]+)\]$/)?.[1];
+  return (proxy || login).trim().toUpperCase();
+}
+
 export function comparisonSettings(session, object) {
   return {
     ...comparisonPreferences(),

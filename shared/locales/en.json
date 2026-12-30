@@ -663,6 +663,7 @@
   "activity.all": "All statements",
   "activity.retry": "Retry",
   "activity.started": "Time",
+  "activity.connection": "Connection",
   "activity.state": "State",
   "activity.loading": "Loading…",
   "activity.noResults": "No matching statements.",

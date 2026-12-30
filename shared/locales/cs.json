@@ -663,6 +663,7 @@
   "activity.all": "Všechny příkazy",
   "activity.retry": "Zkusit znovu",
   "activity.started": "Čas",
+  "activity.connection": "Připojení",
   "activity.state": "Stav",
   "activity.loading": "Načítání…",
   "activity.noResults": "Žádné odpovídající příkazy.",

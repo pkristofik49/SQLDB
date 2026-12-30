@@ -22,7 +22,9 @@ const ui = props.settings;
 const listId = useId();
 const {
   connections,
-  schemas,
+  listing,
+  listSchemas,
+  schemaOptions,
   suggestions,
   options,
   choices,
@@ -63,8 +65,8 @@ const valid = computed(
   () =>
     relevant.value.length &&
     sides.every((key) => {
-      const { session, schema, name } = ui[key];
-      return schemas.value[session]?.includes(schema) && (!ui.single || name);
+      const { schema, name } = ui[key];
+      return schema && (!ui.single || name);
     }) &&
     (ui.source.session !== ui.target.session ||
       ui.source.schema !== ui.target.schema ||
@@ -109,6 +111,10 @@ function selectMode(single) {
 function chooseAccount(side) {
   side.schema = '';
   choices();
+}
+function schemaKey(event, id) {
+  if (['ArrowDown', 'ArrowUp', 'Enter', ' ', 'F4'].includes(event.key))
+    listSchemas(id);
 }
 function sourceName(event) {
   if (!ui.target.name || ui.target.name === ui.source.name)
@@ -193,7 +199,7 @@ function groupPath(group) {
       </button>
     </div>
     <div
-      v-if="loading"
+      v-if="loading && !listing"
       class="compare-progress"
       role="status"
     >
@@ -235,7 +241,7 @@ function groupPath(group) {
         </button>
       </div>
       <fieldset
-        :disabled="loading"
+        :disabled="loading && !listing"
         class="compare-form"
       >
         <label
@@ -293,20 +299,31 @@ function groupPath(group) {
                 {{ t('explorer.schema') }}
                 <select
                   v-model="ui[key].schema"
+                  :aria-busy="listing === ui[key].session"
+                  @pointerdown.left="listSchemas(ui[key].session)"
+                  @keydown="schemaKey($event, ui[key].session)"
+                  @click="listSchemas(ui[key].session)"
                   @change="choices"
                 >
                   <option
+                    v-if="!ui[key].schema"
                     disabled
                     value=""
                   >
                     {{ t('compare.choose') }}
                   </option>
                   <option
-                    v-for="name in schemas[ui[key].session]"
+                    v-for="name in schemaOptions(ui[key])"
                     :key="name"
                     :value="name"
                   >
                     {{ name }}
+                  </option>
+                  <option
+                    v-if="listing === ui[key].session"
+                    disabled
+                  >
+                    {{ t('compare.loading') }}
                   </option>
                 </select>
               </label>
