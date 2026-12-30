@@ -7,11 +7,12 @@ import {
   onBeforeUnmount,
   onMounted,
 } from 'vue';
-import { t, locale, messageText } from '../preferences';
+import { t, locale, messageText, formatSessionSql } from '../preferences';
 import { connectedSessionFilter, isOracleInternal } from '../session-filters';
 import Icon from './AppIcon.vue';
 import SqlCode from './SqlCode.vue';
 import SessionGrid from './SessionGrid.vue';
+import SessionPlan from './SessionPlan.vue';
 import WorkspaceSplitter from './WorkspaceSplitter.vue';
 import '../session-browser.css';
 
@@ -44,6 +45,7 @@ const details = local
         'io',
         'waits',
         'statement',
+        'plan',
         'previous',
         'cursors',
         'access',
@@ -285,40 +287,31 @@ onBeforeUnmount(() => {
 const sql = computed(() => detailRows.value[0]?.statement_text);
 const formatted = shallowRef(null);
 const formatting = ref(false);
-const shownSql = computed(() => formatted.value?.text ?? sql.value);
-const formatLabel = computed(() =>
-  t(formatted.value === null ? 'monitor.format' : 'monitor.original'),
+const shownSql = computed(() =>
+  formatSessionSql.value && formatted.value?.source === sql.value
+    ? formatted.value?.text
+    : sql.value,
 );
-// Refresh clears the detail temporarily. Keep formatting for the same SQL.
-watch(
-  [sql, () => ui.selected, () => ui.detail],
-  ([source, session, view], [, oldSession, oldView]) => {
-    if (
-      session !== oldSession ||
-      view !== oldView ||
-      (source && source !== formatted.value?.source)
-    )
-      formatted.value = null;
-  },
-);
-async function toggleFormat() {
-  if (formatted.value !== null) {
-    formatted.value = null;
-    return;
-  }
-  const source = sql.value;
-  const token = revision;
+watch([sql, formatSessionSql], async ([source, enabled], _, cleanup) => {
+  formatting.value = false;
+  if (!source || !enabled || formatted.value?.source === source) return;
+  let cancelled = false;
+  cleanup(() => {
+    cancelled = true;
+  });
   formatting.value = true;
   try {
     const { formatStatement } = await import('../format-statement');
-    if (!closed && token === revision)
+    if (!cancelled)
       formatted.value = { source, text: formatStatement(source, engine) };
   } catch {
-    if (!closed && token === revision) emit('notify', 'monitor.formatError');
+    if (cancelled) return;
+    formatted.value = { source, text: source };
+    emit('notify', 'monitor.formatError');
   } finally {
-    formatting.value = false;
+    if (!cancelled) formatting.value = false;
   }
-}
+});
 async function copySql() {
   try {
     await navigator.clipboard.writeText(shownSql.value);
@@ -573,20 +566,15 @@ async function copySql() {
                     ? t('monitor.previous')
                     : detailRows[0].sql_id || label(ui.detail)
                 }}</span>
+                <label>
+                  <input
+                    v-model="formatSessionSql"
+                    type="checkbox"
+                  />{{ t('monitor.format') }}
+                </label>
                 <button
                   class="button subtle compact"
-                  :title="formatLabel"
-                  :aria-label="formatLabel"
                   :disabled="formatting"
-                  @click="toggleFormat"
-                >
-                  <Icon
-                    :name="formatted === null ? 'Code2' : 'History'"
-                    :size="13"
-                  /><span>{{ formatLabel }}</span>
-                </button>
-                <button
-                  class="button subtle compact"
                   :title="t('common.copy')"
                   :aria-label="t('common.copy')"
                   @click="copySql"
@@ -606,6 +594,10 @@ async function copySql() {
               {{ t('monitor.emptySQL') }}
             </p>
           </template>
+          <SessionPlan
+            v-else-if="ui.detail === 'plan'"
+            :rows="detailRows"
+          />
           <p
             v-else-if="!detailRows.length"
             class="monitor-message"

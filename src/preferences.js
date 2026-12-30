@@ -11,6 +11,15 @@ function read(key, fallback, allowed) {
 }
 export const locale = ref(read('sqldb-locale', 'cs', ['cs', 'en']));
 export const theme = ref(read('sqldb-theme', 'dark', ['dark', 'light']));
+const formatKey = 'sqldb-format-session-sql';
+export const formatSessionSql = ref(
+  read(formatKey, 'false', ['true', 'false']) === 'true',
+);
+watch(formatSessionSql, (enabled) => {
+  try {
+    localStorage.setItem(formatKey, String(enabled));
+  } catch {}
+});
 export const syntaxTheme = ref(
   read('sqldb-syntax-theme', 'auto', ['auto', 'light', 'dark', 'navigator']),
 );

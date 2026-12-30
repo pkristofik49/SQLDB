@@ -653,8 +653,9 @@ nahradí předchozí. Odškrtnutím aktivní volby seskupení vypnete. Tažením
 změníte výšku detailu. Přehledy a detaily mají limit 5 000 řádků na dotaz. Pokud
 je odpověď delší, zobrazí se upozornění. Filtry pracují nad načtenými řádky.
 
-U aktuálního i posledního příkazu upraví tlačítko **Formátovat SQL** odsazení a
-zalomení řádků v náhledu. Tlačítkem **Původní SQL** obnovíte původní text.
+U aktuálního i posledního příkazu upraví volba **Formátovat SQL** odsazení a
+zalomení řádků v náhledu. Volba platí pro všechny relace a záložky prohlížeče
+relací. Ukládá se v tomto prohlížeči. Odškrtnutím obnovíte původní text.
 **Kopírovat** zkopíruje právě zobrazenou verzi. Formátování probíhá v prohlížeči
 a příkaz se při něm nespouští.
 
@@ -670,13 +671,17 @@ přihlášenou roli v dané databázi. Obě volby vycházejí z účtů připoje
 stejné databázi v tomto okně SQLDB. Proxy spojení přidává cílové schéma. Při
 zapnutí obou filtrů musí relace splnit obě podmínky.
 
-- **Oracle** používá `V$SESSION` v aktuální instanci. Zámky, UNDO a čekání mají
-  samostatné přehledy. Detail ověřuje `SID` i `SERIAL#`. Aktivní a předchozí SQL
-  pochází z `V$SQL`, pokud je tam příkaz stále dostupný. Další záložky čtou
-  podle potřeby `V$PROCESS`, `V$SESS_IO`, `V$OPEN_CURSOR`, `V$ACCESS`, `V$LOCK`,
-  `V$TRANSACTION`, `V$SESSION_LONGOPS`, `V$SESSTAT` a `V$STATNAME`. Nejsou-li
-  dané pohledy účtu přístupné, zobrazí se chyba u příslušného přehledu nebo
-  detailu.
+- **Oracle** používá `V$SESSION` v aktuální instanci. Záložka **Plán provedení**
+  načte při otevření z `V$SQL_PLAN` plán aktuálního kurzoru vybrané relace.
+  Ukazuje SQL_ID, číslo kurzoru, hash plánu, strom operací, odhady a podmínky.
+  Pokud se mezitím dotaz změnil, uvidíte plán právě běžícího příkazu. Pro
+  neaktivní relaci nebo blok PL/SQL nemusí být plán k dispozici. SQLDB sledovaný
+  příkaz nespouští. Zámky, UNDO a čekání mají samostatné přehledy. Detail
+  ověřuje `SID` i `SERIAL#`. Aktivní a předchozí SQL pochází z `V$SQL`, pokud je
+  tam příkaz stále dostupný. Další záložky čtou podle potřeby `V$PROCESS`,
+  `V$SESS_IO`, `V$OPEN_CURSOR`, `V$ACCESS`, `V$LOCK`, `V$TRANSACTION`,
+  `V$SESSION_LONGOPS`, `V$SESSTAT` a `V$STATNAME`. Nejsou-li dané pohledy účtu
+  přístupné, zobrazí se chyba u příslušného přehledu nebo detailu.
 - **PostgreSQL** používá `pg_stat_activity`, `pg_locks` a `pg_blocking_pids`.
   Detail rozlišuje procesy podle PID a času spuštění. Dostupnost údajů o jiných
   uživatelích závisí na oprávněních přihlášeného účtu.

@@ -2,6 +2,39 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatStatement } from '../src/format-statement.js';
 
+test('Oracle jobs keep compact declarations and complete time zones', () => {
+  const expected = [
+    'DECLARE',
+    '  job BINARY_INTEGER := :job;',
+    '  next_date TIMESTAMP WITH TIME ZONE := :mydate;',
+    '  broken BOOLEAN := FALSE;',
+    '  job_start TIMESTAMP(6) WITH LOCAL TIME ZONE := :start_date;',
+    'BEGIN',
+    '  IF NOT broken THEN',
+    '    run_job(job);',
+    '  END IF;',
+    'END;',
+  ].join('\n');
+  const compact = expected.replace(/\s+/g, ' ');
+  assert.equal(formatStatement(compact, 'oracle'), expected);
+  assert.equal(formatStatement(expected, 'oracle'), expected);
+  const sql = 'SELECT CAST(x AS TIMESTAMP WITH TIME ZONE) FROM t';
+  assert.match(formatStatement(sql, 'oracle'), /TIMESTAMP WITH TIME ZONE/);
+});
+
+test('PL/SQL layout preserves quoted content, comments and binds', () => {
+  const literal = "q'[a;\n\nEND; BEGIN]'";
+  const sql =
+    'DECLARE x t.col%TYPE := ' +
+    literal +
+    '; -- END;\nBEGIN FOR i IN 1..10 LOOP p(:x, i); END LOOP; END;';
+  const formatted = formatStatement(sql, 'oracle');
+  assert.ok(formatted.includes(literal));
+  assert.ok(formatted.includes('t.col%TYPE'));
+  assert.ok(formatted.includes('-- END;\nBEGIN'));
+  assert.ok(formatted.includes('FOR i IN 1..10 LOOP\n    p(:x, i);'));
+});
+
 test('formatting preserves Oracle hints, literals and bind variables', () => {
   const sql =
     'select /*+ index(t idx) */ t.a,t.b from table1 t ' +

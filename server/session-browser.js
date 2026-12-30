@@ -33,6 +33,15 @@ const oracleDetails = {
       AND q.child_number = s.sql_child_number
       AND q.address = s.sql_address`,
   ],
+  plan: [
+    `p.sql_id, p.child_number, p.plan_hash_value, p.id, p.depth,
+     p.operation, p.options, p.object_owner, p.object_name,
+     p.cost, p.cardinality, p.bytes, p.access_predicates, p.filter_predicates`,
+    `JOIN v$sql_plan p ON p.sql_id = s.sql_id
+      AND p.child_number = s.sql_child_number
+      AND p.address = s.sql_address
+      AND p.hash_value = s.sql_hash_value`,
+  ],
   previous: [
     's.prev_sql_id AS sql_id, q.sql_fulltext AS statement_text',
     `LEFT JOIN v$sql q ON q.sql_id = s.prev_sql_id
@@ -160,6 +169,7 @@ export function monitorQuery(
     join,
     userJoin,
     where && 'WHERE ' + where,
+    view === 'plan' && 'ORDER BY p.id',
     !detail && (isOracle ? 'ORDER BY s.sid' : 'ORDER BY s.pid'),
   ]
     .filter(Boolean)

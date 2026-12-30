@@ -117,6 +117,7 @@ test('Oracle monitor queries bind SID and serial for every detail', () => {
     'io',
     'waits',
     'statement',
+    'plan',
     'previous',
     'cursors',
     'access',
@@ -130,6 +131,14 @@ test('Oracle monitor queries bind SID and serial for every detail', () => {
     assert.match(sql, /WHERE s.sid = :1 AND s.serial# = :2/);
     assert.deepEqual(binds, [154, 33289]);
     if (view === 'statement') assert.match(sql, /q.sql_fulltext/);
+    if (view === 'plan') {
+      assert.match(sql, /JOIN v\$sql_plan p ON p.sql_id = s.sql_id/);
+      assert.match(sql, /p.child_number = s.sql_child_number/);
+      assert.match(sql, /p.address = s.sql_address/);
+      assert.match(sql, /p.hash_value = s.sql_hash_value/);
+      assert.match(sql, /ORDER BY p.id$/);
+      assert.doesNotMatch(sql, /EXPLAIN PLAN|sql_fulltext/i);
+    }
   }
   for (const view of ['sessions', 'locks', 'undo', 'waits']) {
     const { sql, binds } = monitorQuery('oracle', { view });
@@ -154,6 +163,7 @@ test('Postgres sessions are matched on backend start time and PID', () => {
 test('only known monitor views and bounded identifiers are accepted', () => {
   for (const request of [
     { view: 'statement' },
+    { view: 'plan' },
     { view: '__proto__' },
     { view: 'sessions;' },
     { view: 'locks', session: null },

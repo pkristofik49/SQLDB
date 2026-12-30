@@ -1,5 +1,5 @@
 // Split only at SQL boundaries, never inside comments or literals.
-function tokenize(source, dialect) {
+export function tokenize(source, dialect) {
   const tokens = [];
   for (let i = 0; i < source.length;) {
     const start = i,
