@@ -208,12 +208,39 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
     view: 'statement',
     session: { sid: 46, serial_no: 33 },
   });
+  const original = await code.textContent();
+  const requests = calls.length;
+  const format = pane.getByRole('button', { name: 'Formátovat SQL' });
+  const reset = pane.getByRole('button', { name: 'Původní SQL' });
+  await format.click();
+  await expect(reset).toBeVisible();
+  const formatted = await code.textContent();
+  expect(formatted).toContain('\nFROM\n');
+  await expect(code.locator('.syntax-keyword').first()).toHaveText('SELECT');
   await page.screenshot({ path: 'test-results/session-oracle.png' });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          window.copiedStatement = text;
+        },
+      },
+    });
+  });
+  await pane.getByRole('button', { name: 'Kopírovat' }).click();
+  expect(await page.evaluate(() => window.copiedStatement)).toBe(formatted);
+  await expect(page.locator('.toast-message')).toContainText('SQL příkaz');
+  await reset.click();
+  expect(await code.textContent()).toBe(original);
+  expect(calls).toHaveLength(requests);
+  await format.click();
+  await expect(reset).toBeVisible();
   await pane.getByLabel('Jen aktivní').check();
   await expect(rows).toHaveCount(1);
   await pane.getByLabel('Jen aktivní').uncheck();
   await pane.getByRole('searchbox').fill('ADMIN');
   await expect(code).toContainText('id = 47');
+  await expect(format).toBeVisible();
   await pane.getByRole('searchbox').fill('');
   await connected.check();
   await expect(code).toContainText('id = 46');
@@ -266,6 +293,9 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
   await pane.getByLabel('Fetch details').check();
   await pane.getByRole('button', { name: 'Current statement' }).click();
   await expect(code).toBeVisible();
+  await pane.getByRole('button', { name: 'Format SQL' }).click();
+  const originalButton = pane.getByRole('button', { name: 'Original SQL' });
+  await expect(originalButton).toBeInViewport();
   await page.screenshot({ path: 'test-results/session-mobile.png' });
   await page.clock.install();
   await pane.getByLabel('Interval in seconds').fill('5');
@@ -273,6 +303,8 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
   await pane.getByLabel('Auto refresh').check();
   await page.clock.fastForward(5100);
   await expect.poll(() => calls.length, { timeout: 8500 }).toBe(count + 2);
+  await expect(originalButton).toBeVisible();
+  expect(await code.textContent()).toContain('\nFROM\n');
   await page.getByRole('tab', { name: /Query/ }).first().click();
   await expect(pane).toHaveCount(0);
   await page.clock.fastForward(6000);

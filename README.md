@@ -653,6 +653,11 @@ nahradí předchozí. Odškrtnutím aktivní volby seskupení vypnete. Tažením
 změníte výšku detailu. Přehledy a detaily mají limit 5 000 řádků na dotaz. Pokud
 je odpověď delší, zobrazí se upozornění. Filtry pracují nad načtenými řádky.
 
+U aktuálního i posledního příkazu upraví tlačítko **Formátovat SQL** odsazení a
+zalomení řádků v náhledu. Tlačítkem **Původní SQL** obnovíte původní text.
+**Kopírovat** zkopíruje právě zobrazenou verzi. Formátování probíhá v prohlížeči
+a příkaz se při něm nespouští.
+
 **Skrýt interní procesy Oracle** ponechá jen relace typu `USER` s uživatelským
 jménem. Skryje účty `SYS`, `SYSTEM` a účty označené v `ALL_USERS` příznakem
 `ORACLE_MAINTAINED = 'Y'`. U verzí před 12.1.0.2 nebo při chybějícím údaji
@@ -704,9 +709,11 @@ dokončení se zobrazí počet připojených účtů.
 
 Jakmile je připojený alespoň jeden účet, ikona na řádku databáze umožní odpojit
 všechna její spojení v tomto okně SQLDB. Ikona u konkrétního uživatele nebo
-proxy schématu připojí či odpojí jen tento účet. Odpojení zastaví probíhající
-dotazy na příslušném spojení. Záložky s rozepsaným SQL zůstanou otevřené. Ikona
-tužky otevře nastavení přímo z průzkumníku.
+proxy schématu připojí či odpojí jen tento účet. V Připojeních i Projektech
+zůstane při kliknutí na ikonu otevřená aktuální SQL záložka. Kliknutím na jméno
+účtu otevřete jeho SQL editor. Odpojení zastaví probíhající dotazy na příslušném
+spojení. Záložky s rozepsaným SQL zůstanou otevřené. Ikona tužky otevře
+nastavení přímo z průzkumníku.
 
 V různých databázích mohou běžet dotazy současně. V rámci jednoho spojení
 probíhá vždy jedna operace. Zavření SQL záložky neodpojí databázi; odpojení nebo

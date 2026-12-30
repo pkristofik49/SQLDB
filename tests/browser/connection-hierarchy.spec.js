@@ -289,9 +289,14 @@ test('user and proxy actions apply to the selected row', async ({ page }) => {
       await expect(row).toHaveAttribute('title', account.name);
       await action('Připojit', account).click();
       await expect(action('Odpojit', account)).toBeEnabled();
+      await expect(page.locator('.worksheet-binding')).toContainText('Demo');
       expect(sessions.size).toBe([user, hr, sales].indexOf(account) + 1);
     }
     await group.screenshot({ path: 'test-results/account-actions.png' });
+    await group
+      .locator('.connection-select')
+      .filter({ hasText: 'SALES' })
+      .click();
     for (const account of [user, hr]) {
       await action('Odpojit', account).click();
       await expect(action('Připojit', account)).toBeEnabled();
@@ -462,6 +467,12 @@ test('database toggle connects all users and proxies in place', async ({
       'Připojit ' + proxies[0].name,
     );
     await group.screenshot({ path: 'test-results/connect-accounts.png' });
+    rejectProxy = false;
+    await group.locator('.account-connect').click();
+    await dialog.getByLabel('Heslo', { exact: true }).fill('temporary');
+    await dialog.getByRole('button', { name: 'Připojit', exact: true }).click();
+    await expect(group.locator('.live-dot')).toHaveCount(4);
+    await expect(page.locator('.worksheet-binding')).toContainText('Demo');
     await disconnect.click();
     await expect(group.locator('.live-dot')).toHaveCount(0);
     await expect(page.locator('.worksheet-disconnect')).toBeEnabled();

@@ -18,7 +18,7 @@ const props = defineProps({
   connecting: String,
 });
 const collapsed = defineModel({ type: Boolean, required: true });
-const emit = defineEmits(['connect', 'disconnect', 'notify']);
+const emit = defineEmits(['activate', 'connect', 'disconnect', 'notify']);
 const connected = (id) => !!props.states.get(id)?.sessionId;
 const projects = defineModel('projects', { type: Array, required: true });
 const expanded = reactive(new Set());
@@ -240,7 +240,7 @@ function removed(id) {
               }"
               :disabled="!!connecting"
               :title="projectAccountLabel(profile)"
-              @click="emit('connect', profile, { projectId: project.id })"
+              @click="emit('activate', profile, { projectId: project.id })"
             >
               <DatabaseIcon :type="profile.type" />
               <span>{{ projectAccountLabel(profile) }}</span>
@@ -255,7 +255,7 @@ function removed(id) {
                 :connected="connected(profile.id)"
                 :pending="connecting === profile.id"
                 :disabled="!!connecting"
-                @connect="emit('connect', profile, { projectId: project.id })"
+                @connect="emit('connect', profile)"
                 @disconnect="emit('disconnect', profile.id)"
               />
             </div>

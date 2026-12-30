@@ -113,8 +113,16 @@ test('projects share connections and toggle proxies separately', async ({
     const proxies = rows(proxy);
     await expect(pane.locator('.account-connect')).toHaveCount(4);
     const first = pane.locator('.project-name strong').first();
+    const binding = page.locator('.worksheet-binding');
+    const editor = page.locator('.code-input');
+    await editor.fill('SELECT 123;');
     await proxies.first().locator('.account-connect').click();
     const activeProject = page.locator('.project-tabs [aria-selected=true]');
+    await expect(proxies.locator('.live-dot')).toHaveCount(2);
+    await expect(activeProject).toHaveText('Bez projektu');
+    await expect(binding).toContainText('Demo');
+    await expect(editor).toHaveValue('SELECT 123;');
+    await proxies.first().locator('.project-account').click();
     await expect(activeProject).toHaveText(await first.innerText());
     await expect(
       page.locator('.connection-tab[aria-selected=true]'),
@@ -126,16 +134,24 @@ test('projects share connections and toggle proxies separately', async ({
     await expect(tree.locator('.live-dot')).toHaveCount(1);
     await expect(proxies.first().locator('.account-disconnect')).toBeEnabled();
     await pane.screenshot({ path: 'test-results/project-connections.png' });
+    await editor.fill('SELECT 456;');
     await tree.locator('.account-connect').click();
-    await expect(activeProject).toHaveText('Bez projektu');
     await expect(accounts.locator('.live-dot')).toHaveCount(2);
+    await expect(activeProject).toHaveText(await first.innerText());
+    await expect(binding).toContainText('PROJECT_USER[SALES]');
+    await expect(editor).toHaveValue('SELECT 456;');
     await expect(proxies.locator('.live-dot')).toHaveCount(2);
     await proxies.last().locator('.account-disconnect').click();
     await expect(proxies.locator('.account-connect')).toHaveCount(2);
     await expect(proxies.locator('.live-dot')).toHaveCount(0);
     await expect(tree.locator('.live-dot')).toHaveCount(1);
     await expect(accounts.locator('.live-dot')).toHaveCount(2);
-    await expect(page.locator('.worksheet-binding')).toContainText(user.name);
+    await expect(binding).toContainText('PROJECT_USER[SALES]');
+    await expect(binding).toContainText('Odpojeno');
+    await expect(editor).toHaveValue('SELECT 456;');
+    await tree.locator('.connection-select').first().click();
+    await expect(activeProject).toHaveText('Bez projektu');
+    await expect(binding).toContainText(user.name);
     await tree.locator('.account-disconnect').click();
     await expect(pane.locator('.live-dot')).toHaveCount(0);
     await expect(pane.locator('.account-connect')).toHaveCount(4);

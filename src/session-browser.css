@@ -215,9 +215,23 @@
   overflow-wrap: anywhere;
 }
 .monitor-sql > div {
-  justify-content: space-between;
+  gap: 4px;
   color: var(--muted);
   padding-block: 2px;
+}
+.monitor-sql > div > span {
+  margin-right: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.monitor-sql .button {
+  flex: none;
+}
+@container (max-width: 430px) {
+  .monitor-sql .button span {
+    display: none;
+  }
 }
 .monitor-sql pre {
   flex: 1;

@@ -285,8 +285,7 @@ const activityState = computed(
     explorerStates.value[0] ??
     databaseStates.value.at(-1),
 );
-const pendingTabId = ref(null);
-const pendingProjectId = ref('');
+const pendingOptions = ref({});
 function isQueryBusy(id) {
   const state = databases.value.get(id);
   return (
@@ -503,6 +502,9 @@ async function showDialog(dialog) {
     dialog.showModal();
   });
 }
+function connectOnly(profile) {
+  return requestConnect(profile, { background: true });
+}
 function requestConnect(profile, options = {}) {
   if (!profile || connecting.value) return;
   profile =
@@ -522,23 +524,18 @@ function requestConnect(profile, options = {}) {
     state?.sessionId &&
     connectionTarget(state.profile) === connectionTarget(profile)
   ) {
+    if (options.background) return true;
     const selected = selectConnection(profile, preferred, project);
     sideMode.value = 'explorer';
     return selected;
   }
   if (profile.type === 'sqlite' || profile.hasSavedPassword)
-    return connect(profile, undefined, undefined, preferred, project);
-  return promptPassword(profile, '', preferred, project);
+    return connect(profile, undefined, undefined, options);
+  return promptPassword(profile, '', options);
 }
-async function promptPassword(
-  profile,
-  message = '',
-  preferred = null,
-  project = '',
-) {
-  pendingProjectId.value = project;
+async function promptPassword(profile, message = '', options = {}) {
+  pendingOptions.value = options;
   pendingConnection.value = profile;
-  pendingTabId.value = preferred;
   password.value = '';
   passwordError.value = message;
   rememberPassword.value = !!profile.hasSavedPassword;
@@ -550,8 +547,7 @@ async function promptPassword(
   } finally {
     password.value = '';
     pendingConnection.value = null;
-    pendingTabId.value = null;
-    pendingProjectId.value = '';
+    pendingOptions.value = {};
   }
 }
 async function openSession(profile, body = {}) {
@@ -582,17 +578,18 @@ async function openSession(profile, body = {}) {
         ? { ...item, hasSavedPassword: data.profile.hasSavedPassword }
         : item,
   );
+  if (queryState.value?.profile.id === profile.id) active.value = data.profile;
   return data.profile;
 }
 async function connect(
   profile,
   secret,
   remember,
-  preferred = pendingTabId.value,
-  project = pendingProjectId.value,
+  options = pendingOptions.value,
 ) {
+  const { tabId, projectId, background } = options;
   connecting.value = profile.id;
-  error.value = '';
+  if (!background) error.value = '';
   try {
     const body = {};
     if (secret !== undefined) body.password = secret;
@@ -600,20 +597,22 @@ async function connect(
     const opened = await openSession(profile, body);
     // A slow reconnect must not take focus back from another window.
     const selected =
-      (preferred == null || tab.value.id === preferred) &&
-      selectConnection(opened, preferred, project);
+      !background &&
+      (tabId == null || tab.value.id === tabId) &&
+      selectConnection(opened, tabId, projectId);
     if (selected) sideMode.value = 'explorer';
     password.value = '';
     if (explorerStates.value.includes(databases.value.get(profile.id)))
       await refreshObjects(profile.id);
+    const success = background || selected;
     if (passwordDialog.value?.open)
-      passwordDialog.value.close(selected ? 'connected' : '');
+      passwordDialog.value.close(success ? 'connected' : '');
     notify('connections.connectedTo', { name: profile.name });
-    return selected;
+    return success;
   } catch (e) {
     if (pendingConnection.value) passwordError.value = e.message;
     else if (profile.type !== 'sqlite' && secret === undefined)
-      return promptPassword(profile, e.message, preferred, project);
+      return promptPassword(profile, e.message, options);
     else error.value = e.message;
   } finally {
     connecting.value = '';
@@ -659,8 +658,6 @@ async function connectDatabase(database) {
     connectingDatabase.value = '';
   }
   const ids = liveConnectionIds(database, databases.value);
-  if (ids.includes(tab.value.connectionId) && querySession.value)
-    selectTab(tab.value);
   notify(failure ? 'hierarchy.connectFailure' : 'hierarchy.connectSummary', {
     name: database.name,
     count: ids.length,
@@ -1162,7 +1159,7 @@ onMounted(async () => {
         (!restored.connectionId &&
           (!restored.sql.trim() || restored.sql === defaultSql)))
     ) {
-      await connect(demo, undefined, undefined, restored.id);
+      await connect(demo, undefined, undefined, { tabId: restored.id });
       if (
         tab.value === restored &&
         querySession.value &&
@@ -1371,7 +1368,7 @@ onBeforeUnmount(() => {
               :manage="sideMode === 'connections'"
               :busy="isFamilyBusy"
               @activate="activateAccount"
-              @connect="requestConnect"
+              @connect="connectOnly"
               @connect-database="connectDatabase"
               @disconnect="disconnect"
               @disconnect-database="disconnectDatabase"
@@ -1532,7 +1529,8 @@ onBeforeUnmount(() => {
             :states="databases"
             :connecting="connecting"
             :active-id="active?.id"
-            @connect="requestConnect"
+            @activate="requestConnect"
+            @connect="connectOnly"
             @disconnect="disconnect"
             @notify="notify"
           />
@@ -2652,7 +2650,8 @@ onBeforeUnmount(() => {
       >
         <Icon
           :name="
-            toast.key === 'hierarchy.connectFailure'
+            toast.key === 'hierarchy.connectFailure' ||
+            toast.key === 'monitor.formatError'
               ? 'CircleAlert'
               : 'CircleCheck'
           "

@@ -283,10 +283,46 @@ onBeforeUnmount(() => {
   observer?.disconnect();
 });
 const sql = computed(() => detailRows.value[0]?.statement_text);
+const formatted = shallowRef(null);
+const formatting = ref(false);
+const shownSql = computed(() => formatted.value?.text ?? sql.value);
+const formatLabel = computed(() =>
+  t(formatted.value === null ? 'monitor.format' : 'monitor.original'),
+);
+// Refresh clears the detail temporarily. Keep formatting for the same SQL.
+watch(
+  [sql, () => ui.selected, () => ui.detail],
+  ([source, session, view], [, oldSession, oldView]) => {
+    if (
+      session !== oldSession ||
+      view !== oldView ||
+      (source && source !== formatted.value?.source)
+    )
+      formatted.value = null;
+  },
+);
+async function toggleFormat() {
+  if (formatted.value !== null) {
+    formatted.value = null;
+    return;
+  }
+  const source = sql.value;
+  const token = revision;
+  formatting.value = true;
+  try {
+    const { formatStatement } = await import('../format-statement');
+    if (!closed && token === revision)
+      formatted.value = { source, text: formatStatement(source, engine) };
+  } catch {
+    if (!closed && token === revision) emit('notify', 'monitor.formatError');
+  } finally {
+    formatting.value = false;
+  }
+}
 async function copySql() {
   try {
-    await navigator.clipboard.writeText(sql.value);
-    emit('notify', 'explorer.copied');
+    await navigator.clipboard.writeText(shownSql.value);
+    emit('notify', 'monitor.copied');
   } catch {
     emit('notify', 'explorer.copyUnavailable');
   }
@@ -539,15 +575,29 @@ async function copySql() {
                 }}</span>
                 <button
                   class="button subtle compact"
+                  :title="formatLabel"
+                  :aria-label="formatLabel"
+                  :disabled="formatting"
+                  @click="toggleFormat"
+                >
+                  <Icon
+                    :name="formatted === null ? 'Code2' : 'History'"
+                    :size="13"
+                  /><span>{{ formatLabel }}</span>
+                </button>
+                <button
+                  class="button subtle compact"
+                  :title="t('common.copy')"
+                  :aria-label="t('common.copy')"
                   @click="copySql"
                 >
                   <Icon
                     name="Copy"
                     :size="13"
-                  />{{ t('common.copy') }}
+                  /><span>{{ t('common.copy') }}</span>
                 </button>
               </div>
-              <pre><SqlCode :sql="sql" :database-type="engine"/></pre>
+              <pre><SqlCode :sql="shownSql" :database-type="engine"/></pre>
             </div>
             <p
               v-else
