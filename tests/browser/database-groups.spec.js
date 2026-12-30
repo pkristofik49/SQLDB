@@ -19,7 +19,40 @@ test('the Connections header has two creation icons', async ({ page }) => {
     await expect(dialog.getByRole('heading', { name })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
+    await expect(page.locator('.explorer-pane')).toBeVisible();
+    await expect(page.locator('.projects-pane')).toBeVisible();
   }
+});
+
+test('dismissing creation dialogs preserves the sidebar', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const explorer = page.locator('.explorer-pane');
+  const projects = page.locator('.projects-pane');
+  const search = explorer.getByRole('textbox');
+  const header = page.locator('.connections-pane .sidebar-section-heading');
+  const dialog = page.getByRole('dialog');
+  await projects.getByRole('button', { name: 'Rozbalit projekty' }).click();
+  await search.fill('customers');
+  const bounds = await explorer.boundingBox();
+  for (const [name, action] of [
+    ['Nová databáze', 'Zavřít'],
+    ['Nová databáze', 'Zrušit'],
+    ['Nová složka', 'Zrušit'],
+  ]) {
+    await header.getByRole('button', { name, exact: true }).click();
+    await dialog.getByRole('button', { name: action, exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(search).toHaveValue('customers');
+    await expect(projects.locator('.projects-content')).toBeVisible();
+    expect(await explorer.boundingBox()).toEqual(bounds);
+  }
+  await page.getByRole('button', { name: 'Správa připojení' }).click();
+  await header.getByRole('button', { name: 'Nová databáze' }).click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.connection-guide')).toBeVisible();
+  await expect(explorer).toBeHidden();
 });
 
 test('custom folders organize live databases without reconnecting', async ({

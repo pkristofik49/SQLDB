@@ -337,8 +337,6 @@ function notify(key, params = {}) {
 }
 function hierarchyModal(mode, database = null, profile = null) {
   newDatabaseGroupId.value = null;
-  if (!profile) sideMode.value = 'connections';
-  sidebarOpen.value = true;
   hierarchyMode.value = mode;
   editDatabase.value = database;
   editProfile.value = profile;
@@ -349,13 +347,12 @@ function newDatabaseInGroup(groupId) {
   newDatabaseGroupId.value = groupId;
 }
 function openFolder(group = null) {
-  sideMode.value = 'connections';
-  sidebarOpen.value = true;
   editFolder.value = group;
   folderModalOpen.value = true;
 }
 async function folderSaved() {
   folderModalOpen.value = false;
+  if (!editFolder.value) sideMode.value = 'connections';
   await reloadConnections();
   notify('groups.saved');
 }
@@ -413,6 +410,7 @@ async function reloadConnections(affectedIds = []) {
 async function hierarchySaved(result) {
   modalOpen.value = false;
   proxyDialog.value = null;
+  if (result.database && !editProfile.value) sideMode.value = 'connections';
   await reloadConnections(result.affectedIds);
   const id =
     result.database?.id ||
