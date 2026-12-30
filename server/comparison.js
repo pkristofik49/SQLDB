@@ -1,4 +1,5 @@
 import { translate } from '../shared/i18n.js';
+import { systemIndexKeys } from './oracle-catalog.js';
 import { normalizeDefinitionOptions } from '../shared/definition-options.js';
 
 const sourceKinds = new Set([
@@ -47,6 +48,13 @@ export async function comparisonBatch(
 ) {
   const { schema, type, names, options, mode } = request ?? {};
   const valid = (s) => typeof s === 'string' && s.length && s.length <= 8192;
+  if (
+    engine === 'oracle' &&
+    mode === 'systemIndexKeys' &&
+    type === 'INDEX' &&
+    valid(schema)
+  )
+    return systemIndexKeys(records, schema);
   if (
     !valid(schema) ||
     !valid(type) ||

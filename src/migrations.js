@@ -114,6 +114,7 @@ export function migrationScripts(row, config) {
   const { engine } = config;
   if (
     !supportsMigration(row.type, engine) ||
+    row.systemIndex ||
     row.source?.error ||
     row.target?.error ||
     !['different', 'missingSource', 'missingTarget'].includes(row.status)

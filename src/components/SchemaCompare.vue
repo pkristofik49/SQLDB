@@ -71,6 +71,8 @@ const flags = computed(() => {
       if (relevant.value.includes('TABLE')) keys.push('includeConstraints');
       if (oracleDdl.value && relevant.value.includes('TABLE'))
         keys.push('ignoreNoInmemory');
+      if (oracleDdl.value && relevant.value.includes('INDEX'))
+        keys.push('ignoreSysIndexNames');
       const physical = ['TABLE', 'INDEX', 'MATERIALIZED VIEW'];
       if (
         props.engine === 'oracle' &&

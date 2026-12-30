@@ -11,6 +11,7 @@ import {
 } from './comparison';
 import { t } from './preferences';
 import { supportsMigration } from './migrations';
+import { indexOptions, matchSystemIndexes } from './oracle-indexes';
 
 export const sides = ['source', 'target'];
 export const states = [
@@ -244,10 +245,15 @@ export function useComparison(props, emit) {
         config.source.session === config.target.session &&
         config.source.schema === config.target.schema;
       const target = same ? source : await catalog(config.target, type);
-      const rows = matchObjects(source, target, config);
+      const rows = await matchSystemIndexes(
+        matchObjects(source, target, config),
+        config,
+        request,
+      );
       if (!rows.length) throw new Error(t('compare.noObjects'));
       const pending = [];
       for (const row of rows) {
+        if (row.status) continue;
         if (!row.source) row.status = 'missingSource';
         else if (!row.target) row.status = 'missingTarget';
         else if (ui.mode === 'names') row.status = 'both';
@@ -257,7 +263,11 @@ export function useComparison(props, emit) {
       const size = props.engine === 'oracle' ? 8 : 20;
       for (let i = 0; i < total;) {
         const type = pending[i].type;
-        const batch = pending.slice(i, i + size).filter((r) => r.type === type);
+        // Structural matches can put another run of indexes after tables.
+        // Consume only the contiguous part so no intervening row is skipped.
+        let end = i + 1;
+        while (end < i + size && pending[end]?.type === type) end++;
+        const batch = pending.slice(i, end);
         progress.value = { type, done: i, total };
         for (const key of sides) await fetchBatch(config, batch, key);
         for (const row of batch) {
@@ -265,7 +275,12 @@ export function useComparison(props, emit) {
           row.status =
             source.error || target.error
               ? 'failed'
-              : compareText(target.text, source.text, config, row.type)
+              : compareText(
+                    target.text,
+                    source.text,
+                    indexOptions(row, config),
+                    row.type,
+                  )
                 ? 'equal'
                 : 'different';
           if (row.status !== 'different') {
@@ -273,7 +288,7 @@ export function useComparison(props, emit) {
             delete target.metadata;
           }
         }
-        i += batch.length;
+        i = end;
       }
       ensureActive();
       rows.sort((a, b) => states.indexOf(a.status) - states.indexOf(b.status));

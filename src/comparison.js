@@ -3,6 +3,7 @@ import { tokenize } from './sql-statements.js';
 import { omitTableStorage } from './oracle-storage.js';
 import { sortTableConstraints } from './oracle-constraints.js';
 import { sequenceText } from './sequence-comparison.js';
+import { indexNameEnd } from './oracle-indexes.js';
 
 export const relations = ['TABLE', 'VIEW', 'MATERIALIZED VIEW'];
 export const engines = {
@@ -40,6 +41,7 @@ export function comparisonPreferences(engine, value) {
     mode: 'definition',
     ignoreSchema: true,
     ignoreNoInmemory: true,
+    ignoreSysIndexNames: true,
     ignoreSpace: true,
     ignoreCase: false,
     ignoreComments: false,
@@ -208,10 +210,13 @@ export function comparisonKeys(
       ? trailingNoInmemory(text)
       : null;
   const lines = [[]];
+  const indexEnd =
+    type === 'INDEX' && options.maskIndexName ? indexNameEnd(text) : null;
   let skipDot = false;
   scanSql(text, engine, (token, style, end) => {
     let value = token;
-    if (
+    if (end === indexEnd) value = '';
+    else if (
       omitted &&
       end > omitted.start &&
       end <= omitted.end &&

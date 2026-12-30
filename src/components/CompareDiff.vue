@@ -4,6 +4,7 @@ import { t, messageText } from '../preferences';
 import { alignLines, comparisonKeys } from '../comparison';
 import { highlightSql } from '../sql-highlight';
 import { migrationScripts } from '../migrations';
+import { indexOptions } from '../oracle-indexes';
 import MigrationScripts from './MigrationScripts.vue';
 import Icon from './AppIcon.vue';
 
@@ -24,7 +25,7 @@ const sides = keys.map((key) => {
           text,
           config.engine,
           config[key].schema,
-          config,
+          indexOptions(row, config),
           row.type,
         );
   return {

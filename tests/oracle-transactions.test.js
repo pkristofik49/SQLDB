@@ -86,6 +86,20 @@ async function oracle(context, { readOnly = true, count = 4001 } = {}) {
         ]);
       if (sql.includes('all_tab_comments'))
         return result([{ comment: 'Table comment' }]);
+      if (sql.includes('AS lob_column'))
+        return result([
+          {
+            index_name: 'SYS_C00042',
+            table_owner: 'APP',
+            table_name: 'SAMPLE',
+            index_type: 'NORMAL',
+            uniqueness: 'UNIQUE',
+            visibility: 'VISIBLE',
+            partitioned: 'NO',
+            column_name: 'ID',
+            descend: 'ASC',
+          },
+        ]);
       if (sql.includes('all_indexes'))
         return result([
           {
@@ -205,6 +219,29 @@ test('compare Oracle DDL in one read-only transaction per batch', async (t) => {
     ['T1', 'T2'],
   );
   assert.ok(events.every((e) => e.source === 'internal'));
+});
+
+test('Oracle system indexes use one read-only catalog query', async (t) => {
+  const { adapter, calls } = await oracle(t);
+  const base = await serveOracle(t, adapter);
+  const response = await fetch(base + '/api/sessions/test/compare', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      schema: 'APP',
+      type: 'INDEX',
+      mode: 'systemIndexKeys',
+    }),
+  });
+  assert.equal(response.status, 200);
+  const [index] = await response.json();
+  assert.equal(index.name, 'SYS_C00042');
+  assert.equal(index.table, 'SAMPLE');
+  assert.deepEqual(index.columns, [['ID', null, 'ASC']]);
+  assert.deepEqual(transactions(calls), pair);
+  const queries = sqlCalls(calls).filter((c) => c.sql.includes('all_indexes'));
+  assert.equal(queries.length, 1);
+  assert.deepEqual(queries[0].binds, ['APP']);
 });
 
 test('Oracle view refresh filters ALL_OBJECTS before pagination', async (t) => {

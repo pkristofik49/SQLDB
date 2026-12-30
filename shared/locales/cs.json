@@ -43,6 +43,7 @@
   "compare.formatError": "Kód nelze bezpečně naformátovat. Vypněte formátování před porovnáním.",
   "compare.ignoreSchema": "Ignorovat vlastní schéma v SQL",
   "compare.ignoreNoInmemory": "Ignorovat koncové NO INMEMORY u tabulek",
+  "compare.ignoreSysIndexNames": "Ignorovat názvy indexů SYS_… a porovnat jejich strukturu",
   "compare.ignoreStorage": "Ignorovat podmínky uložení (STORAGE, TABLESPACE, LOB)",
   "compare.ignoreSpace": "Ignorovat mezery a zalomení",
   "compare.ignoreCase": "Ignorovat velikost písmen v SQL",

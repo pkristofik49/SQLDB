@@ -665,6 +665,16 @@ neukládají. Při otevření objektu z průzkumníku má přednost jeho typ.
   triggery zvolte jako samostatné typy. Při ignorování vlastního schématu se
   vynechají jeho kvalifikátory. Řetězce se zachovají.
 
+U indexů Oracle je při porovnání DDL ve výchozím stavu zapnutá volba **Ignorovat
+názvy indexů SYS\_… a porovnat jejich strukturu**. SQLDB ověří v katalogu, zda
+název vytvořil Oracle. U takových indexů ve dvou schématech porovná tabulku,
+typ, jedinečnost, viditelnost, rozdělení na oddíly, pořadí sloupců, výrazy a
+směr řazení. Každý index spáruje nejvýše jednou. Oba názvy najdete v přehledu
+shodných objektů. Index bez protějšku zůstane mezi rozdíly. Pro systémové indexy
+se při zapnuté volbě nenabízí samostatný migrační skript. Vypnutím volby se
+vrátíte k párování podle názvů. Při kontrole pouze názvů a typů se vždy použijí
+skutečné názvy.
+
 Při zahrnutí komentářů do DDL je první komentář k tabulce nebo pohledu.
 Komentáře ke sloupcům SQLDB řadí podle názvu sloupce. Rozdílné pořadí komentářů
 v katalogu tak neovlivní porovnání. Pořadí samotných sloupců v definici zůstává

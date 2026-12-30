@@ -126,13 +126,46 @@ async function mockOracle(page, onCompare = () => {}) {
           { schema, name: 'SEQ_COUNTER', type: 'SEQUENCE' },
           { schema, name: 'SEQ_MIN', type: 'SEQUENCE' },
           { schema, name: 'SEQ_CACHE', type: 'SEQUENCE' },
+          { schema, name: 'IX_ID', type: 'INDEX' },
+          {
+            schema,
+            type: 'INDEX',
+            name: schema === 'DEV' ? 'SYS_C00127946' : 'SYS_C00801626',
+          },
         ],
       });
     });
     await page.route(base + '/compare', async (r) => {
       await onCompare();
-      const { schema, names } = r.request().postDataJSON();
+      const { schema, names, mode } = r.request().postDataJSON();
+      if (mode === 'systemIndexKeys') {
+        return r.fulfill({
+          json: [
+            {
+              owner: schema,
+              name: schema === 'DEV' ? 'SYS_C00127946' : 'SYS_C00801626',
+              table: 'INVOICES',
+              kind: 'NORMAL',
+              partitioned: 'NO',
+              unique: 'UNIQUE',
+              visibility: 'VISIBLE',
+              columns: [['ID', null, 'ASC']],
+            },
+          ],
+        });
+      }
       const json = names.map((name) => {
+        if (name.startsWith('SYS_C') || name === 'IX_ID')
+          return {
+            definition:
+              'CREATE UNIQUE INDEX "' +
+              schema +
+              '"."' +
+              name +
+              '" ON "' +
+              schema +
+              '"."INVOICES" ("ID");',
+          };
         if (name.startsWith('SEQ_')) {
           const differs = (field) => schema === 'DEV' && name === field;
           return {
@@ -204,6 +237,54 @@ async function openOracleComparison(page) {
   await expect(page.locator('.worksheet-binding')).toContainText('Reports');
   await page.locator('.compare-open').click();
 }
+
+test('match Oracle SYS indexes and remember strict comparison', async ({
+  page,
+}) => {
+  let requests = 0;
+  await mockOracle(page, () => requests++);
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await openOracleComparison(page);
+  const pane = page.locator('.comparison');
+  const ignore = pane.getByLabel(/Ignorovat názvy indexů SYS_/);
+  const run = pane.getByRole('button', { name: 'Porovnat', exact: true });
+  await pane.locator('.target select').last().selectOption('PROD');
+  await expect(ignore).toHaveCount(0);
+  await pane.getByText('Zrušit výběr', { exact: true }).click();
+  await pane.getByLabel('Indexy', { exact: true }).check();
+  await pane.getByLabel('Zahrnout názvy').fill('SYS_*');
+  await expect(ignore).toBeChecked();
+  await run.click();
+  await pane.getByRole('button', { name: /Shodné/ }).click();
+  await expect(pane.locator('tr.equal')).toHaveCount(1);
+  expect(requests).toBe(2);
+  await pane.locator('tr.equal').click();
+  const modal = page.getByRole('dialog');
+  await expect(modal.locator('.source code')).toContainText('SYS_C00127946');
+  await expect(modal.locator('.target code')).toContainText('SYS_C00801626');
+  await expect(modal.locator('.changed, .migration')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await pane.getByText('Změnit nastavení').click();
+  await ignore.uncheck();
+  const before = requests;
+  await run.click();
+  await expect(pane.locator('tr.missingSource')).toContainText('SYS_C00801626');
+  await expect(pane.locator('tr.missingTarget')).toContainText('SYS_C00127946');
+  expect(requests).toBe(before);
+  await page.reload();
+  await openOracleComparison(page);
+  await expect(ignore).not.toBeChecked();
+  await pane.locator('.target select').last().selectOption('PROD');
+  await ignore.check();
+  await pane.getByLabel('Tabulky', { exact: true }).check();
+  await pane.getByLabel(/Ignorovat podmínky uložení/).uncheck();
+  await pane.getByLabel('Zahrnout názvy').fill('IX_ID, INVOICES, SYS_*');
+  await run.click();
+  await expect(pane.locator('tr.different')).toContainText('INVOICES');
+  await pane.getByRole('button', { name: /Shodné/ }).click();
+  await expect(pane.locator('tr.equal')).toHaveCount(2);
+});
 
 test('sequence rules affect matching, detail and preview', async ({ page }) => {
   await mockOracle(page);
