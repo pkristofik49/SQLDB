@@ -21,18 +21,31 @@
   background: var(--theme-surface-171d1f, #171d1f);
   gap: 4px;
 }
-.project-tabs button,
-.connection-tab {
+.level-tab {
+  display: flex;
+  align-items: center;
   flex: none;
+  max-width: min(390px, 90%);
+}
+.level-tab .tab-close {
+  margin-left: 1px;
+}
+.unsaved-dot.save-error {
+  background: var(--theme-ink-ec9b98);
+  width: 7px;
+  height: 7px;
+}
+.project-tabs [role='tab'],
+.connection-tab {
+  min-width: 0;
   gap: 8px;
-  padding: 0 12px;
+  padding: 0 6px 0 10px;
   height: 36px;
-  max-width: min(360px, 85%);
   color: var(--muted);
   font-size: 0.8125rem;
   white-space: nowrap;
 }
-.project-tabs button {
+.project-tabs [role='tab'] {
   font-weight: var(--ui-bold, 600);
   border-bottom: 2px solid transparent;
 }
@@ -48,7 +61,7 @@
 .workspace-tabs .drop-right {
   box-shadow: inset -3px 0 var(--green);
 }
-.project-tabs [aria-selected='true'] {
+.project-tabs [role='tab'][aria-selected='true'] {
   color: var(--green);
   border-color: var(--green);
 }

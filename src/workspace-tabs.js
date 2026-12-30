@@ -1,4 +1,5 @@
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, inject } from 'vue';
+import { useWorksheetFiles } from './worksheet-files';
 import {
   bindWorksheet,
   connectionTarget,
@@ -30,17 +31,38 @@ export function useWorkspaceTabs({
   onSelect,
   onClose,
 }) {
-  let saved, index;
+  const saved = inject('savedWorksheets');
+  let index,
+    closed = [];
   try {
-    saved = JSON.parse(localStorage.getItem('sqldb-tabs'));
     index = Number(localStorage.getItem('sqldb-current-tab'));
+    const data = JSON.parse(localStorage.getItem('sqldb-closed-tabs'));
+    if (Array.isArray(data)) closed = data;
   } catch {}
+  const hidden = ref(new Set(closed));
+  const projectKey = (id) => JSON.stringify([id]);
+  const groupKey = (id, key) => JSON.stringify([id, key]);
+  watch(
+    hidden,
+    (set) => {
+      try {
+        localStorage.setItem('sqldb-closed-tabs', JSON.stringify([...set]));
+      } catch {}
+    },
+    { deep: true },
+  );
+  const empty = (id = '') => ({ ...createWorksheet(0, '', id), empty: true });
   const tabs = ref(restoreWorksheets(saved, defaultSql));
-  const tab = ref(tabs.value[index] ?? tabs.value[0]);
-  let nextId = Math.max(...tabs.value.map((doc) => doc.id)) + 1;
+  const tab = ref(tabs.value[index] ?? tabs.value[0] ?? empty());
+  let nextId = Math.max(0, ...tabs.value.map((doc) => doc.id)) + 1;
   let visit = 1;
   tab.value.visit = visit;
   const projects = ref([]);
+  const visibleProjects = computed(() =>
+    [{ id: '', name: t('workspace.general') }, ...projects.value].filter(
+      (p) => !hidden.value.has(projectKey(p.id)),
+    ),
+  );
   const projectId = computed(() => tab.value.projectId);
   const project = computed(() =>
     projects.value.find((item) => item.id === projectId.value),
@@ -48,6 +70,7 @@ export function useWorkspaceTabs({
   const worksheets = computed(() =>
     tabs.value.filter((doc) => typeof doc.sql === 'string'),
   );
+  const flush = useWorksheetFiles(worksheets, tab, notify);
 
   function projectFor(profile) {
     return project.value?.connectionIds.includes(profile.id)
@@ -55,6 +78,12 @@ export function useWorkspaceTabs({
       : '';
   }
   function selectTab(item) {
+    if (!item.empty) {
+      hidden.value.delete(projectKey(item.projectId));
+      hidden.value.delete(
+        groupKey(item.projectId, item.connectionId || 'unassigned'),
+      );
+    }
     tab.value = item;
     tab.value.visit = ++visit;
     onSelect(tab.value);
@@ -85,7 +114,10 @@ export function useWorkspaceTabs({
       ),
     );
     item ??= group.find(
-      (doc) => !doc.connectionId && (!doc.sql.trim() || doc.sql === defaultSql),
+      (doc) =>
+        !doc.fileError &&
+        !doc.connectionId &&
+        (!doc.sql.trim() || doc.sql === defaultSql),
     );
     if (!item) return !!newTab('', profile, id);
     bindWorksheet(item, profile);
@@ -95,6 +127,7 @@ export function useWorkspaceTabs({
 
   // A changed target must never share a group with its previous worksheets.
   const groups = computed(() => {
+    if (hidden.value.has(projectKey(projectId.value))) return [];
     const result = new Map();
     function add(binding, profile, doc) {
       const key = JSON.stringify([binding.connectionId, binding.target]);
@@ -140,10 +173,18 @@ export function useWorkspaceTabs({
       add(doc, profile, doc);
     }
     if (!project.value) profiles.forEach(addProfile);
-    return [...result.values()];
+    return [...result.values()].filter(
+      (item) =>
+        item.documents.length ||
+        !hidden.value.has(groupKey(projectId.value, item.orderId)),
+    );
   });
   const group = computed(() =>
-    groups.value.find((item) => item.documents.includes(tab.value)),
+    groups.value.find(
+      (item) =>
+        item.documents.includes(tab.value) ||
+        (tab.value.empty && tab.value.groupKey === item.key),
+    ),
   );
   function reorderDocuments(ids) {
     // Replace only this group's slots. Other projects and connections keep
@@ -161,14 +202,16 @@ export function useWorkspaceTabs({
     else newTab('', item.profile);
   }
   function selectProject(id) {
+    hidden.value.delete(projectKey(id));
     const last = recent(tabs.value.filter((doc) => doc.projectId === id));
     if (last) return selectTab(last);
     const entry = projects.value.find((item) => item.id === id);
     const first = entry?.connectionIds
+      .filter((key) => !hidden.value.has(groupKey(id, key)))
       .map((key) => connections.value.find((p) => p.id === key))
       .find(Boolean);
     if (!id || first) return newTab('', first, id);
-    selectTab({ ...createWorksheet(0, '', id), empty: true });
+    selectTab(empty(id));
   }
 
   function openComparison(profile) {
@@ -266,8 +309,9 @@ export function useWorkspaceTabs({
     return true;
   }
 
-  function removeTabs(matches) {
+  function removeTabs(matches, level = 'document') {
     const old = tab.value;
+    const currentGroup = group.value;
     tabs.value = tabs.value.filter((item) => !matches(item));
     if (!matches(old)) return;
     const others = tabs.value.filter(
@@ -277,21 +321,62 @@ export function useWorkspaceTabs({
       recent(others.filter((item) => sameConnection(item, old))) ??
       recent(others);
     if (next) return selectTab(next);
-    // Closing a project's last window should not switch to a different project.
-    const profile = connections.value.find(
-      (p) => p.id === old.connectionId && connectionTarget(p) === old.target,
-    );
-    if (worksheets.value.length >= 20) selectTab(recent(worksheets.value));
-    else if (profile) newTab('', profile, old.projectId);
-    else selectProject(old.projectId);
+    if (level === 'project') {
+      const last = recent(tabs.value);
+      return selectTab(last || empty(visibleProjects.value[0]?.id));
+    }
+    const placeholder = empty(old.projectId);
+    if (level === 'document' && currentGroup?.profile) {
+      bindWorksheet(placeholder, currentGroup.profile);
+      placeholder.groupKey = currentGroup.key;
+    }
+    selectTab(placeholder);
+  }
+  async function closeMatching(matches, level, name, key) {
+    const docs = tabs.value.filter(matches);
+    const placeholder =
+      tab.value.empty && matches(tab.value) ? tab.value : null;
+    if (docs.some((d) => d.execution || d.tests?.loading || d.compare?.loading))
+      return notify('workspace.closingBusy');
+    if (docs.some((d) => d.transactionActive)) {
+      if (!confirm(t('editor.closeTransaction'))) return;
+    } else if (docs.some((d) => d.sql?.trim())) {
+      const msg =
+        level === 'document'
+          ? t('editor.closeConfirm')
+          : t('workspace.closeMany', { name });
+      if (!confirm(msg)) return;
+    }
+    await Promise.all(docs.map(flush));
+    if (docs.some((d) => d.saving)) return notify('workspace.saveFailed');
+    if (docs.some((d) => d.execution || d.tests?.loading || d.compare?.loading))
+      return notify('workspace.closingBusy');
+    if (key) hidden.value.add(key);
+    for (const doc of docs) if (typeof doc.sql === 'string') onClose?.(doc);
+    removeTabs((doc) => docs.includes(doc) || doc === placeholder, level);
   }
   function closeTab(item) {
-    if (item.execution || item.tests?.loading) return;
-    if (item.transactionActive) {
-      if (!confirm(t('editor.closeTransaction'))) return;
-    } else if (item.sql?.trim() && !confirm(t('editor.closeConfirm'))) return;
-    if (typeof item.sql === 'string') onClose?.(item);
-    removeTabs((doc) => doc === item);
+    return closeMatching((doc) => doc === item, 'document');
+  }
+  function closeProject(item) {
+    return closeMatching(
+      (doc) => doc.projectId === item.id,
+      'project',
+      item.name,
+      projectKey(item.id),
+    );
+  }
+  function closeGroup(item) {
+    return closeMatching(
+      (doc) =>
+        item.documents.includes(doc) || (doc.empty && group.value === item),
+      'group',
+      item.name,
+      groupKey(projectId.value, item.orderId),
+    );
+  }
+  function reopenProject(id) {
+    if (hidden.value.has(projectKey(id))) selectProject(id);
   }
   function closeDetails(id) {
     removeTabs(
@@ -308,26 +393,35 @@ export function useWorkspaceTabs({
       const entry = items.find((item) => item.id === doc.projectId);
       if (!entry?.connectionIds.includes(doc.connectionId)) doc.projectId = '';
     }
-    if (tab.value.empty) selectProject(project.value?.id ?? '');
+    if (tab.value.empty && tab.value.projectId && !project.value)
+      selectTab(empty());
   });
   watch(
-    () => [saveWorksheets(worksheets.value), tab.value.id],
+    [
+      () => JSON.stringify(saveWorksheets(worksheets.value)),
+      () => tab.value.id,
+    ],
     ([data]) => {
       const last = recent(worksheets.value);
       try {
-        localStorage.setItem('sqldb-tabs', JSON.stringify(data));
+        localStorage.setItem('sqldb-tabs', data);
         localStorage.setItem(
           'sqldb-current-tab',
           String(worksheets.value.indexOf(last)),
         );
       } catch {}
     },
+    { immediate: true },
   );
 
   return {
     tabs,
     tab,
     projects,
+    visibleProjects,
+    closeGroup,
+    closeProject,
+    reopenProject,
     projectId,
     projectFor,
     groups,

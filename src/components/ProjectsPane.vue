@@ -19,7 +19,13 @@ const props = defineProps({
   connecting: String,
 });
 const collapsed = defineModel({ type: Boolean, required: true });
-const emit = defineEmits(['activate', 'connect', 'disconnect', 'notify']);
+const emit = defineEmits([
+  'activate',
+  'connect',
+  'disconnect',
+  'notify',
+  'reopen',
+]);
 const connected = (id) => !!props.states.get(id)?.sessionId;
 const projects = defineModel('projects', { type: Array, required: true });
 const expanded = reactive(new Set());
@@ -65,6 +71,7 @@ async function load() {
 }
 onMounted(load);
 function toggleProject(id) {
+  emit('reopen', id);
   if (expanded.has(id)) expanded.delete(id);
   else expanded.add(id);
 }

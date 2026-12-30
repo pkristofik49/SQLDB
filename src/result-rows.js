@@ -2,13 +2,15 @@ import { cellText } from './utils.js';
 
 export function selectResultRows(
   rows,
-  { search = '', sortIndex = -1, direction = 1, locale = 'cs' } = {},
+  { search = '', sortIndex = -1, direction = 1, locale = 'cs', display } = {},
 ) {
   if (search) {
     const term = search.toLocaleLowerCase(locale);
     rows = rows.filter((row) =>
-      row.some((cell) =>
-        cellText(cell).toLocaleLowerCase(locale).includes(term),
+      row.some(
+        (cell, index) =>
+          cellText(cell).toLocaleLowerCase(locale).includes(term) ||
+          display?.(cell, index).toLocaleLowerCase(locale).includes(term),
       ),
     );
   }

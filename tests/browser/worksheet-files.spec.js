@@ -1,0 +1,170 @@
+import { test, expect } from './fixtures';
+import { readFile } from 'node:fs/promises';
+
+async function open(page) {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  return page.locator('.code-input');
+}
+const index = (page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem('sqldb-tabs')));
+async function saved(page) {
+  await expect(page.locator('.query-tab.active .unsaved-dot')).toHaveAttribute(
+    'title',
+    /Uloženo v .*\.sql/,
+  );
+}
+test('file drafts, conflict protection and closing all tab levels', async ({
+  page,
+}) => {
+  const editor = await open(page);
+  await saved(page);
+  const puts = [];
+  page.on('request', (r) => {
+    if (r.method() === 'PUT' && r.url().includes('worksheet-files'))
+      puts.push(r.postDataJSON().sql);
+  });
+  await editor.fill('SELECT');
+  await editor.fill('SELECT 345;');
+  await saved(page);
+  expect(puts).toEqual(['SELECT 345;']);
+  const [first] = await index(page);
+  expect(first).not.toHaveProperty('sql');
+  const path = '/api/worksheet-files/' + first.file;
+  expect((await (await page.request.get(path)).json()).sql).toBe('SELECT 345;');
+  await page.request.put(path, {
+    data: { sql: 'external', revision: first.revision },
+  });
+  await editor.fill('SELECT 346;');
+  await saved(page);
+  expect((await index(page))[0].file).not.toBe(first.file);
+  expect((await (await page.request.get(path)).json()).sql).toBe('external');
+  await page.locator('.new-tab-button').click();
+  await editor.fill('SELECT 789;');
+  await page.reload();
+  await expect(editor).toHaveValue('SELECT 789;');
+  await page.locator('.query-tab [role=tab]').first().click();
+  await expect(editor).toHaveValue('SELECT 346;');
+  page.on('dialog', (d) => d.accept());
+  await page.locator('.query-tab .tab-close').first().click();
+  await expect(page.locator('.query-tab')).toHaveCount(1);
+  await page.locator('.query-tab .tab-close').click();
+  await expect(editor).toHaveCount(0);
+  await page.locator('.connection-tabs .tab-close').first().click();
+  await expect(page.locator('.connection-tab')).toHaveCount(0);
+  await page.locator('.project-tabs .tab-close').first().click();
+  await expect(page.locator('.project-tabs [role=tab]')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.result-empty .button')).toBeVisible();
+  await expect(editor).toHaveCount(0);
+  await page.locator('.result-empty .button').click();
+  await expect(editor).toBeVisible();
+});
+test('closing a project keeps other windows and files', async ({ page }) => {
+  await page.route('**/api/projects', (route) =>
+    route.fulfill({
+      json: [{ id: 'p', name: 'Review', connectionIds: ['demo-sqlite'] }],
+    }),
+  );
+  const editor = await open(page);
+  const original = await editor.inputValue();
+  await page.getByRole('tab', { name: 'Review' }).click();
+  await editor.fill('SELECT 10;');
+  await page.locator('.new-tab-button').click();
+  await editor.fill('SELECT 20;');
+  const files = (await index(page)).filter((d) => d.projectId === 'p');
+  expect(files).toHaveLength(2);
+  const close = page
+    .locator('.project-tabs .level-tab')
+    .filter({ hasText: 'Review' })
+    .locator('.tab-close');
+  page.once('dialog', (d) => d.dismiss());
+  await close.click();
+  await expect(editor).toHaveValue('SELECT 20;');
+  page.once('dialog', (d) => d.accept());
+  await close.click();
+  await expect(editor).toHaveValue(original);
+  await expect(close).toHaveCount(0);
+  for (const [i, doc] of files.entries()) {
+    const r = await page.request.get('/api/worksheet-files/' + doc.file);
+    expect((await r.json()).sql).toBe('SELECT ' + (i + 1) + '0;');
+  }
+  await expect(
+    page.locator('.worksheet-binding .worksheet-disconnect'),
+  ).toBeVisible();
+});
+
+test('SQL download and clipboard use the same filtered result', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-write', 'clipboard-read']);
+  const editor = await open(page);
+  const format = page.locator('.export-format');
+  const copy = page.locator('.copy-export');
+  await format.selectOption('xlsx');
+  await expect(copy).toBeDisabled();
+  for (const kind of ['insert', 'merge', 'csv', 'json', 'xml']) {
+    await format.selectOption(kind);
+    await copy.click();
+    await expect(copy).toHaveAttribute('title', 'Zkopírováno');
+    const text = await page.evaluate(() => navigator.clipboard.readText());
+    expect(text.length).toBeGreaterThan(30);
+    if (kind === 'merge') expect(text).toContain('ON CONFLICT ("id")');
+    if (kind === 'insert') {
+      expect(text).toContain('INSERT INTO "customers"');
+      const pending = page.waitForEvent('download');
+      await page
+        .getByRole('button', { name: 'Exportovat', exact: true })
+        .click();
+      const file = await pending;
+      expect(file.suggestedFilename()).toMatch(/\.sql$/);
+      expect(
+        (await readFile(await file.path(), 'utf8')).replaceAll('\r', ''),
+      ).toBe(text.replaceAll('\r', ''));
+    }
+  }
+  await editor.fill('SELECT name FROM customers;');
+  await editor.press('Control+Enter');
+  await expect(page.locator('.data-grid thead th')).toHaveCount(2);
+  await format.selectOption('merge');
+  await expect(page.locator('.export-error')).toContainText('primárního klíče');
+  await expect(copy).toBeDisabled();
+});
+test('fixed size settings, null visibility and full hex LOB', async ({
+  page,
+}) => {
+  const original = await (await page.request.get('/api/settings')).json();
+  const url = '/api/settings/grid';
+  try {
+    const editor = await open(page);
+    await editor.fill("select null as n, x'00FFAABB' as bytes;");
+    await editor.press('Control+Enter');
+    const cells = page.locator('.data-grid tbody td');
+    await expect(cells.nth(2)).toHaveText('00FFAABB');
+    await cells.nth(2).dblclick();
+    await expect(page.locator('.lob-dialog textarea')).toHaveValue('00FFAABB');
+    await page.keyboard.press('Escape');
+    await page
+      .locator('.activity-bottom')
+      .getByRole('button', { name: 'Nastavení', exact: true })
+      .click();
+    const settings = page.locator('.app-settings');
+    const size = await settings.boundingBox();
+    for (const name of ['Zobrazení', 'SQL editor', 'Tabulkové zobrazení']) {
+      await settings.getByRole('button', { name, exact: true }).click();
+      expect(await settings.boundingBox()).toEqual(size);
+    }
+    await settings.getByLabel('Zobrazovat NULL').uncheck();
+    await settings.getByLabel('Zobrazovat náhled BLOB').uncheck();
+    await settings.getByLabel('Formát DATE').selectOption('YYYY-MM-DD');
+    await settings.screenshot({ path: 'test-results/grid-values.png' });
+    await settings.getByRole('button', { name: 'Uložit a použít' }).click();
+    await expect(cells.nth(1)).toHaveText('');
+    await expect(cells.nth(2)).toHaveText('...');
+    await cells.nth(2).locator('button').click();
+    await expect(page.locator('.lob-dialog textarea')).toHaveValue('00FFAABB');
+  } finally {
+    await page.request.put(url, { data: { value: original.grid } });
+  }
+});

@@ -13,6 +13,7 @@ import { browseSessions } from './session-browser.js';
 import { comparisonBatch } from './comparison.js';
 import { unitTests } from './utplsql.js';
 import { generateDefinition } from './definition-generator.js';
+import { exportKey } from './export-key.js';
 import {
   oracleDefinition,
   createOracleCatalog,
@@ -28,7 +29,8 @@ const scalar = (value) => {
       value >= BigInt(Number.MIN_SAFE_INTEGER)
       ? Number(value)
       : value.toString();
-  if (value instanceof Uint8Array) return `[BLOB ${value.length} B]`;
+  if (value instanceof Uint8Array)
+    return { $sqldbBlob: Buffer.from(value).toString('hex').toUpperCase() };
   if (value instanceof Date) return value.toISOString();
   return value;
 };
@@ -632,6 +634,8 @@ export async function connectAdapter(profile, password, onActivity) {
   return {
     execute,
     inTransaction,
+    exportKey: (table) =>
+      oracleReadOnly(() => exportKey(records, profile.type, table)),
     async exportRows(sql) {
       if (profile.type !== 'sqlite' && inTransaction())
         throw new Error(translate('cs', 'export.transactionActive'));

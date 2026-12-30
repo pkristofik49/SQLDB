@@ -30,7 +30,7 @@
 .export-format {
   font-size: 0.75rem;
   padding: 5px 7px;
-  max-width: 103px;
+  max-width: 160px;
   height: 28px;
   background: var(--panel);
   border-color: var(--line);

@@ -101,7 +101,6 @@ async function save(key, input) {
   <dialog
     ref="dialog"
     class="modal app-settings"
-    :class="{ 'display-settings': display || syntax || grid }"
     :style="controls"
     aria-labelledby="app-settings-title"
     @cancel.prevent="close"
@@ -247,13 +246,16 @@ async function save(key, input) {
 </template>
 
 <style scoped>
-.app-settings {
-  width: 760px;
-  padding: 0;
-}
-.app-settings.display-settings {
+.modal.app-settings {
   width: 1040px;
+  height: min(94dvh, 830px);
   max-height: 94dvh;
+  padding: 0;
+  overflow: hidden;
+}
+.app-settings[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
 }
 .syntax-settings {
   display: flex;
@@ -275,13 +277,18 @@ async function save(key, input) {
   white-space: nowrap;
   max-width: 35%;
 }
-.display-settings .settings-body {
+.settings-body {
+  display: grid;
   grid-template-columns: minmax(140px, 21%) minmax(0, 1fr);
   min-height: 0;
+  overflow: auto;
+  align-content: start;
+  grid-auto-rows: minmax(100%, auto);
 }
 @media (max-width: 700px) {
   .app-settings .settings-body {
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
   }
   .app-settings nav {
     display: grid;
@@ -304,11 +311,6 @@ async function save(key, input) {
   flex: 1;
   font-size: 1.25rem;
   margin: 0;
-}
-.settings-body {
-  display: grid;
-  grid-template-columns: minmax(100px, 28%) 1fr;
-  min-height: min(320px, 50dvh);
 }
 nav {
   background: var(--panel);

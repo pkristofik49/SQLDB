@@ -170,6 +170,10 @@ const {
   tabs,
   tab,
   projects,
+  visibleProjects,
+  closeGroup,
+  closeProject,
+  reopenProject,
   projectId,
   projectFor,
   groups,
@@ -991,6 +995,7 @@ async function executeStatements(
       lastSuccess = caret;
       target.result = {
         ...result,
+        databaseType: target.databaseType,
         sessionId: execution.sessionId,
         worksheetId: target.id,
       };
@@ -1018,7 +1023,7 @@ async function cancelQuery() {
   notify('editor.cancelled');
 }
 
-async function loadExportRows(result) {
+async function loadExportRows(result, table) {
   const id = result.log?.connectionId;
   const state = databases.value.get(id);
   const session = result.sessionId;
@@ -1027,9 +1032,12 @@ async function loadExportRows(result) {
   if (isConnectionBusy(id) || state.exploring) throw new Error(t('error.busy'));
   state.exporting = true;
   try {
-    const data = await state.request('export', {
+    const data = await state.request(table ? 'export-key' : 'export', {
       method: 'POST',
-      body: { sql: result.log.sql, worksheetId: result.worksheetId },
+      body: {
+        ...(table ?? { sql: result.log.sql }),
+        worksheetId: result.worksheetId,
+      },
     });
     if (state.sessionId !== session || databases.value.get(id) !== state)
       throw new Error(t('export.connectionClosed'));
@@ -1216,6 +1224,7 @@ function globalKey(e) {
           : null;
   if (
     action &&
+    !tab.value.fileError &&
     !tab.value.empty &&
     !tab.value.monitor &&
     !tab.value.tests &&
@@ -1269,6 +1278,8 @@ onMounted(async () => {
     selectTab(restored);
     if (
       demo &&
+      !restored.empty &&
+      !restored.fileError &&
       ((restored.connectionId === demo.id &&
         restored.target === connectionTarget(demo)) ||
         (!restored.connectionId &&
@@ -1659,6 +1670,7 @@ onBeforeUnmount(() => {
             v-model="projectsCollapsed"
             v-model:projects="projects"
             :active-project="projectId"
+            @reopen="reopenProject"
             :groups="connectionGroups"
             :states="databases"
             :connecting="connecting"
@@ -1958,7 +1970,7 @@ onBeforeUnmount(() => {
 
       <template v-else>
         <WorkspaceTabs
-          :projects="projects"
+          :projects="visibleProjects"
           :project-id="projectId"
           :groups="groups"
           :group="group"
@@ -1968,20 +1980,37 @@ onBeforeUnmount(() => {
           @group="selectGroup"
           @select="selectTab"
           @close="closeTab"
+          @close-project="closeProject"
+          @close-group="closeGroup"
           @new="newQuery"
           @monitor="querySession && openMonitor(queryProfile)"
           @tests="querySession && openTests(queryProfile)"
           @compare="querySession && openComparison(queryProfile)"
         />
         <div
-          v-if="tab.empty"
+          v-if="tab.empty || tab.fileError"
           class="result-empty panel"
         >
           <Icon
             name="FolderOpen"
             :size="28"
           />
-          <p>{{ t('workspace.empty') }}</p>
+          <p v-if="tab.empty && projectId && !groups.length">
+            {{ t('workspace.empty') }}
+          </p>
+          <p v-else>
+            {{ t(tab.fileError ? 'workspace.loadFailed' : 'workspace.closed') }}
+          </p>
+          <code v-if="tab.fileError">{{ tab.file }}</code>
+          <button
+            class="button secondary"
+            @click="newQuery"
+          >
+            <Icon
+              name="Plus"
+              :size="15"
+            />{{ t('editor.newQuery') }}
+          </button>
         </div>
 
         <SessionBrowser
@@ -2478,6 +2507,7 @@ onBeforeUnmount(() => {
             <DataGrid
               v-if="resultView === 'results' && (!tab.error || tab.result)"
               :result="tab.result"
+              :grid="settings?.grid"
               :load-all="loadExportRows"
               :export-blocked="databaseBusy || exploring"
               :loading="busy || initializing"

@@ -39,6 +39,12 @@ export async function connectWorksheets(profile, password, activity) {
         throw error;
       }
     },
+    exportKey(table, id) {
+      if (profile.readOnly || id === undefined) return main.exportKey(table);
+      if (!windows.has(id))
+        throw new Error(translate('cs', 'export.connectionClosed'));
+      return windows.get(id).adapter.exportKey(table);
+    },
     exportRows(sql, id) {
       if (profile.readOnly || id === undefined) return main.exportRows(sql);
       if (!windows.has(id))

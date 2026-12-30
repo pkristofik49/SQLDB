@@ -15,6 +15,7 @@ import '@fontsource/ibm-plex-mono/400-italic.css';
 import '@fontsource/ibm-plex-mono/700-italic.css';
 import App from './App.vue';
 import { prepareWorkspace } from './migrate-workspace.js';
+import { readWorksheets } from './worksheet-files';
 import './style.css';
 import './themes.css';
 import './activity.css';
@@ -26,7 +27,10 @@ registerSW({
     window.dispatchEvent(new Event('sqldb-update'));
   },
 });
-prepareWorkspace().then(() => createApp(App).mount('#app'));
+prepareWorkspace().then(async () => {
+  const saved = await readWorksheets();
+  createApp(App).provide('savedWorksheets', saved).mount('#app');
+});
 import './workspace.css';
 import './connections.css';
 import './splitters.css';

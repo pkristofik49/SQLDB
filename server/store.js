@@ -8,6 +8,7 @@ import { validTnsAlias } from '../shared/oracle-settings.js';
 import { createDatabaseGroups } from './database-groups.js';
 import { createProjects } from './projects.js';
 import { createSettings } from './settings.js';
+import { worksheetFiles } from './worksheet-files.js';
 import { createThemes } from './themes.js';
 import { createSqliteFile } from './sqlite-file.js';
 import {
@@ -47,6 +48,7 @@ export function createStore(directory = dataDir) {
     }
   }
   const store = {
+    worksheets: worksheetFiles(directory),
     ...groups,
     ...createProjects(db, connectionKey),
     ...createSettings(db),

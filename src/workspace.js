@@ -58,6 +58,7 @@ export function createWorksheet(id, sql, projectId = '') {
 }
 
 export function restoreWorksheets(saved, defaultSql) {
+  if (Array.isArray(saved) && !saved.length) return [];
   const values = Array.isArray(saved) && saved.length <= 20 ? saved : [];
   const validIds =
     values.every(
@@ -68,10 +69,14 @@ export function restoreWorksheets(saved, defaultSql) {
     .map((tab, index) => ({
       ...createWorksheet(
         validIds ? tab.id : index + 1,
-        tab.sql.slice(0, 200000),
+        tab.sql,
         typeof tab.projectId === 'string' ? tab.projectId.slice(0, 200) : '',
       ),
       stopOnError: tab.stopOnError !== false,
+      file: tab.file,
+      revision: tab.revision,
+      pending: tab.pending,
+      fileError: tab.fileError,
       connectionId:
         typeof tab.connectionId === 'string'
           ? tab.connectionId.slice(0, 200)
@@ -94,7 +99,9 @@ export function saveWorksheets(tabs) {
     .map((tab) => ({
       id: tab.id,
       projectId: tab.projectId,
-      sql: tab.sql,
+      ...(tab.file && (!tab.noBackup || tab.revision)
+        ? { file: tab.file, revision: tab.revision }
+        : { sql: tab.sql }),
       stopOnError: tab.stopOnError,
       connectionId: tab.connectionId,
       target: tab.target,

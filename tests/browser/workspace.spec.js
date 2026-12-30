@@ -421,9 +421,10 @@ test('PWA registration, manifest and offline editor are available', async ({
   await page
     .getByRole('textbox', { name: 'SQL editor', exact: true })
     .fill('-- offline draft\nSELECT 42;');
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('sqldb-tabs')))
-    .toContain('offline draft');
+  await expect(page.locator('.query-tab .unsaved-dot')).toHaveAttribute(
+    'title',
+    /Uloženo v .*\.sql/,
+  );
   await page.reload();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -437,10 +438,13 @@ test('PWA registration, manifest and offline editor are available', async ({
   await page
     .getByRole('textbox', { name: 'SQL editor', exact: true })
     .fill('SELECT 43;');
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('sqldb-tabs')))
-    .toContain('SELECT 43;');
+  await page.reload();
+  await expect(page.locator('.code-input')).toHaveValue('SELECT 43;');
   await context.setOffline(false);
+  await expect(page.locator('.query-tab .unsaved-dot')).toHaveAttribute(
+    'title',
+    /Uloženo v .*\.sql/,
+  );
 });
 
 test('desktop and mobile layouts fit their viewport', async ({ page }) => {

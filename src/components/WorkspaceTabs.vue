@@ -20,6 +20,8 @@ const emit = defineEmits([
   'group',
   'select',
   'close',
+  'close-project',
+  'close-group',
   'new',
   'monitor',
   'tests',
@@ -27,13 +29,7 @@ const emit = defineEmits([
 ]);
 const root = ref(null);
 const { ordered, draggable } = useTabOrder((ids) => emit('reorder', ids));
-const projectsList = computed(() =>
-  ordered(
-    'projects',
-    [{ id: '', name: t('workspace.general') }, ...props.projects],
-    'id',
-  ),
-);
+const projectsList = computed(() => ordered('projects', props.projects, 'id'));
 const connectionRow = computed(() => 'connections:' + props.projectId);
 const connectionList = computed(() =>
   ordered(connectionRow.value, props.groups, 'orderId'),
@@ -45,6 +41,10 @@ function label(doc) {
   return doc.object?.name ?? t('editor.tab', { number: doc.id });
 }
 function title(doc) {
+  if (doc.file)
+    return [doc.connectionName, 'data/worksheets/' + doc.file]
+      .filter(Boolean)
+      .join(' · ');
   if (!doc.object) return doc.connectionName || t('editor.unassigned');
   const { schema, name, type } = doc.object;
   return `${schema}.${name} · ${type}`;
@@ -95,22 +95,37 @@ watchPostEffect(() => {
       role="tablist"
       :aria-label="t('workspace.projects')"
     >
-      <button
+      <div
         v-for="project in projectsList"
         :key="project.id"
-        v-bind="draggable('projects', projectsList, 'id', project)"
-        role="tab"
-        :aria-selected="projectId === project.id"
-        :tabindex="projectId === project.id ? 0 : -1"
-        :title="project.name"
-        @click="$emit('project', project.id)"
+        class="level-tab"
       >
-        <Icon
-          :name="project.id ? 'FolderOpen' : 'Layers'"
-          :size="15"
-        />
-        <span>{{ project.name }}</span>
-      </button>
+        <button
+          v-bind="draggable('projects', projectsList, 'id', project)"
+          role="tab"
+          :aria-selected="projectId === project.id"
+          :tabindex="projectId === project.id ? 0 : -1"
+          :title="project.name"
+          @click="$emit('project', project.id)"
+        >
+          <Icon
+            :name="project.id ? 'FolderOpen' : 'Layers'"
+            :size="15"
+          />
+          <span>{{ project.name }}</span>
+        </button>
+        <button
+          class="tab-close"
+          @click="$emit('close-project', project)"
+          :aria-label="t('editor.closeNamed', { name: project.name })"
+          :title="t('editor.closeNamed', { name: project.name })"
+        >
+          <Icon
+            name="X"
+            :size="13"
+          />
+        </button>
+      </div>
     </div>
     <div
       v-if="groups.length"
@@ -118,40 +133,55 @@ watchPostEffect(() => {
       role="tablist"
       :aria-label="t('workspace.connections')"
     >
-      <button
+      <div
         v-for="item in connectionList"
         :key="item.key"
-        v-bind="draggable(connectionRow, connectionList, 'orderId', item)"
-        class="connection-tab"
-        role="tab"
-        :aria-selected="group === item"
-        :tabindex="group === item ? 0 : -1"
-        :title="item.name"
-        @click="$emit('group', item)"
+        class="level-tab"
       >
-        <DatabaseIcon
-          v-if="item.type"
-          :type="item.type"
-        />
-        <Icon
-          v-else
-          name="Unplug"
-          :size="14"
-        />
-        <span>{{ item.name }}</span>
-        <i
-          :class="item.connected ? 'live-dot' : 'disconnected-dot'"
-          :title="
-            t(item.connected ? 'common.connected' : 'common.disconnected')
-          "
-        ></i>
-        <Icon
-          v-if="item.documents.some((doc) => doc.execution)"
-          name="LoaderCircle"
-          class="spinning"
-          :size="12"
-        />
-      </button>
+        <button
+          v-bind="draggable(connectionRow, connectionList, 'orderId', item)"
+          class="connection-tab"
+          role="tab"
+          :aria-selected="group === item"
+          :tabindex="group === item ? 0 : -1"
+          :title="item.name"
+          @click="$emit('group', item)"
+        >
+          <DatabaseIcon
+            v-if="item.type"
+            :type="item.type"
+          />
+          <Icon
+            v-else
+            name="Unplug"
+            :size="14"
+          />
+          <span>{{ item.name }}</span>
+          <i
+            :class="item.connected ? 'live-dot' : 'disconnected-dot'"
+            :title="
+              t(item.connected ? 'common.connected' : 'common.disconnected')
+            "
+          ></i>
+          <Icon
+            v-if="item.documents.some((doc) => doc.execution)"
+            name="LoaderCircle"
+            class="spinning"
+            :size="12"
+          />
+        </button>
+        <button
+          class="tab-close"
+          @click="$emit('close-group', item)"
+          :aria-label="t('editor.closeNamed', { name: item.name })"
+          :title="t('editor.closeNamed', { name: item.name })"
+        >
+          <Icon
+            name="X"
+            :size="13"
+          />
+        </button>
+      </div>
     </div>
     <div
       v-if="group"
@@ -195,9 +225,20 @@ watchPostEffect(() => {
               :size="12"
             />
             <span
-              v-else-if="doc.sql"
+              v-else-if="doc.file"
               class="unsaved-dot"
-              :title="t('editor.savedLocally')"
+              :class="{ 'save-error': doc.saveFailed || doc.fileError }"
+              :title="
+                doc.fileError
+                  ? t('workspace.loadFailed')
+                  : doc.saveFailed
+                    ? t('workspace.saveFailed')
+                    : doc.saving
+                      ? t('workspace.saving')
+                      : t('workspace.saved', {
+                          file: 'data/worksheets/' + doc.file,
+                        })
+              "
             ></span>
           </button>
           <button

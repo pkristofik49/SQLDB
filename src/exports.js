@@ -1,6 +1,7 @@
-import { toCsv } from './utils.js';
+import { toCsv, cellText, isBlob } from './utils.js';
+import { sqlExport } from './sql-export.js';
 
-export const exportFormats = ['csv', 'json', 'xml', 'xlsx'];
+export const exportFormats = ['csv', 'json', 'xml', 'xlsx', 'insert', 'merge'];
 const json = (value) =>
   JSON.stringify(
     value,
@@ -186,6 +187,14 @@ export async function toExcel(columns, rows, { sheetName = 'Results' } = {}) {
 }
 
 export async function createExport(format, columns, rows, options = {}) {
+  if (format === 'insert' || format === 'merge')
+    return {
+      data: sqlExport(format, columns, rows, options),
+      type: 'application/sql;charset=utf-8',
+      extension: 'sql',
+    };
+  if (rows.some((r) => r.some(isBlob)))
+    rows = rows.map((r) => r.map((v) => (isBlob(v) ? cellText(v) : v)));
   if (format === 'csv')
     return { data: toCsv(columns, rows), type: 'text/csv;charset=utf-8' };
   if (format === 'json')

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import {
   defaultGrid,
+  dateFormats,
   gridFields,
   gridFlags,
   gridStyles,
@@ -11,6 +12,7 @@ import { api } from '../api';
 import { t, messageText } from '../preferences';
 import Icon from './AppIcon.vue';
 import FontStyleSelect from './FontStyleSelect.vue';
+import { displayCell } from '../result-cell';
 
 const emit = defineEmits(['close']);
 const settings = defineModel({ type: Object });
@@ -19,6 +21,8 @@ const draft = ref({ ...defaultGrid, ...settings.value.grid });
 const reset = ref(false);
 const error = ref('');
 const valid = computed(() => validGrid(draft.value));
+const sample = (value, type) =>
+  displayCell(value, { type }, valid.value ? draft.value : defaultGrid);
 const dirty = computed(() =>
   reset.value
     ? !!settings.value.grid
@@ -71,6 +75,8 @@ async function save() {
               <th>ID</th>
               <th>PRODUCT</th>
               <th>PRICE</th>
+              <th>DATE</th>
+              <th>CLOB</th>
             </tr>
           </thead>
           <tbody>
@@ -80,7 +86,11 @@ async function save() {
             >
               <td class="numeric-cell">{{ i + 1 }}</td>
               <td>{{ name }}</td>
-              <td class="numeric-cell">{{ [1250, 319, 19][i] }}</td>
+              <td class="numeric-cell">
+                {{ sample([1250, null, 19][i], 'NUMBER') }}
+              </td>
+              <td>{{ sample('2026-12-31 16:05:12', 'DATE') }}</td>
+              <td>{{ sample(name + ' · SQLDB', 'CLOB') }}</td>
             </tr>
           </tbody>
         </table>
@@ -98,6 +108,7 @@ async function save() {
         <input
           type="number"
           v-model.number="draft[key]"
+          :disabled="key === 'lobLength' && !draft.showLob"
           :min="field.min"
           :max="field.max"
           :step="field.step ?? 1"
@@ -107,6 +118,18 @@ async function save() {
       <label>
         {{ title('fontStyle') }}
         <FontStyleSelect v-model="draft.fontStyle" />
+      </label>
+      <label class="date-format">
+        {{ title('dateFormat') }}
+        <select v-model="draft.dateFormat">
+          <option
+            v-for="format in dateFormats"
+            :key="format"
+            :value="format"
+          >
+            {{ format === 'original' ? t('grid.original') : format }}
+          </option>
+        </select>
       </label>
       <label
         v-for="(_, key) in gridFlags"
@@ -197,6 +220,11 @@ input[type='number'] {
 select {
   width: 142px;
   padding: 6px 8px;
+}
+.date-format select {
+  font: 12px var(--mono);
+  width: 190px;
+  max-width: 67%;
 }
 input[type='checkbox'] {
   width: 16px;

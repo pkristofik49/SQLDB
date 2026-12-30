@@ -226,9 +226,13 @@ test(
     await page
       .getByRole('textbox', { name: 'SQL editor', exact: true })
       .fill('-- Keep my draft\nSELECT 42;');
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem('sqldb-tabs')))
-      .toContain('Keep my draft');
+    await expect(page.locator('.query-tab .unsaved-dot')).toHaveAttribute(
+      'title',
+      /Saved in .*\.sql/,
+    );
+    expect(
+      await page.evaluate(() => localStorage.getItem('sqldb-tabs')),
+    ).not.toContain('Keep my draft');
     await page.reload();
     await expect(
       page.getByRole('textbox', { name: 'SQL editor', exact: true }),

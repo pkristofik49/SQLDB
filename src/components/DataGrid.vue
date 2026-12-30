@@ -2,11 +2,14 @@
 import { t, locale, messageText } from '../preferences';
 import { ref, computed, watch, nextTick } from 'vue';
 import Icon from './AppIcon.vue';
-import { cellText } from '../utils';
+import { displayCell, isLob } from '../result-cell';
+import { inferTable, targetName, sqlExport } from '../sql-export';
+import LobDialog from './LobDialog.vue';
 import { createExport, exportFormats } from '../exports';
 import { selectResultRows } from '../result-rows';
 const props = defineProps({
   result: Object,
+  grid: Object,
   loading: Boolean,
   loadAll: Function,
   exportBlocked: Boolean,
@@ -19,10 +22,59 @@ const search = ref(''),
 const exportFormat = ref('csv'),
   exporting = ref(false),
   exportError = ref(null);
-const formatLabel = (format) =>
-  format === 'xlsx' ? 'Excel (.xlsx)' : format.toUpperCase();
+const lob = ref(null);
+const copied = ref(false);
+const mergeKeys = ref(null);
+const blocked = computed(
+  () =>
+    exporting.value ||
+    props.loading ||
+    props.exportBlocked ||
+    (exportFormat.value === 'merge' && !mergeKeys.value),
+);
+const source = computed(() =>
+  inferTable(props.result?.log?.sql ?? '', props.result?.databaseType),
+);
+const text = (value, index) =>
+  displayCell(value, props.result.columns[index], props.grid ?? {});
+function showCell(value, index) {
+  const column = props.result.columns[index];
+  if (isLob(value, column)) lob.value = { name: column.name, value };
+}
+function formatLabel(format) {
+  if (format === 'insert' || format === 'merge') return t(`export.${format}`);
+  return format === 'xlsx' ? 'Excel (.xlsx)' : format.toUpperCase();
+}
+watch(exportFormat, async (format, _, cleanup) => {
+  exportError.value = null;
+  copied.value = false;
+  const table = source.value,
+    result = props.result;
+  if (format !== 'merge' || !table || mergeKeys.value) return;
+  let current = true;
+  cleanup(() => (current = false));
+  try {
+    const keys = await props.loadAll(result, {
+      schema: table.schema,
+      name: table.name,
+    });
+    if (!current || props.result !== result) return;
+    // Validate the full key before fetching a potentially large result set.
+    sqlExport('merge', result.columns, [], {
+      table,
+      engine: result.databaseType,
+      keys,
+    });
+    mergeKeys.value = keys;
+  } catch (error) {
+    if (current && props.result === result) exportError.value = error;
+  }
+});
 function selection() {
+  const columns = props.result?.columns,
+    grid = props.grid ?? {};
   return {
+    display: (value, index) => displayCell(value, columns[index], grid),
     search: search.value,
     sortIndex: sortIndex.value,
     direction: direction.value,
@@ -48,6 +100,10 @@ watch(
   () => props.result,
   () => {
     sortIndex.value = -1;
+    lob.value = null;
+    copied.value = false;
+    mergeKeys.value = null;
+    if (exportFormat.value === 'merge') exportFormat.value = 'csv';
     search.value = '';
     exportError.value = null;
   },
@@ -59,21 +115,25 @@ function sort(index) {
     direction.value = 1;
   }
 }
-async function exportData() {
-  if (
-    exporting.value ||
-    props.loading ||
-    props.exportBlocked ||
-    !props.result?.columns.length
-  )
-    return;
+async function exportData(copy = false) {
+  if (blocked.value || !props.result?.columns.length) return;
   const original = props.result,
     options = selection(),
     format = exportFormat.value,
     sheetName = t('results.title');
   exporting.value = true;
   exportError.value = null;
+  copied.value = false;
   try {
+    const engine = original.databaseType;
+    let table = source.value;
+    const keys = mergeKeys.value;
+    if (!table && format === 'insert') {
+      const input = prompt(t('export.target'));
+      if (input === null) return;
+      table = targetName(input, engine);
+      if (!table) throw { translationKey: 'export.targetRequired' };
+    }
     await nextTick();
     const result = original.truncated
       ? await props.loadAll?.(original)
@@ -94,12 +154,25 @@ async function exportData() {
     const rows = selectResultRows(result.rows, options);
     const file = await createExport(format, result.columns, rows, {
       sheetName,
+      table,
+      engine,
+      keys,
     });
+    if (copy) {
+      try {
+        await navigator.clipboard.writeText(file.data);
+        copied.value = true;
+        setTimeout(() => (copied.value = false), 2500);
+      } catch {
+        throw { translationKey: 'export.copyFailed' };
+      }
+      return;
+    }
     const url = URL.createObjectURL(new Blob([file.data], { type: file.type }));
     const link = document.createElement('a');
     link.href = url;
     const date = new Date().toISOString().slice(0, 10);
-    link.download = `sqldb-results-${date}.${format}`;
+    link.download = `sqldb-results-${date}.${file.extension ?? format}`;
     document.body.append(link);
     link.click();
     link.remove();
@@ -150,20 +223,34 @@ async function exportData() {
             v-for="format in exportFormats"
             :key="format"
             :value="format"
+            :disabled="format === 'merge' && !source"
+            :title="format === 'merge' ? t('export.noKey') : ''"
           >
             {{ formatLabel(format) }}
           </option></select
         ><button
           class="button subtle compact"
-          :disabled="exporting || loading || exportBlocked"
+          :disabled="blocked"
           :title="result.truncated ? t('export.allRowsHint') : ''"
-          @click="exportData"
+          @click="exportData()"
         >
           <Icon
             :name="exporting ? 'LoaderCircle' : 'ArrowDownToLine'"
             :class="{ spinning: exporting }"
             :size="14"
           />{{ t(exporting ? 'export.preparing' : 'export.download') }}
+        </button>
+        <button
+          class="button subtle compact copy-export"
+          :disabled="blocked || exportFormat === 'xlsx'"
+          :title="t(copied ? 'export.copied' : 'export.copy')"
+          :aria-label="t(copied ? 'export.copied' : 'export.copy')"
+          @click="exportData(true)"
+        >
+          <Icon
+            :name="copied ? 'Check' : 'Copy'"
+            :size="15"
+          />
         </button>
       </div>
     </div>
@@ -249,17 +336,31 @@ async function exportData() {
                   'cancelled',
                 ].includes(value),
               }"
-              :title="cellText(value)"
+              :title="
+                isLob(value, result.columns[index])
+                  ? t('grid.full')
+                  : text(value, index)
+              "
+              @dblclick="showCell(value, index)"
             >
-              <span
+              <button
                 v-if="
+                  isLob(value, result.columns[index]) && grid?.showLob === false
+                "
+                :aria-label="t('grid.full')"
+                @click="showCell(value, index)"
+              >
+                ...
+              </button>
+              <span
+                v-else-if="
                   ['completed', 'pending', 'processing', 'cancelled'].includes(
                     value,
                   )
                 "
                 :class="['status-tag', value]"
                 ><span></span>{{ value }}</span
-              ><template v-else>{{ cellText(value) }}</template>
+              ><template v-else>{{ text(value, index) }}</template>
             </td>
           </tr>
           <tr v-if="!visible.length">
@@ -304,6 +405,11 @@ async function exportData() {
       <p>{{ loading ? t('results.loadingHint') : t('results.emptyHint') }}</p>
       <kbd v-if="!loading">Ctrl + Enter</kbd>
     </div>
+    <LobDialog
+      v-if="lob"
+      :cell="lob"
+      @close="lob = null"
+    />
     <footer
       v-if="result?.columns?.length"
       class="grid-footer"

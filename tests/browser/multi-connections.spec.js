@@ -33,7 +33,7 @@ async function setup(page) {
         await page.request.delete(`/api/connections/${profile.id}`, {
           data: {},
         });
-      rmSync(directory, { recursive: true, force: true });
+      rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
     },
   };
 }

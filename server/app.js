@@ -52,7 +52,19 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     }
     next();
   });
+  app.use('/api/worksheet-files', express.json({ limit: '24mb' }));
   app.use(express.json({ limit: '256kb' }));
+  app.get('/api/worksheet-files/:file', (req, res) => {
+    const data = store.worksheets.read(req.params.file);
+    if (!data)
+      return res.status(404).json({
+        error: translate('cs', 'workspace.loadFailed'),
+      });
+    res.json(data);
+  });
+  app.put('/api/worksheet-files/:file', (req, res) =>
+    res.json(store.worksheets.save(req.params.file, req.body)),
+  );
   app.get('/api/health', async (req, res) =>
     res.json({ ok: true, ...(await readVersion()) }),
   );
@@ -293,6 +305,21 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   function validWorksheet(id) {
     return Number.isSafeInteger(id) && id > 0;
   }
+  app.post('/api/sessions/:id/export-key', async (req, res) => {
+    const { name, schema, worksheetId } = req.body ?? {};
+    if (
+      !name ||
+      ![name, schema].every((v) => typeof v === 'string' && v.length <= 256) ||
+      (worksheetId !== undefined && !validWorksheet(worksheetId))
+    )
+      return res
+        .status(400)
+        .json({ error: translate('cs', 'error.invalidObject') });
+    const table = { name, schema };
+    res.json(
+      await sessions.call(req.params.id, 'exportKey', table, worksheetId),
+    );
+  });
   app.delete('/api/sessions/:id/worksheets/:worksheetId', async (req, res) => {
     const id = Number(req.params.worksheetId);
     if (!validWorksheet(id)) return res.sendStatus(400);

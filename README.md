@@ -425,6 +425,14 @@ prohlížeče a platí běžné časové limity databázových operací. Pokud u
 výsledek načtený celý, export funguje i offline; knihovna Excelu se cachuje s
 PWA.
 
+Tlačítko vedle exportu zkopíruje stejný výběr do schránky pro všechny textové
+formáty. **INSERT** a **MERGE** vytvářejí soubory `.sql` a příkazy nespouštějí.
+U přímého výběru z jedné tabulky se použije její jméno. U složitějších dotazů si
+INSERT vyžádá cílovou tabulku. MERGE vyžaduje všechny sloupce primárního klíče,
+který se při exportu ověřuje v původním spojení. Oracle a PostgreSQL 15+
+používají MERGE, SQLite používá INSERT s ON CONFLICT. Před spuštěním skript
+zkontrolujte, zejména generované sloupce a identity.
+
 - **CSV:** oddělovač středník, UTF-8 BOM a ochrana před vyhodnocením textových
   hodnot jako vzorců.
 - **JSON:** objekt
@@ -500,6 +508,12 @@ dotazů lze omezit šířku buňky a zarovnat čísla vpravo. Nastavení si ově
 náhledu a potvrďte tlačítkem **Uložit a použít**. Volby se ukládají v SQLite do
 `app_settings` pod klíčem `grid`. Obnova výchozích hodnot vrátí původní
 rozložení jednotlivých tabulek.
+
+Výsledky mohou zobrazit NULL jako prázdnou buňku. U DATE lze zvolit formát s
+časem, bez času nebo původní hodnotu. BLOB a CLOB mají výchozí náhled 100 znaků.
+Po vypnutí náhledu otevřete obsah kliknutím na tři tečky nebo dvojklikem na
+buňku. Binární data jsou v hexadecimálním tvaru. Náhled nemění exportovaná data
+ani množství dat načtených z databáze.
 
 Texty aplikace jsou v samostatných souborech **`shared/locales/cs.json`** a
 **`shared/locales/en.json`** se shodnými klíči. Překlady podporují parametry
@@ -686,7 +700,17 @@ verze se aktivuje po zavření všech oken aplikace.
 
 - `data/sqldb.sqlite`: profily, historie SQL a volby z dialogu Nastavení.
 - `data/demo.sqlite`: samostatná ukázková databáze.
-- `localStorage` v prohlížeči: rozepsané SQL záložky.
+- `data/worksheets/*.sql` obsahuje texty editorů v UTF-8. Název souboru ukazuje
+  záložka po najetí myší. Soubory zůstávají i po zavření okna. Obsah není
+  šifrovaný. Do dotazů nevkládejte hesla.
+- `sqldb-tabs` v prohlížeči drží vazby na soubory, připojení a projekty. Změny
+  se zapisují po 650 ms nečinnosti, při nepřetržitém psaní každých 5 sekund a
+  při přepnutí nebo zavření okna. Limit souboru je 4 miliony znaků. Po externí
+  úpravě se konfliktní verze uloží zvlášť. Pro offline práci se používá kopie
+  souboru v soukromém souborovém systému prohlížeče (OPFS). Při opuštění stránky
+  nebo nedostupnosti serveru chrání neuložené změny dočasný záznam
+  `sqldb-pending:…`, který po úspěšném zápisu zmizí. Původní záložky s SQL se
+  při načtení převedou automaticky.
 - `SQLDB_DATA_DIR`: volitelné umístění dat serveru.
 - `PORT`: port serveru, výchozí 3001. Při změně portu ve vývoji upravte i proxy
   ve `vite.config.js`.
@@ -995,7 +1019,9 @@ V různých databázích mohou běžet dotazy současně. V rámci jednoho spoje
 probíhá vždy jedna operace. Zavření SQL záložky neodpojí databázi; odpojení nebo
 zrušení dotazu ukončí pouze příslušné spojení.
 
-Rozepsané SQL a vazby záložek se ukládají do prohlížeče, výsledky a
+Křížek u projektu nebo připojení zavře jeho okna, ale nesmaže profil ani
+neodpojí databázi. Záložku znovu otevřete z levého panelu. Poslední okno editoru
+lze také zavřít. SQL se ukládá do souborů, vazby do prohlížeče. Výsledky a
 identifikátory živých spojení se neukládají. Po obnovení aplikace zůstávají
 záložky svázané se stejnou databází a lze je znovu připojit; ukázková databáze
 se připojí automaticky. Při zavření nebo obnovení aplikace se prohlížeč pokusí

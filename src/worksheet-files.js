@@ -1,0 +1,198 @@
+import { watch, onBeforeUnmount } from 'vue';
+import { api } from './api';
+
+const path = (file) => '/worksheet-files/' + encodeURIComponent(file);
+const journal = (file) => 'sqldb-pending:' + file;
+const newFile = () =>
+  'query-' +
+  Date.now() +
+  '-' +
+  crypto.randomUUID().replaceAll('-', '').slice(0, 16) +
+  '.sql';
+
+// Keep a disk file for offline PWA use, separate from the localStorage index.
+async function offlineFile(file, create = false) {
+  const root = await navigator.storage.getDirectory();
+  const dir = await root.getDirectoryHandle('worksheets', { create });
+  return dir.getFileHandle(file, { create });
+}
+async function cacheFile(file, sql) {
+  try {
+    const handle = await offlineFile(file, true);
+    const stream = await handle.createWritable();
+    await stream.write(sql);
+    await stream.close();
+  } catch {
+    // Private browsing may disable the offline file system.
+  }
+}
+async function readFile(item) {
+  if (!item || typeof item !== 'object') return item;
+  const { file } = item;
+  if (!file || typeof item.sql === 'string') return item;
+  try {
+    const pending = JSON.parse(localStorage.getItem(journal(file)));
+    if (typeof pending?.sql === 'string')
+      return { ...item, ...pending, pending: true };
+    const data = await api(path(file), { signal: AbortSignal.timeout(6000) });
+    if (typeof data.sql !== 'string') throw new Error();
+    await cacheFile(file, data.sql);
+    return { ...item, ...data };
+  } catch {
+    try {
+      const handle = await offlineFile(file);
+      const sql = await (await handle.getFile()).text();
+      return { ...item, sql };
+    } catch {
+      return { ...item, sql: '', fileError: true };
+    }
+  }
+}
+
+export async function readWorksheets() {
+  try {
+    const index = JSON.parse(localStorage.getItem('sqldb-tabs'));
+    if (Array.isArray(index) && index.length <= 20)
+      return await Promise.all(index.map(readFile));
+  } catch {}
+  return null;
+}
+
+export function useWorksheetFiles(worksheets, active, notify) {
+  const entries = new Map();
+  function backup(doc) {
+    try {
+      const data = { sql: doc.sql, revision: doc.revision };
+      localStorage.setItem(journal(doc.file), JSON.stringify(data));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async function flush(doc) {
+    const state = entries.get(doc);
+    if (!state || doc.fileError) return;
+    clearTimeout(state.timer);
+    if (state.writing) {
+      await state.writing;
+      if (doc.saving && !doc.saveFailed) return flush(doc);
+      return;
+    }
+    if (state.saved === doc.sql) {
+      doc.saveFailed = false;
+      doc.saving = false;
+      try {
+        localStorage.removeItem(journal(doc.file));
+      } catch {}
+      return;
+    }
+    state.dirtySince = null;
+    const sql = doc.sql;
+    const file = doc.file;
+    state.writing = (async () => {
+      try {
+        const data = await api(path(file), {
+          method: 'PUT',
+          body: { sql, revision: doc.revision },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!data.revision) throw new Error();
+        doc.revision = data.revision;
+        state.forked = false;
+        doc.noBackup = false;
+        state.saved = sql;
+        doc.saveFailed = false;
+        await cacheFile(file, sql);
+        if (sql === doc.sql) {
+          doc.saving = false;
+          try {
+            localStorage.removeItem(journal(file));
+          } catch {}
+        }
+      } catch (error) {
+        if (error.status === 409 && !state.forked) {
+          state.forked = true;
+          doc.file = newFile();
+          doc.revision = null;
+          state.saved = undefined;
+          if (backup(doc)) {
+            try {
+              localStorage.removeItem(journal(file));
+            } catch {}
+          }
+          notify('workspace.fileConflict');
+        } else {
+          backup(doc);
+          if (!doc.saveFailed) notify('workspace.saveFailed');
+          doc.saveFailed = true;
+        }
+      }
+    })();
+    await state.writing;
+    state.writing = null;
+    if (doc.file !== file || sql !== doc.sql) return flush(doc);
+    if (doc.saveFailed && entries.has(doc))
+      state.timer = setTimeout(() => flush(doc), 15000);
+  }
+  watch(
+    () => worksheets.value.map((doc) => [doc, doc.sql]),
+    (items) => {
+      for (const [doc, sql] of items) {
+        if (doc.fileError) continue;
+        let entry = entries.get(doc);
+        if (!entry) {
+          const saved = doc.revision && !doc.pending ? sql : undefined;
+          doc.file ||= newFile();
+          doc.revision ??= null;
+          entry = { saved };
+          entries.set(doc, entry);
+          if (saved === undefined) doc.noBackup = !backup(doc);
+        }
+        if (entry.last === sql) continue;
+        entry.last = sql;
+        clearTimeout(entry.timer);
+        doc.saving = entry.saved !== sql || !!entry.writing;
+        if (!doc.saving && doc.saveFailed) flush(doc);
+        if (doc.saving) {
+          // Checkpoint long typing sessions even without a pause.
+          const now = Date.now();
+          entry.dirtySince ??= now;
+          const delay = Math.min(650, entry.dirtySince + 5000 - now);
+          const firstSave = entry.saved === undefined && !doc.saveFailed;
+          entry.timer = setTimeout(() => flush(doc), firstSave ? 0 : delay);
+        } else entry.dirtySince = null;
+      }
+      for (const [doc, state] of entries) {
+        if (worksheets.value.includes(doc)) continue;
+        clearTimeout(state.timer);
+        entries.delete(doc);
+      }
+    },
+    { immediate: true },
+  );
+  watch(active, (_, old) => {
+    if (old) flush(old);
+  });
+  function sync() {
+    for (const doc of entries.keys()) {
+      if (!doc.saving) continue;
+      backup(doc);
+      flush(doc);
+    }
+  }
+  function hide() {
+    if (document.hidden) sync();
+  }
+  window.addEventListener('pagehide', sync);
+  window.addEventListener('online', sync);
+  document.addEventListener('visibilitychange', hide);
+  onBeforeUnmount(() => {
+    sync();
+    window.removeEventListener('pagehide', sync);
+    window.removeEventListener('online', sync);
+    document.removeEventListener('visibilitychange', hide);
+    for (const state of entries.values()) clearTimeout(state.timer);
+    entries.clear();
+  });
+  return flush;
+}

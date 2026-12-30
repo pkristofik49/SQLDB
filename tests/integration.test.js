@@ -45,6 +45,33 @@ after(async () => {
   });
 });
 
+test('worksheet files are isolated and detect stale saves', async () => {
+  const url = '/worksheet-files/query-1760000000000-abcdef0123456789.sql';
+  const put = (sql, revision = null) => request(url, 'PUT', { sql, revision });
+  const sql = '-- Příliš\nSELECT 1;';
+  assert.equal((await request(url)).status, 404);
+  const { revision } = (await put(sql)).data;
+  assert.ok(revision);
+  assert.deepEqual((await request(url)).data, { sql, revision });
+  assert.equal((await put('changed', revision)).status, 200);
+  assert.equal((await put('stale', revision)).status, 409);
+  assert.equal((await request(url)).data.sql, 'changed');
+  assert.equal((await put(null)).status, 400);
+  const updated = (await request(url)).data.revision;
+  assert.equal((await put('x'.repeat(300000), updated)).status, 200);
+  assert.equal((await put('x'.repeat(4000001))).status, 400);
+  for (const bad of ['sqldb.sqlite', '..%2fother.sql', 'test.sql'])
+    assert.equal(
+      (
+        await request('/worksheet-files/' + bad, 'PUT', {
+          sql,
+          revision: null,
+        })
+      ).status,
+      400,
+    );
+});
+
 test('themes persist and only accept supported attributes', async () => {
   const url = '/themes';
   const list = async () => (await request(url)).data;

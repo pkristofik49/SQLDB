@@ -1,5 +1,12 @@
+export function isBlob(value) {
+  return (
+    typeof value?.$sqldbBlob === 'string' && Object.keys(value).length === 1
+  );
+}
+
 export function cellText(value) {
   if (value === null || value === undefined) return 'NULL';
+  if (isBlob(value)) return value.$sqldbBlob;
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
