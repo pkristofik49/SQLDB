@@ -18,6 +18,7 @@ const props = defineProps({
   sessionId: String,
   databaseType: String,
   connectionName: String,
+  showConnection: Boolean,
   paused: Boolean,
 });
 const emit = defineEmits(['closed']);
@@ -61,7 +62,10 @@ function merge(entries) {
     }
   }
   records.value = updated;
-  if (!selectedId.value) selectedId.value = rows.value[0]?.id ?? '';
+  if (!selectedId.value) {
+    const match = rows.value.find((row) => row.sql === query.value?.sql);
+    selectedId.value = match?.id ?? rows.value[0]?.id ?? '';
+  }
 }
 function includeChange(state) {
   if (records.value.has(state.group.id)) return true;
@@ -72,9 +76,15 @@ watch(
   ([id, paused], previous, onCleanup) => {
     stream?.close();
     stream = null;
-    snapshot.value = { current: null, last: null };
+    if (!id || id !== context.value.id)
+      snapshot.value = { current: null, last: null };
+    else if (paused)
+      snapshot.value = { current: null, last: snapshot.value.last };
     unavailable.value = false;
-    if (!id) return;
+    if (!id) {
+      if (context.value.id) context.value.closed = true;
+      return;
+    }
     if (id !== context.value.id) {
       dialog.value?.close();
       opened.value = false;
@@ -181,7 +191,7 @@ async function load(reset = false) {
       `/sessions/${encodeURIComponent(id)}/activity/groups?${params}`,
     );
     if (version !== requestVersion) return;
-    merge(data.entries);
+    merge(data.focusGroup ? [data.focusGroup, ...data.entries] : data.entries);
     nextBefore.value = data.nextBefore;
     context.value = {
       ...context.value,
@@ -262,6 +272,13 @@ onBeforeUnmount(() => {
       class="query-activity-source"
     >
       {{ t(activitySource(query)) }}
+    </span>
+    <span
+      v-if="showConnection && connectionName"
+      class="query-activity-connection"
+      :title="connectionName"
+    >
+      {{ connectionName }}
     </span>
     <span
       class="query-activity-sql"

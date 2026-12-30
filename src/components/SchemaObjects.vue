@@ -1,7 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
 import Icon from './AppIcon.vue';
-import { api } from '../api';
 import { objectKinds, replaceObjectGroup } from '../explorer';
 import { t, messageText } from '../preferences';
 const props = defineProps({
@@ -37,7 +36,7 @@ async function refresh(type) {
       if (!session || !target) return;
       state.refreshingGroup = `${schema}\0${type}`;
       try {
-        const rows = await api(`/sessions/${session}/objects?${query}`);
+        const rows = await state.request(`objects?${query}`);
         if (state.sessionId === session)
           replaceObjectGroup(target, schema, type, rows);
       } catch (error) {

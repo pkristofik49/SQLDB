@@ -2,7 +2,6 @@
 import { computed, watchEffect } from 'vue';
 import Icon from './AppIcon.vue';
 import SchemaObjects from './SchemaObjects.vue';
-import { api } from '../api';
 import { buildObjectTree, mergeCatalogs } from '../explorer';
 import { t, locale, messageText } from '../preferences';
 
@@ -39,7 +38,7 @@ async function load(state, target, path, apply) {
     state.otherSchemas === cache && state.sessionId === session;
   target.loading = true;
   try {
-    const data = await api(`/sessions/${session}/${path}`);
+    const data = await state.request(path);
     if (current()) apply(data);
   } catch (error) {
     if (!current()) return;

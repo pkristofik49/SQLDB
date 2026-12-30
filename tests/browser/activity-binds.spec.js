@@ -1,5 +1,41 @@
 import { test, expect } from './fixtures';
 
+test('a repeated view refresh opens its group beyond page one', async ({
+  page,
+}) => {
+  const connected = page.waitForResponse((response) =>
+    response.url().endsWith('/connections/demo-sqlite/connect'),
+  );
+  await page.goto('/');
+  const { sessionId } = await (await connected).json();
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const refresh = page.getByRole('button', {
+    name: 'Obnovit Pohledy ve schématu main',
+    exact: true,
+  });
+  const bar = page.locator('.query-activity');
+  await refresh.click();
+  await expect(bar.locator('code')).toContainText('upper(type)=?');
+  for (let i = 1; i <= 100; i++) {
+    const result = await page.request.post(`/api/sessions/${sessionId}/query`, {
+      data: { sql: `SELECT ${i}` },
+    });
+    expect(result.ok()).toBe(true);
+  }
+  await expect(bar.locator('code')).toContainText('SELECT 100');
+  await refresh.click();
+  await expect(bar.locator('code')).toContainText('upper(type)=?');
+  await bar.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('.activity-detail-code')).toContainText(
+    'upper(type)=?',
+  );
+  await expect(dialog.locator('.activity-detail-bindings')).toHaveText([
+    /VIEW/,
+    /VIEW/,
+  ]);
+});
+
 test('one SQL group shows each execution with its own bind parameters', async ({
   page,
 }) => {

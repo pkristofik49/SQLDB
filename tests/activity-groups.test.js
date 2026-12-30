@@ -100,6 +100,13 @@ test('group pagination is stable while existing SQL is repeated', () => {
   assert.equal(last.entries.at(-1).sql, 'SELECT 1');
   assert.equal(last.entries.at(-1).runCount, 2);
   assert.equal(last.nextBefore, null);
+  const reopened = state.groups({ limit: 100 });
+  assert.equal(reopened.entries.length, 100);
+  assert.equal(reopened.nextBefore, first.nextBefore);
+  assert.deepEqual(reopened.focusGroup, last.entries.at(-1));
+  assert.equal(state.groups({ source: 'user' }).focusGroup, undefined);
+  assert.equal(state.groups({ search: 'SELECT' }).focusGroup, undefined);
+  assert.equal(last.focusGroup, undefined);
 });
 
 test('live updates deduplicate runs and publish cancellations', () => {

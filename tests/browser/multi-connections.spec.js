@@ -69,6 +69,72 @@ function value(page, name) {
   return page.getByRole('cell', { name, exact: true });
 }
 
+test('activity stays visible on an unbound worksheet', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('sqldb-tabs', JSON.stringify([{ sql: 'SELECT 9;' }]));
+  });
+  await page.goto('/');
+  const bar = page.locator('.query-activity:visible');
+  await expect(bar).toBeDisabled();
+  const demo = page.locator('[data-database-id]').filter({ hasText: 'Demo' });
+  await demo.locator('.database-connect').click();
+  await expect(bar.locator('code')).toContainText('sqlite_schema');
+  await expect(bar.locator('.query-activity-connection')).toContainText('Demo');
+  await expect(page.locator('.worksheet-binding strong')).toHaveCount(0);
+  await demo.locator('.database-disconnect').click();
+  await expect(bar).toBeInViewport();
+  await bar.click();
+  await expect(page.getByRole('dialog').locator('tbody')).toContainText(
+    'sqlite_schema',
+  );
+});
+
+test('activity follows a view refresh on another connection', async ({
+  page,
+}) => {
+  const workspace = await setup(page);
+  try {
+    const picker = page.getByRole('combobox', {
+      name: 'Databáze v průzkumníku',
+    });
+    const demo = await picker.inputValue();
+    await connect(page, 'ALPHA');
+    await run(page);
+    await expect(value(page, 'ALPHA')).toBeVisible();
+    const bar = page.locator('.query-activity:visible');
+    await expect(bar.locator('code')).toContainText('FROM marker');
+    await picker.selectOption(demo);
+    await page
+      .getByRole('button', {
+        name: 'Obnovit Pohledy ve schématu main',
+        exact: true,
+      })
+      .click();
+    await expect(bar.locator('code')).toContainText('upper(type)=?');
+    await expect(bar.locator('.query-activity-source')).toHaveText(
+      'Interní SQL',
+    );
+    await expect(bar.locator('.query-activity-connection')).toContainText(
+      'Demo',
+    );
+    await expect(page.locator('.worksheet-binding')).toContainText('ALPHA');
+    await bar.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('.activity-history-heading')).toContainText(
+      'Demo',
+    );
+    await expect(
+      dialog.locator('.activity-detail-bindings').first(),
+    ).toContainText('VIEW');
+    await page.keyboard.press('Escape');
+    await run(page, 'SELECT 42 FROM marker;');
+    await expect(bar.locator('code')).toContainText('SELECT 42 FROM marker');
+    await expect(bar.locator('.query-activity-connection')).toHaveCount(0);
+  } finally {
+    await workspace.cleanup();
+  }
+});
+
 test('refresh reads only one group and keeps the tree open', async ({
   page,
 }) => {

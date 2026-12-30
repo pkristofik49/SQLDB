@@ -65,8 +65,9 @@ export function createActivityState() {
   let last = null,
     closed = false,
     revision = 0;
+  const current = () => [...running.values()].at(-1) ?? null;
   const snapshot = () => ({
-    current: [...running.values()].at(-1) ?? null,
+    current: current(),
     last,
     closed,
     count: entries.size,
@@ -98,9 +99,21 @@ export function createActivityState() {
   }
   return {
     snapshot,
-    groups(options) {
+    groups(options = {}) {
+      const page = groups.list(options);
+      // Repeated SQL keeps its original group position for stable pagination.
+      // Include the status bar's group if it falls beyond the first page.
+      if (
+        page.nextBefore &&
+        (options.before ?? Infinity) === Infinity &&
+        !options.search &&
+        (options.source ?? 'all') === 'all'
+      ) {
+        const group = groups.forEntry((current() ?? last).id);
+        if (group.sequence < page.nextBefore) page.focusGroup = group;
+      }
       return {
-        ...groups.list(options),
+        ...page,
         runCount: entries.size,
         closed,
         revision,

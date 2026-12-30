@@ -33,6 +33,14 @@
   white-space: nowrap;
   font-size: 0.625rem;
 }
+.query-activity-connection {
+  max-width: min(23%, 210px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  color: var(--green);
+}
 .query-activity-sql {
   display: block;
   flex: 1;

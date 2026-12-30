@@ -269,8 +269,15 @@ function explorerBlocked(state) {
 async function activateAccount(profile, databaseId) {
   if (await requestConnect(profile)) explorerId.value = databaseId;
 }
-const activityConnection = computed(
-  () => active.value?.id ?? tab.value.connectionId,
+// Explorer requests may use a different account than the selected worksheet.
+const activityId = ref(null);
+const activityState = computed(
+  () =>
+    databases.value.get(activityId.value) ??
+    activeState.value ??
+    queryState.value ??
+    explorerStates.value[0] ??
+    databaseStates.value.at(-1),
 );
 const pendingTabId = ref(null);
 watch(
@@ -442,6 +449,7 @@ function selectTab(id) {
   const item = tabs.value.find((entry) => entry.id === id);
   if (!item) return;
   currentTabId.value = id;
+  activityId.value = null;
   clearObject();
   showHistory.value = false;
   const state = worksheetConnection(item, databases.value);
@@ -492,6 +500,7 @@ function invalidateConnection(id, expectedSession) {
     return;
   const closedSession = state.sessionId;
   state.sessionId = '';
+  if (activityId.value === id) activityId.value = null;
   state.objects = [];
   state.loaded = false;
   for (const item of tabs.value) {
@@ -593,6 +602,10 @@ async function openSession(profile, body = {}) {
   databases.value.set(profile.id, {
     profile: data.profile,
     sessionId: data.sessionId,
+    request(path, options) {
+      activityId.value = this.profile.id;
+      return api(`/sessions/${this.sessionId}/${path}`, options);
+    },
     objects: [],
     loaded: false,
     catalogError: '',
@@ -734,7 +747,7 @@ async function refreshObjects(id = active.value?.id) {
         schema.groups.map((group) => `${schema.name}:${group.type}`),
       ),
     );
-    const catalog = await api(`/sessions/${session}/objects`);
+    const catalog = await state.request('objects');
     if (databases.value.get(id) !== state || state.sessionId !== session)
       return;
     state.objects = catalog;
@@ -888,6 +901,7 @@ async function executeStatements(statements, isScript = false) {
     cancelled: false,
     progress: isScript ? { current: 1, total: statements.length } : null,
   };
+  activityId.value = state.profile.id;
   target.execution = execution;
   const current = () =>
     target.execution?.id === execution.id &&
@@ -970,7 +984,7 @@ async function loadExportRows(result) {
   if (isConnectionBusy(id) || state.exploring) throw new Error(t('error.busy'));
   state.exporting = true;
   try {
-    const data = await api(`/sessions/${session}/export`, {
+    const data = await state.request('export', {
       method: 'POST',
       body: { sql: result.log.sql },
     });
@@ -1024,7 +1038,7 @@ async function loadObjectView(view) {
     sessionId.value === session &&
     objectRequest === request;
   try {
-    const data = await api(`/sessions/${session}/details`, {
+    const data = await state.request('details', {
       method: 'POST',
       body: {
         ...object,
@@ -2427,19 +2441,20 @@ onBeforeUnmount(() => {
       <div
         v-for="state in databaseStates"
         :key="state.profile.id"
-        v-show="activityConnection === state.profile.id"
+        v-show="activityState === state"
         class="database-activity"
       >
         <QueryActivity
           :session-id="state.sessionId"
           :database-type="state.profile.type"
           :connection-name="state.profile.name"
-          :paused="activityConnection !== state.profile.id"
+          :show-connection="activeState !== state"
+          :paused="activityState !== state"
           @closed="activityClosed"
         />
       </div>
       <QueryActivity
-        v-if="!databaseStates.length"
+        v-if="!activityState"
         @closed="activityClosed"
       />
       <footer class="statusbar">
