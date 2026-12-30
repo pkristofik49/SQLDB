@@ -100,6 +100,23 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
               ],
             },
           });
+        if (body.view === 'waits') {
+          const user = rows[1];
+          return req.fulfill({
+            json: {
+              rows: [
+                {
+                  ...user,
+                  sid: 10,
+                  username: 'SYS',
+                  program: 'oracle@db (P00K)',
+                },
+                { ...user, sid: 12, program: 'oracle@db (J00A)' },
+                user,
+              ],
+            },
+          });
+        }
         return req.fulfill({
           json: { rows: body.view === 'locks' ? [] : rows },
         });
@@ -196,6 +213,17 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
   await expect(pane.getByRole('alert')).toContainText('ORA-00942');
   await expect(rows).toHaveCount(3);
   await pane.getByLabel('Načítat detail').uncheck();
+  await pane.locator('.monitor-controls').getByText('Čekání').click();
+  await pane.getByLabel('Jen aktivní').check();
+  await expect(rows).toHaveCount(3);
+  await internal.check();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('SALES');
+  await expect(groups).toHaveCount(1);
+  await expect(groups).toContainText('SQL Developer');
+  await internal.uncheck();
+  await expect(rows).toHaveCount(3);
+  await pane.getByLabel('Jen aktivní').uncheck();
   await pane.locator('.monitor-controls').getByText('Zámky').click();
   await expect(pane).toContainText('Žádné záznamy');
   await pane

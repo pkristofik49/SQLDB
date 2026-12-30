@@ -654,7 +654,11 @@ změníte výšku detailu. Přehledy a detaily mají limit 5 000 řádků na dot
 je odpověď delší, zobrazí se upozornění. Filtry pracují nad načtenými řádky.
 
 **Skrýt interní procesy Oracle** ponechá jen relace typu `USER` s uživatelským
-jménem. **Jen připojená schémata** kontroluje u Oracle pouze `SCHEMANAME`. **Jen
+jménem. Podle sloupce `PROGRAM` skryje také procesy se čtyřznakovým kódem ve
+tvaru `oracle@server (P00K)` nebo `ORACLE.EXE (J00A)`. Patří mezi ně procesy pro
+paralelní zpracování SQL a spouštění naplánovaných úloh.
+
+**Jen připojená schémata** kontroluje u Oracle pouze `SCHEMANAME`. **Jen
 připojení uživatelé** kontroluje u Oracle pouze `USERNAME` a u PostgreSQL
 přihlášenou roli v dané databázi. Obě volby vycházejí z účtů připojených ke
 stejné databázi v tomto okně SQLDB. Proxy spojení přidává cílové schéma. Při

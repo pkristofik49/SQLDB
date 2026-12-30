@@ -1,7 +1,39 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browseSessions, monitorQuery } from '../server/session-browser.js';
-import { connectedSessionFilter } from '../src/session-filters.js';
+import {
+  connectedSessionFilter,
+  isOracleInternal,
+} from '../src/session-filters.js';
+
+test('Oracle workers can run under real logins in USER sessions', () => {
+  const session = { type: 'USER', username: 'SYS', status: 'ACTIVE' };
+  for (const program of [
+    'oracle@jumbo (P00K)',
+    'oracle@jumbo (P000)',
+    'oracle@db-01.example (P00Q)',
+    'oracle@jumbo (J00A)',
+    'oracle@jumbo (J00J)',
+    'oracle@jumbo (J005)',
+    ' ORACLE.EXE (J001) ',
+    'oracle@jumbo (W000)',
+  ]) {
+    assert.ok(isOracleInternal({ ...session, program }), program);
+  }
+  for (const program of [
+    'node.exe',
+    'sqlplus@jumbo (TNS V1-V3)',
+    'oracle@jumbo (TNS V1-V3)',
+    'oracle@jumbo (LOCAL=NO)',
+    'reporting (J00A)',
+    'P00K',
+    null,
+  ]) {
+    assert.ok(!isOracleInternal({ ...session, program }), program);
+  }
+  assert.ok(isOracleInternal({ ...session, type: 'BACKGROUND' }));
+  assert.ok(isOracleInternal({ ...session, username: null }));
+});
 
 test('connected schemas use live proxy targets in this database', () => {
   const profile = { type: 'oracle', databaseId: 'db1', username: 'admin' };
@@ -83,6 +115,7 @@ test('Oracle monitor queries bind SID and serial for every detail', () => {
     const { sql, binds } = monitorQuery('oracle', { view });
     assert.match(sql, /s.serial# AS serial_no/);
     assert.match(sql, /s\.type\b/);
+    assert.match(sql, /s\.program\b/);
     assert.match(sql, /s\.schemaname\b/);
     assert.doesNotMatch(sql, /sql_fulltext/);
     assert.deepEqual(binds, []);

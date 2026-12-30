@@ -8,7 +8,7 @@ import {
   onMounted,
 } from 'vue';
 import { t, locale, messageText } from '../preferences';
-import { connectedSessionFilter } from '../session-filters';
+import { connectedSessionFilter, isOracleInternal } from '../session-filters';
 import Icon from './AppIcon.vue';
 import SqlCode from './SqlCode.vue';
 import SessionGrid from './SessionGrid.vue';
@@ -78,8 +78,7 @@ const visible = computed(() => {
   return rows.value.filter((row) => {
     if (ui.activeOnly && String(row.status).toLowerCase() !== 'active')
       return false;
-    if (oracle && ui.hideInternal && (row.type !== 'USER' || !row.username))
-      return false;
+    if (oracle && ui.hideInternal && isOracleInternal(row)) return false;
     if (connected && !connected(row)) return false;
     return (
       !term ||

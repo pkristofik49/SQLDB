@@ -6,6 +6,18 @@ function oracleName(value) {
   return value?.trim().toUpperCase();
 }
 
+// Oracle workers can own USER sessions. Match the database executable
+// and its process code together, not a username or a client application.
+const oracleWorker = /^oracle(?:\.exe)?(?:@[^\s()]+)?\s+\([a-z][a-z0-9]{3}\)$/i;
+
+export function isOracleInternal({ type, username, program }) {
+  return (
+    oracleName(type) !== 'USER' ||
+    !username?.trim() ||
+    oracleWorker.test(program?.trim() ?? '')
+  );
+}
+
 export function connectedSessionFilter(
   current,
   states,
