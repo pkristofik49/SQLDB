@@ -109,9 +109,22 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
                   ...user,
                   sid: 10,
                   username: 'SYS',
-                  program: 'oracle@db (P00K)',
+                  program: 'SQL Developer',
                 },
-                { ...user, sid: 12, program: 'oracle@db (J00A)' },
+                {
+                  ...user,
+                  sid: 11,
+                  username: 'APEX_240200',
+                  oracle_maintained: 'Y',
+                },
+                {
+                  ...user,
+                  sid: 12,
+                  username: 'GCEN_OWN',
+                  schemaname: 'GCEN_OWN',
+                  program: 'oracle@db (J00A)',
+                  oracle_maintained: 'N',
+                },
                 user,
               ],
             },
@@ -215,14 +228,16 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
   await pane.getByLabel('Načítat detail').uncheck();
   await pane.locator('.monitor-controls').getByText('Čekání').click();
   await pane.getByLabel('Jen aktivní').check();
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(4);
   await internal.check();
-  await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText('SALES');
-  await expect(groups).toHaveCount(1);
-  await expect(groups).toContainText('SQL Developer');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: 'SALES' })).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'GCEN_OWN' })).toHaveCount(1);
+  await expect(rows.filter({ hasText: /SYS|APEX_240200/ })).toHaveCount(0);
+  await expect(groups).toHaveCount(2);
+  await expect(groups.filter({ hasText: 'J00A' })).toHaveCount(1);
   await internal.uncheck();
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(4);
   await pane.getByLabel('Jen aktivní').uncheck();
   await pane.locator('.monitor-controls').getByText('Zámky').click();
   await expect(pane).toContainText('Žádné záznamy');

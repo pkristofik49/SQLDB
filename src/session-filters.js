@@ -6,16 +6,56 @@ function oracleName(value) {
   return value?.trim().toUpperCase();
 }
 
-// Oracle workers can own USER sessions. Match the database executable
-// and its process code together, not a username or a client application.
-const oracleWorker = /^oracle(?:\.exe)?(?:@[^\s()]+)?\s+\([a-z][a-z0-9]{3}\)$/i;
+// Exact account names for older databases and users absent from ALL_USERS.
+const legacyOracleAccounts = new Set([
+  'ANONYMOUS',
+  'APEX_PUBLIC_USER',
+  'APPQOSSYS',
+  'AUDSYS',
+  'CTXSYS',
+  'DBSNMP',
+  'DIP',
+  'DMSYS',
+  'DVF',
+  'DVSYS',
+  'EXFSYS',
+  'FLOWS_FILES',
+  'GSMADMIN_INTERNAL',
+  'GSMCATUSER',
+  'GSMUSER',
+  'LBACSYS',
+  'MDDATA',
+  'MDSYS',
+  'MGMT_VIEW',
+  'OJVMSYS',
+  'OLAPSYS',
+  'ORACLE_OCM',
+  'ORDDATA',
+  'ORDPLUGINS',
+  'ORDSYS',
+  'OUTLN',
+  'OWBSYS',
+  'OWBSYS_AUDIT',
+  'REMOTE_SCHEDULER_AGENT',
+  'SI_INFORMTN_SCHEMA',
+  'SPATIAL_CSW_ADMIN_USR',
+  'SPATIAL_WFS_ADMIN_USR',
+  'SYSBACKUP',
+  'SYSDG',
+  'SYSKM',
+  'SYSMAN',
+  'SYSRAC',
+  'WMSYS',
+  'XDB',
+  'XS$NULL',
+]);
 
-export function isOracleInternal({ type, username, program }) {
-  return (
-    oracleName(type) !== 'USER' ||
-    !username?.trim() ||
-    oracleWorker.test(program?.trim() ?? '')
-  );
+export function isOracleInternal({ type, username, oracle_maintained }) {
+  const login = oracleName(username);
+  if (oracleName(type) !== 'USER' || !login) return true;
+  if (login === 'SYS' || login === 'SYSTEM') return true;
+  const maintained = oracleName(oracle_maintained);
+  return maintained ? maintained === 'Y' : legacyOracleAccounts.has(login);
 }
 
 export function connectedSessionFilter(

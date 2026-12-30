@@ -101,7 +101,11 @@ function invalid() {
   throw new Error(translate('cs', 'error.monitorRequest'));
 }
 
-export function monitorQuery(engine, { view, session } = {}) {
+export function monitorQuery(
+  engine,
+  { view, session } = {},
+  oracleVersion = 0,
+) {
   const detail = session !== undefined;
   const isOracle = engine === 'oracle';
   if (!isOracle && engine !== 'postgres') invalid();
@@ -115,6 +119,7 @@ export function monitorQuery(engine, { view, session } = {}) {
   if (typeof view !== 'string' || !Object.hasOwn(views, view)) invalid();
   const [columns, join = '', filter] = views[view];
   const fields = [columns];
+  let userJoin = '';
   const binds = [];
   let where = filter;
   const serial = 'EXTRACT(EPOCH FROM s.backend_start)::text';
@@ -134,6 +139,11 @@ export function monitorQuery(engine, { view, session } = {}) {
     }
     binds.push(session.sid, session.serial_no);
   } else if (isOracle) {
+    // ALL_USERS.ORACLE_MAINTAINED was introduced in 12.1.0.2.
+    if (oracleVersion >= 1_201_000_200) {
+      fields.push('u.oracle_maintained');
+      userJoin = 'LEFT JOIN sys.all_users u ON u.username = s.username';
+    }
     if (view !== 'sessions')
       fields.unshift(`s.username, s.sid, s.serial# AS serial_no,
         s.status, s.program, s.type, s.schemaname`);
@@ -148,6 +158,7 @@ export function monitorQuery(engine, { view, session } = {}) {
     'SELECT ' + fields.join(', '),
     isOracle ? 'FROM v$session s' : 'FROM pg_catalog.pg_stat_activity s',
     join,
+    userJoin,
     where && 'WHERE ' + where,
     !detail && (isOracle ? 'ORDER BY s.sid' : 'ORDER BY s.pid'),
   ]
@@ -156,12 +167,12 @@ export function monitorQuery(engine, { view, session } = {}) {
   return { sql, binds };
 }
 
-export async function browseSessions(profile, request, records) {
+export async function browseSessions(profile, request, records, oracleVersion) {
   if (profile.type === 'sqlite') {
     if (request?.view !== 'access') invalid();
     return { rows: await records('PRAGMA database_list'), truncated: false };
   }
-  const { sql, binds } = monitorQuery(profile.type, request);
+  const { sql, binds } = monitorQuery(profile.type, request, oracleVersion);
   const limit = 5000;
   const rows = await records(sql, binds, limit + 1);
   return { rows: rows.slice(0, limit), truncated: rows.length > limit };

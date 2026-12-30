@@ -654,9 +654,10 @@ změníte výšku detailu. Přehledy a detaily mají limit 5 000 řádků na dot
 je odpověď delší, zobrazí se upozornění. Filtry pracují nad načtenými řádky.
 
 **Skrýt interní procesy Oracle** ponechá jen relace typu `USER` s uživatelským
-jménem. Podle sloupce `PROGRAM` skryje také procesy se čtyřznakovým kódem ve
-tvaru `oracle@server (P00K)` nebo `ORACLE.EXE (J00A)`. Patří mezi ně procesy pro
-paralelní zpracování SQL a spouštění naplánovaných úloh.
+jménem. Skryje účty `SYS`, `SYSTEM` a účty označené v `ALL_USERS` příznakem
+`ORACLE_MAINTAINED = 'Y'`. U verzí před 12.1.0.2 nebo při chybějícím údaji
+použije seznam známých systémových účtů. Název programu ani aktuální schéma
+filtr neovlivní. Úlohy spuštěné pod běžnými uživateli zůstanou viditelné.
 
 **Jen připojená schémata** kontroluje u Oracle pouze `SCHEMANAME`. **Jen
 připojení uživatelé** kontroluje u Oracle pouze `USERNAME` a u PostgreSQL

@@ -6,33 +6,53 @@ import {
   isOracleInternal,
 } from '../src/session-filters.js';
 
-test('Oracle workers can run under real logins in USER sessions', () => {
-  const session = { type: 'USER', username: 'SYS', status: 'ACTIVE' };
+test('Oracle internal filtering ignores the program and schema', () => {
+  const session = { type: 'USER', username: 'GCEN_OWN', schemaname: 'SYS' };
   for (const program of [
     'oracle@jumbo (P00K)',
-    'oracle@jumbo (P000)',
-    'oracle@db-01.example (P00Q)',
     'oracle@jumbo (J00A)',
-    'oracle@jumbo (J00J)',
-    'oracle@jumbo (J005)',
-    ' ORACLE.EXE (J001) ',
-    'oracle@jumbo (W000)',
-  ]) {
-    assert.ok(isOracleInternal({ ...session, program }), program);
-  }
-  for (const program of [
+    'ORACLE.EXE (J001)',
     'node.exe',
-    'sqlplus@jumbo (TNS V1-V3)',
-    'oracle@jumbo (TNS V1-V3)',
-    'oracle@jumbo (LOCAL=NO)',
-    'reporting (J00A)',
-    'P00K',
     null,
   ]) {
-    assert.ok(!isOracleInternal({ ...session, program }), program);
+    assert.ok(!isOracleInternal({ ...session, program }));
+    for (const username of ['SYS', ' system ', 'DBSNMP', 'XDB', 'MDSYS'])
+      assert.ok(isOracleInternal({ ...session, username, program }));
   }
+  assert.ok(!isOracleInternal({ ...session, username: 'SYS_REPORTS' }));
   assert.ok(isOracleInternal({ ...session, type: 'BACKGROUND' }));
   assert.ok(isOracleInternal({ ...session, username: null }));
+});
+
+test('Oracle dictionary flags take precedence over fallback names', () => {
+  const session = { type: 'USER', username: 'APEX_240200' };
+  assert.ok(isOracleInternal({ ...session, oracle_maintained: 'Y' }));
+  assert.ok(!isOracleInternal({ ...session, oracle_maintained: 'N' }));
+  const legacy = { ...session, username: 'SYSMAN' };
+  assert.ok(isOracleInternal({ ...legacy, oracle_maintained: null }));
+  assert.ok(!isOracleInternal({ ...legacy, oracle_maintained: 'N' }));
+});
+
+test('only supported Oracle overviews join account metadata', async () => {
+  for (const view of ['sessions', 'locks', 'undo', 'waits']) {
+    const records = async (sql) => {
+      assert.match(sql, /u\.oracle_maintained/);
+      assert.match(
+        sql,
+        /LEFT JOIN sys\.all_users u ON u.username = s.username/,
+      );
+      return [];
+    };
+    await browseSessions({ type: 'oracle' }, { view }, records, 1_201_000_200);
+    const legacy = monitorQuery('oracle', { view }, 1_201_000_100);
+    assert.doesNotMatch(legacy.sql, /oracle_maintained|all_users/);
+  }
+  const session = { sid: 1, serial_no: 2 };
+  const detail = { view: 'sessions', session };
+  const modern = 1_900_000_000;
+  assert.doesNotMatch(monitorQuery('oracle', detail, modern).sql, /all_users/);
+  const pg = monitorQuery('postgres', { view: 'sessions' }, modern);
+  assert.doesNotMatch(pg.sql, /oracle_maintained|all_users/);
 });
 
 test('connected schemas use live proxy targets in this database', () => {

@@ -600,7 +600,9 @@ export async function connectAdapter(profile, password, onActivity) {
     },
     schemas: () => oracleReadOnly(schemas),
     monitor: (request) =>
-      oracleReadOnly(() => browseSessions(profile, request, records)),
+      oracleReadOnly(() =>
+        browseSessions(profile, request, records, db.oracleServerVersion),
+      ),
     objects: (schema, type) => oracleReadOnly(() => objects(schema, type)),
     details: (...args) => oracleReadOnly(() => details(...args)),
     close: () => (profile.type === 'postgres' ? db.end() : db.close()),
