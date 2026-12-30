@@ -4,7 +4,7 @@ import { t, messageText } from '../preferences';
 import { api } from '../api';
 import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
-import { databaseNames } from '../connection-tree';
+import { accountLogin, databaseNames } from '../connection-tree';
 import DirectoryPicker from './DirectoryPicker.vue';
 
 const props = defineProps({ project: Object, databases: Array });
@@ -22,7 +22,7 @@ const error = ref('');
 onMounted(() => dialog.value.showModal());
 
 function accountLabel(account) {
-  if (account.proxySchema) return `${account.username}[${account.proxySchema}]`;
+  if (account.proxySchema) return accountLogin(account);
   const label = account.userLabel || account.name;
   if (account.type === 'sqlite' && label === account.databaseName)
     return t('common.localDatabase');

@@ -136,7 +136,7 @@
   padding-left: 3px;
 }
 .proxy-connections {
-  margin-left: 17px;
+  margin-left: 12px;
   border-left: 1px solid var(--line);
   padding-left: 3px;
 }
@@ -144,6 +144,21 @@
   padding: 5px;
   min-width: 0;
   gap: 7px;
+}
+.proxy-connections .connection-select {
+  padding-inline: 2px;
+  gap: 4px;
+}
+.proxy-login {
+  display: flex;
+}
+.proxy-login span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.proxy-login span:last-child {
+  flex-shrink: 0;
+  max-width: 70%;
 }
 .hierarchical-connections .connection-select > svg {
   flex-shrink: 0;

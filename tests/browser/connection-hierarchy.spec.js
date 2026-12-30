@@ -205,10 +205,16 @@ test('user and proxy actions apply to the selected row', async ({ page }) => {
       });
     for (const account of [user, hr, sales]) {
       await expect(action('Odpojit', account)).toBeDisabled();
-      await group
-        .locator('.connection-select')
-        .filter({ hasText: account.proxySchema || account.username })
-        .click();
+      const label = account.proxySchema
+        ? `GATEWAY[${account.proxySchema}]`
+        : 'GATEWAY';
+      const row = group.getByRole('button', {
+        name: account.proxySchema ? label : 'GATEWAY Oracle · GATEWAY',
+        exact: true,
+      });
+      await expect(row).toHaveText(label);
+      await expect(row).toHaveAttribute('title', account.name);
+      await row.click();
       await expect(action('Odpojit', account)).toBeEnabled();
     }
     await group.screenshot({ path: 'test-results/account-actions.png' });
@@ -238,14 +244,14 @@ test('user and proxy actions apply to the selected row', async ({ page }) => {
     await schema.fill('REPORTS');
     await save.click();
     await expect(group.locator('.connection-select').last()).toHaveText(
-      'REPORTS',
+      'GATEWAY[REPORTS]',
     );
     await expect(group.locator('.live-dot')).toHaveCount(0);
     await expect(page.locator('.explorer-pane')).toBeVisible();
     await expect(page.locator('.run-button')).toBeDisabled();
     await page.reload();
     await expect(group.locator('.connection-select').last()).toHaveText(
-      'REPORTS',
+      'GATEWAY[REPORTS]',
     );
   } finally {
     await page.request.delete(`/api/databases/${database.id}`, { data: {} });

@@ -5,6 +5,7 @@ import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
 import AccountActions from './AccountActions.vue';
 import {
+  accountLogin,
   databaseFolders,
   databaseNames,
   liveConnectionIds,
@@ -409,20 +410,18 @@ function addDatabase(folder) {
                     class="connection-select"
                     :disabled="!!connecting"
                     :title="proxy.name"
-                    :aria-label="
-                      proxy.proxySchema +
-                      ' ' +
-                      t('hierarchy.through', { name: user.username })
-                    "
+                    :aria-label="accountLogin(proxy)"
                     @click="$emit('connect', proxy)"
                   >
                     <Icon
                       name="Layers"
                       :size="14"
                     />
-                    <strong class="connection-label">{{
-                      proxy.proxySchema
-                    }}</strong>
+                    <strong class="connection-label proxy-login"
+                      ><span>{{ proxy.username }}</span
+                      >[<span>{{ proxy.proxySchema }}</span
+                      >]</strong
+                    >
                     <Icon
                       v-if="connecting === proxy.id"
                       name="LoaderCircle"

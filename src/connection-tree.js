@@ -22,6 +22,10 @@ export function connectionTree(catalog, connections) {
   return [...groups.values()];
 }
 
+export function accountLogin({ username, proxySchema }) {
+  return proxySchema ? `${username}[${proxySchema}]` : username;
+}
+
 export function databaseAddress(profile) {
   if (profile.type === 'sqlite') return profile.filename;
   if (isOracleTns(profile)) return `TNS: ${profile.oracleTnsAlias}`;

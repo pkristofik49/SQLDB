@@ -21,6 +21,7 @@ import SidebarPanes from './components/SidebarPanes.vue';
 import ProjectsPane from './components/ProjectsPane.vue';
 import { useWorkspaceLayout } from './workspace-layout';
 import {
+  accountLogin,
   connectionTree,
   databaseAddress,
   databaseNames,
@@ -2128,10 +2129,7 @@ onBeforeUnmount(() => {
                   >{{
                     queryProfile.type === 'sqlite'
                       ? queryProfile.filename
-                      : queryProfile.username +
-                        (queryProfile.proxySchema
-                          ? '[' + queryProfile.proxySchema + ']'
-                          : '') +
+                      : accountLogin(queryProfile) +
                         '@' +
                         databaseAddress(queryProfile)
                   }}</span
