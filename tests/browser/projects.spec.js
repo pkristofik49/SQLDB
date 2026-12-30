@@ -10,10 +10,11 @@ test('projects save accounts and open their connections', async ({ page }) => {
     return result.json();
   };
   const name = 'Release ' + Date.now();
+  const host = `db-${Date.now()}.test`;
   const { database } = await post('databases', {
     type: 'oracle',
     name,
-    host: 'db.test',
+    host,
     database: 'TEST',
   });
   let projectId;
@@ -24,6 +25,14 @@ test('projects save accounts and open their connections', async ({ page }) => {
       schemas: ['SALES'],
     });
     await post(users, { username: 'OTHER' });
+    const legacy = await post('connections', {
+      type: 'oracle',
+      name: 'LEGACY',
+      username: 'LEGACY',
+      host,
+      database: 'TEST',
+    });
+    expect(legacy.databaseId).toBe(database.id);
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
     const pane = page.locator('.projects-pane');
@@ -57,24 +66,32 @@ test('projects save accounts and open their connections', async ({ page }) => {
     const project = await (await response).json();
     projectId = project.id;
     expect(new Set(project.connectionIds)).toEqual(
-      new Set([profile.id, profiles[0].id, 'demo-sqlite']),
+      new Set([profile.id, profiles[0].id, legacy.id, 'demo-sqlite']),
     );
     await expect(pane.getByRole('link')).toHaveAttribute('href', jira);
     await expect(pane).toContainText('patch_100');
     await expect(
       pane.locator('.database-icon[data-type="oracle"]'),
-    ).toHaveCount(2);
+    ).toHaveCount(3);
     await expect(
       pane.locator('.database-icon[data-type="sqlite"]'),
     ).toHaveCount(1);
-    await pane.getByText('GATEWAY[SALES]', { exact: false }).click();
+    for (const login of ['GATEWAY', 'GATEWAY[SALES]', 'LEGACY']) {
+      const label = `${name} · ${login}`;
+      await expect(button('Oracle ' + label)).toHaveAttribute('title', label);
+    }
+    await expect(
+      pane.getByRole('button', { name: 'SQLite Demo · E-shop', exact: true }),
+    ).toBeVisible();
+    await button(`Oracle ${name} · GATEWAY[SALES]`).click();
     await expect(dialog.locator('input[type="password"]')).toBeVisible();
     await expect(dialog).toContainText('GATEWAY[SALES]');
     await page.keyboard.press('Escape');
     await page.reload();
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
     await pane.getByRole('button', { name, exact: true }).click();
-    await expect(pane.locator('.project-account')).toHaveCount(3);
+    await expect(pane.locator('.project-account')).toHaveCount(4);
+    await expect(button(`Oracle ${name} · LEGACY`)).toBeVisible();
     await page.getByRole('combobox', { name: 'Jazyk' }).selectOption('en');
     await page.setViewportSize({ width: 390, height: 844 });
     await button('Edit project ' + name).click();

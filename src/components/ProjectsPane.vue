@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue';
 import { t, messageText } from '../preferences';
 import { api } from '../api';
+import { projectAccountLabel } from '../connection-tree';
 import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
 import PaneToggle from './PaneToggle.vue';
@@ -221,11 +222,11 @@ function removed(id) {
             class="project-account"
             :class="{ active: activeId === profile.id }"
             :disabled="connecting"
-            :title="profile.name"
+            :title="projectAccountLabel(profile)"
             @click="emit('connect', profile)"
           >
             <DatabaseIcon :type="profile.type" />
-            <span>{{ profile.name }}</span>
+            <span>{{ projectAccountLabel(profile) }}</span>
           </button>
           <button
             v-if="!project.accounts.length"

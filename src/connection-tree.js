@@ -26,6 +26,19 @@ export function accountLogin({ username, proxySchema }) {
   return proxySchema ? `${username}[${proxySchema}]` : username;
 }
 
+export function projectAccountLabel(profile) {
+  const { databaseName, type, userLabel, name } = profile;
+  if (!databaseName) return name;
+  if (type === 'sqlite') {
+    const access = userLabel || name;
+    return access && access !== databaseName
+      ? `${databaseName} · ${access}`
+      : databaseName;
+  }
+  const login = accountLogin(profile) || userLabel;
+  return login ? `${databaseName} · ${login}` : databaseName;
+}
+
 export function parseProxySchemas(text) {
   return text
     .split(/\r?\n/)

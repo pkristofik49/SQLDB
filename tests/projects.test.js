@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStore } from '../server/store.js';
+import { projectAccountLabel } from '../src/connection-tree.js';
 import {
   createDirectory,
   listDirectories,
@@ -19,6 +20,23 @@ function fixture(context) {
   });
   return { store, directory };
 }
+
+test('project labels follow the database and login, not the saved name', () => {
+  const account = {
+    type: 'postgres',
+    name: 'Old name · Reporting',
+    databaseName: 'Local',
+    userLabel: 'Reporting',
+    username: 'reader',
+  };
+  assert.equal(projectAccountLabel(account), 'Local · reader');
+  const local = { type: 'sqlite', name: 'Shop', databaseName: 'Shop' };
+  assert.equal(projectAccountLabel(local), 'Shop');
+  assert.equal(
+    projectAccountLabel({ ...local, userLabel: 'Editor' }),
+    'Shop · Editor',
+  );
+});
 
 test('projects keep only profile IDs and survive reopening', (context) => {
   const { store, directory } = fixture(context);
