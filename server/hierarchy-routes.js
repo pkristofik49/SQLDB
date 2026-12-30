@@ -63,4 +63,12 @@ export function registerHierarchy(app, store, sessions) {
       affectedIds: [],
     }),
   );
+  app.put('/api/connections/:id/proxies/:proxyId', (req, res) => {
+    const { id, proxyId } = req.params;
+    const previous = store.get(proxyId);
+    const profile = store.saveProxy(id, req.body, proxyId);
+    const changed = previous.proxySchema !== profile.proxySchema;
+    if (changed) sessions.closeProfile(proxyId);
+    res.json({ profile, affectedIds: changed ? [proxyId] : [] });
+  });
 }

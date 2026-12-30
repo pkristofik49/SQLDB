@@ -93,7 +93,7 @@ const initializing = ref(true),
 const modalOpen = ref(false),
   hierarchyMode = ref('connection'),
   editDatabase = ref(null),
-  proxyUser = ref(null),
+  proxyDialog = ref(null),
   folderModalOpen = ref(false),
   editFolder = ref(null),
   newDatabaseGroupId = ref(null),
@@ -321,7 +321,7 @@ function newConnection(profile = null) {
 }
 function hierarchyModal(mode, database = null, profile = null) {
   newDatabaseGroupId.value = null;
-  if (mode !== 'database' || !profile) sideMode.value = 'connections';
+  if (!profile) sideMode.value = 'connections';
   sidebarOpen.value = true;
   hierarchyMode.value = mode;
   editDatabase.value = database;
@@ -395,7 +395,7 @@ async function reloadConnections(affectedIds = []) {
 }
 async function hierarchySaved(result) {
   modalOpen.value = false;
-  proxyUser.value = null;
+  proxyDialog.value = null;
   await reloadConnections(result.affectedIds);
   const id =
     result.database?.id ||
@@ -1348,6 +1348,7 @@ onBeforeUnmount(() => {
               :manage="sideMode === 'connections'"
               :busy="isFamilyBusy"
               @connect="requestConnect"
+              @disconnect="disconnect"
               @disconnect-database="disconnectDatabase"
               @edit-database="(item) => hierarchyModal('database', null, item)"
               @add-user="(item) => hierarchyModal('user', item)"
@@ -1356,7 +1357,7 @@ onBeforeUnmount(() => {
               "
               @remove-database="removeDatabase"
               @remove-user="removeConnection"
-              @add-proxies="(item) => (proxyUser = item)"
+              @open-proxy="(item) => (proxyDialog = item)"
               @edit-folder="openFolder"
               @remove-folder="removeFolder"
               @add-database="newDatabaseInGroup"
@@ -2514,9 +2515,10 @@ onBeforeUnmount(() => {
       @saved="folderSaved"
     />
     <ProxyModal
-      v-if="proxyUser"
-      :user="proxyUser"
-      @close="proxyUser = null"
+      v-if="proxyDialog"
+      :user="proxyDialog.user"
+      :proxy="proxyDialog.proxy"
+      @close="proxyDialog = null"
       @saved="hierarchySaved"
     />
     <dialog

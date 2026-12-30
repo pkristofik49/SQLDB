@@ -153,6 +153,14 @@ test('proxy lists validate and cascade by parent', (context) => {
     assert.throws(() => store.addProxies(user.id, { schemas }));
   assert.equal(store.listDatabases()[0].users[0].proxies.length, 1);
   assert.throws(() => store.addProxy(proxy.id, { schema: 'NESTED' }));
+  for (const id of [sibling.id, user.id, 'missing'])
+    assert.throws(() => store.saveProxy(user.id, { schema: 'REPORTS' }, id), {
+      status: 404,
+    });
+  assert.throws(() =>
+    store.saveProxy(user.id, { schema: 'bad[SCHEMA]' }, proxy.id),
+  );
+  assert.equal(store.get(sibling.id).proxySchema, 'HR');
   store.remove(user.id);
   assert.equal(store.get(proxy.id), null);
   assert.ok(store.get(sibling.id));
@@ -214,6 +222,26 @@ test('proxy login updates parent credentials', async (context) => {
     password: 'new-secret',
   });
   assert.equal(store.getPassword(user.id), 'new-secret');
+  const path = `/connections/${user.id}/proxies/${proxies[0].id}`;
+  const unchanged = await request(path, 'PUT', { schema: ' HR ' });
+  assert.deepEqual(unchanged.data.affectedIds, []);
+  const duplicate = await request(path, 'PUT', { schema: 'SALES' });
+  assert.equal(duplicate.status, 400);
+  assert.equal(store.get(proxies[0].id).proxySchema, 'HR');
+  assert.deepEqual(closed, []);
+  const updated = await request(path, 'PUT', { schema: 'REPORTS' });
+  assert.equal(updated.status, 200);
+  assert.deepEqual(closed, [proxies[0].id]);
+  assert.deepEqual(updated.data.affectedIds, closed);
+  assert.equal(updated.data.profile.id, proxies[0].id);
+  assert.equal(updated.data.profile.proxySchema, 'REPORTS');
+  assert.equal(store.getPassword(proxies[0].id), 'new-secret');
+  assert.equal(store.get(proxies[1].id).proxySchema, 'SALES');
+  assert.notEqual(
+    connectionTarget(store.get(proxies[0].id)),
+    connectionTarget(proxies[0]),
+  );
+  closed.length = 0;
   await request(`/databases/${db.id}/users/${user.id}`, 'PUT', {
     username: 'GATEWAY',
     name: 'Gateway',

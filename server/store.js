@@ -235,6 +235,9 @@ export function createStore(directory = dataDir) {
       );
     },
     addProxy(userId, input) {
+      return store.saveProxy(userId, input);
+    },
+    saveProxy(userId, input, proxyId) {
       const user = get(userId);
       const schema =
         typeof input.schema === 'string' ? input.schema.trim() : '';
@@ -242,7 +245,7 @@ export function createStore(directory = dataDir) {
         throw hierarchyError('hierarchy.oracleOnly');
       if (!schema || schema.length > 128 || /[\[\]\r\n\0]/.test(schema))
         throw hierarchyError('hierarchy.invalidSchema');
-      return hierarchy.writeProxy(user, schema);
+      return hierarchy.writeProxy(user, schema, proxyId);
     },
     addProxies(userId, input) {
       const schemas = input.schemas ?? [input.schema];

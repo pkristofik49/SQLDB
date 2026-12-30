@@ -120,11 +120,15 @@
   height: 24px;
   padding: 4px;
 }
-.hierarchy-actions .database-disconnect:enabled {
+.hierarchy-actions :is(.database-disconnect, .account-disconnect):enabled {
   color: var(--green);
 }
-.hierarchy-actions .database-disconnect:hover:enabled {
+.hierarchy-actions
+  :is(.database-disconnect, .account-disconnect):enabled:hover {
   color: var(--theme-ink-ec9b98, #ec9b98);
+}
+.connection-item .hierarchy-actions {
+  margin-right: 3px;
 }
 .database-users {
   margin-left: 13px;

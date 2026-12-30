@@ -161,6 +161,97 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
   }
 });
 
+test('user and proxy actions apply to the selected row', async ({ page }) => {
+  const post = async (path, data) =>
+    (await page.request.post('/api/' + path, { data })).json();
+  const { database } = await post('databases', {
+    name: 'Accounts ' + Date.now(),
+    type: 'oracle',
+    host: 'db.test',
+    port: 1521,
+    database: 'SERVICE',
+  });
+  try {
+    const { profile: user } = await post(`databases/${database.id}/users`, {
+      username: 'GATEWAY',
+      password: 'test-password',
+      savePassword: true,
+    });
+    const { profiles } = await post(`connections/${user.id}/proxies`, {
+      schemas: ['HR', 'SALES'],
+    });
+    const [hr, sales] = profiles;
+    const sessions = new Map();
+    for (const profile of [user, hr, sales]) {
+      await page.route(
+        `**/api/connections/${profile.id}/connect`,
+        async (route) => {
+          const { sessionId } = await post(
+            'connections/demo-sqlite/connect',
+            {},
+          );
+          sessions.set(profile.id, sessionId);
+          await route.fulfill({ json: { sessionId, profile } });
+        },
+      );
+    }
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    const group = page.locator(`[data-database-id="${database.id}"]`);
+    const action = (verb, account) =>
+      group.getByRole('button', {
+        name: `${verb} ${account.name}`,
+        exact: true,
+      });
+    for (const account of [user, hr, sales]) {
+      await expect(action('Odpojit', account)).toBeDisabled();
+      await group
+        .locator('.connection-select')
+        .filter({ hasText: account.proxySchema || account.username })
+        .click();
+      await expect(action('Odpojit', account)).toBeEnabled();
+    }
+    await group.screenshot({ path: 'test-results/account-actions.png' });
+    for (const account of [user, hr]) {
+      await action('Odpojit', account).click();
+      await expect(action('Odpojit', account)).toBeDisabled();
+      const path = `/api/sessions/${sessions.get(account.id)}/objects`;
+      await expect
+        .poll(async () => (await page.request.get(path)).status())
+        .toBe(410);
+      await expect(action('Odpojit', sales)).toBeEnabled();
+      await expect(page.locator('.worksheet-binding')).toContainText(
+        'GATEWAY[SALES]',
+      );
+    }
+    const dialog = page.getByRole('dialog');
+    await action('Upravit', user).click();
+    await expect(dialog.getByLabel('Uživatelské jméno')).toHaveValue('GATEWAY');
+    await page.keyboard.press('Escape');
+    await action('Upravit', sales).click();
+    const schema = dialog.getByLabel('Cílové schéma');
+    await expect(schema).toHaveValue('SALES');
+    await schema.fill('HR');
+    const save = dialog.getByRole('button', { name: 'Uložit schéma' });
+    await save.click();
+    await expect(dialog.getByRole('alert')).toContainText('již');
+    await schema.fill('REPORTS');
+    await save.click();
+    await expect(group.locator('.connection-select').last()).toHaveText(
+      'REPORTS',
+    );
+    await expect(group.locator('.live-dot')).toHaveCount(0);
+    await expect(page.locator('.explorer-pane')).toBeVisible();
+    await expect(page.locator('.run-button')).toBeDisabled();
+    await page.reload();
+    await expect(group.locator('.connection-select').last()).toHaveText(
+      'REPORTS',
+    );
+  } finally {
+    await page.request.delete(`/api/databases/${database.id}`, { data: {} });
+  }
+});
+
 test('database edits isolate sessions and SQL bindings', async ({ page }) => {
   const profiles = await (await page.request.get('/api/connections')).json();
   const demo = profiles.find((item) => item.id === 'demo-sqlite');

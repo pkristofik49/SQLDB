@@ -2,10 +2,10 @@
 import { ref, onMounted } from 'vue';
 import { t, messageText } from '../preferences';
 import { api } from '../api';
-const props = defineProps({ user: Object });
+const props = defineProps({ user: Object, proxy: Object });
 const emit = defineEmits(['close', 'saved']);
 const dialog = ref(null),
-  schemas = ref(''),
+  schemas = ref(props.proxy?.proxySchema ?? ''),
   saving = ref(false),
   error = ref('');
 onMounted(() => dialog.value.showModal());
@@ -13,15 +13,21 @@ async function save() {
   saving.value = true;
   error.value = '';
   try {
-    const result = await api(`/connections/${props.user.id}/proxies`, {
-      method: 'POST',
-      body: {
-        schemas: schemas.value
-          .split(/\r?\n/)
-          .map((item) => item.trim())
-          .filter(Boolean),
-      },
-    });
+    const path = `/connections/${props.user.id}/proxies`;
+    const result = props.proxy
+      ? await api(`${path}/${props.proxy.id}`, {
+          method: 'PUT',
+          body: { schema: schemas.value.trim() },
+        })
+      : await api(path, {
+          method: 'POST',
+          body: {
+            schemas: schemas.value
+              .split(/\r?\n/)
+              .map((item) => item.trim())
+              .filter(Boolean),
+          },
+        });
     emit('saved', result);
   } catch (cause) {
     error.value = cause.message;
@@ -37,11 +43,29 @@ async function save() {
     aria-labelledby="proxy-title"
     @cancel.prevent="!saving && emit('close')"
   >
-    <h2 id="proxy-title">{{ t('hierarchy.proxyNew') }}</h2>
+    <h2 id="proxy-title">
+      {{ t(proxy ? 'hierarchy.proxyEdit' : 'hierarchy.proxyNew') }}
+    </h2>
     <p class="muted">{{ user.databaseName }} · {{ user.username }}</p>
-    <p class="field-help">{{ t('hierarchy.proxyHelp') }}</p>
+    <p class="field-help">
+      {{ t(proxy ? 'hierarchy.proxyEditHelp' : 'hierarchy.proxyHelp') }}
+    </p>
     <form @submit.prevent="save">
-      <label class="field"
+      <label
+        v-if="proxy"
+        class="field"
+      >
+        {{ t('hierarchy.proxySchema') }}
+        <input
+          v-model="schemas"
+          required
+          maxlength="128"
+          autofocus
+        />
+      </label>
+      <label
+        v-else
+        class="field"
         >{{ t('hierarchy.schemas') }}
         <textarea
           v-model="schemas"
@@ -72,7 +96,15 @@ async function save() {
           class="button primary"
           :disabled="saving"
         >
-          {{ t(saving ? 'connection.saving' : 'hierarchy.proxySave') }}
+          {{
+            t(
+              saving
+                ? 'connection.saving'
+                : proxy
+                  ? 'hierarchy.proxyUpdate'
+                  : 'hierarchy.proxySave',
+            )
+          }}
         </button>
       </footer>
     </form>

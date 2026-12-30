@@ -151,26 +151,36 @@ export function createConnectionHierarchy(db) {
     removeDatabase(id) {
       db.prepare('DELETE FROM databases WHERE id=?').run(id);
     },
-    writeProxy(user, schema) {
+    writeProxy(user, schema, id) {
+      if (id !== undefined && raw(id)?.parentUserId !== user.id)
+        throw hierarchyError('error.connectionMissing', 404);
       const existing = db
         .prepare('SELECT profile FROM connections')
         .all()
         .map((row) => JSON.parse(row.profile))
         .find(
           (item) =>
-            item.parentUserId === user.id && item.proxySchema === schema,
+            item.id !== id &&
+            item.parentUserId === user.id &&
+            item.proxySchema === schema,
         );
       if (existing) throw hierarchyError('hierarchy.duplicateProxy');
       const profile = {
-        id: randomUUID(),
+        id: id ?? randomUUID(),
         databaseId: user.databaseId,
         parentUserId: user.id,
         proxySchema: schema,
       };
-      db.prepare('INSERT INTO connections VALUES (?,?)').run(
-        profile.id,
-        JSON.stringify(profile),
-      );
+      if (id === undefined)
+        db.prepare('INSERT INTO connections VALUES (?,?)').run(
+          profile.id,
+          JSON.stringify(profile),
+        );
+      else
+        db.prepare('UPDATE connections SET profile=? WHERE id=?').run(
+          JSON.stringify(profile),
+          id,
+        );
       return resolve(profile);
     },
   };

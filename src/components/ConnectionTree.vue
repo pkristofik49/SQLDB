@@ -3,6 +3,7 @@ import { ref, computed } from 'vue';
 import { t } from '../preferences';
 import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
+import AccountActions from './AccountActions.vue';
 import {
   databaseFolders,
   databaseNames,
@@ -20,13 +21,14 @@ const props = defineProps({
 });
 const emit = defineEmits([
   'connect',
+  'disconnect',
   'disconnect-database',
   'edit-database',
   'add-user',
   'edit-user',
   'remove-database',
   'remove-user',
-  'add-proxies',
+  'open-proxy',
   'edit-folder',
   'remove-folder',
   'add-database',
@@ -378,50 +380,17 @@ function addDatabase(folder) {
                     class="live-dot"
                   ></span>
                 </button>
-                <div
-                  v-if="manage"
-                  class="hierarchy-actions"
-                >
-                  <button
-                    v-if="database.type === 'oracle'"
-                    class="icon-button"
-                    :aria-label="
-                      t('hierarchy.addProxies', { name: user.username })
-                    "
-                    @click="$emit('add-proxies', user)"
-                  >
-                    <Icon
-                      name="ListTree"
-                      :size="13"
-                    />
-                  </button>
-                  <button
-                    class="icon-button"
-                    :disabled="busy(user.id)"
-                    :aria-label="
-                      t('connections.editNamed', { name: user.name })
-                    "
-                    @click="$emit('edit-user', { database, user })"
-                  >
-                    <Icon
-                      name="Pencil"
-                      :size="13"
-                    />
-                  </button>
-                  <button
-                    class="icon-button danger-hover"
-                    :disabled="busy(user.id)"
-                    :aria-label="
-                      t('connections.removeNamed', { name: user.name })
-                    "
-                    @click="$emit('remove-user', user)"
-                  >
-                    <Icon
-                      name="Trash2"
-                      :size="13"
-                    />
-                  </button>
-                </div>
+                <AccountActions
+                  :account="user"
+                  :connected="!!states.get(user.id)?.sessionId"
+                  :connecting="connecting"
+                  :busy="busy(user.id)"
+                  :manage="manage"
+                  @disconnect="$emit('disconnect', $event)"
+                  @edit="$emit('edit-user', { database, user })"
+                  @remove="$emit('remove-user', $event)"
+                  @add-proxies="$emit('open-proxy', { user })"
+                />
               </div>
               <div
                 v-if="user.proxies.length && !collapsed.has(user.id)"
@@ -465,20 +434,16 @@ function addDatabase(folder) {
                       class="live-dot"
                     ></span>
                   </button>
-                  <button
-                    v-if="manage"
-                    class="icon-button danger-hover"
-                    :disabled="busy(proxy.id)"
-                    :aria-label="
-                      t('connections.removeNamed', { name: proxy.name })
-                    "
-                    @click="$emit('remove-user', proxy)"
-                  >
-                    <Icon
-                      name="Trash2"
-                      :size="13"
-                    />
-                  </button>
+                  <AccountActions
+                    :account="proxy"
+                    :connected="!!states.get(proxy.id)?.sessionId"
+                    :connecting="connecting"
+                    :busy="busy(proxy.id)"
+                    :manage="manage"
+                    @disconnect="$emit('disconnect', $event)"
+                    @edit="$emit('open-proxy', { user, proxy })"
+                    @remove="$emit('remove-user', $event)"
+                  />
                 </div>
               </div>
             </div>
