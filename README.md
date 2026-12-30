@@ -646,6 +646,12 @@ objektu se jeho název, typ a zdrojové schéma předvyplní. Vyberte zdroj a c�
 mezi aktivními spojeními stejného typu. Lze použít dvě schémata jednoho spojení
 i různé databáze. SQLite používá schéma `main`.
 
+SQLDB si v prohlížeči automaticky pamatuje způsob porovnání, vybrané typy
+objektů, oba filtry názvů a zaškrtnuté volby včetně pravidel SQL a PL/SQL. Nová
+záložka je převezme i po opětovném spuštění aplikace. Každý typ databáze má
+vlastní nastavení. Spojení, schémata a výsledky se do těchto předvoleb
+neukládají. Při otevření objektu z průzkumníku má přednost jeho typ.
+
 - **Porovnat schémata** páruje dostupné objekty podle typu a přesného názvu. Pro
   omezení výběru slouží například vzory `ORD_*, SALES_?` a výjimky
   `*_BAK, TMP_*`. Vzory nerozlišují velikost písmen.

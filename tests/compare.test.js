@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   comparisonSettings,
+  comparisonPreferences,
   comparisonOptions,
   comparisonKeys,
   compareText,
@@ -18,6 +19,60 @@ const settings = {
   source: { schema: 'DEV' },
   target: { schema: 'PROD' },
 };
+test('comparison preferences only include reusable settings', () => {
+  const ui = comparisonSettings('session-id', {
+    name: 'MY_PACKAGE',
+    schema: 'DEV',
+    type: 'PACKAGE',
+  });
+  ui.report = { rows: [{ text: 'private SQL' }] };
+  ui.search = 'private search';
+  ui.loading = true;
+  ui.pattern = 'APP_*';
+  ui.exclude = 'TMP_*';
+  ui.types = [];
+  ui.oracleCode.ignoreQuotes = false;
+  const saved = comparisonPreferences('oracle', ui);
+  assert.deepEqual(saved.types, []);
+  assert.equal(saved.pattern, 'APP_*');
+  assert.equal(saved.exclude, 'TMP_*');
+  for (const key of [
+    'source',
+    'target',
+    'single',
+    'type',
+    'report',
+    'search',
+    'filter',
+    'loading',
+  ])
+    assert.ok(!(key in saved));
+  ui.oracleCode.ignoreQuotes = true;
+  assert.equal(saved.oracleCode.ignoreQuotes, false);
+  assert.deepEqual(comparisonPreferences('oracle', saved), saved);
+});
+
+test('invalid saved comparison settings fall back to valid defaults', () => {
+  const saved = {
+    mode: 'invalid',
+    types: ['PACKAGE', 'VIEW', 'VIEW'],
+    ignoreStorage: 'false',
+    includeComments: true,
+    pattern: 123,
+    oracleCode: { caseSensitive: true, extra: true, ignoreSpace: null },
+  };
+  const prefs = comparisonPreferences('sqlite', saved);
+  assert.deepEqual(prefs.types, ['VIEW']);
+  assert.equal(prefs.mode, 'definition');
+  assert.equal(prefs.pattern, '');
+  assert.equal(prefs.ignoreStorage, true);
+  assert.equal(prefs.includeComments, true);
+  assert.deepEqual(prefs.oracleCode, {
+    ...settings.oracleCode,
+    caseSensitive: true,
+  });
+});
+
 test('SQL comparison respects literals and token boundaries', () => {
   const same = (l, r, opts = {}) => compareText(l, r, { ...settings, ...opts });
   assert.ok(same('SELECT "PROD"."A" FROM PROD.T', 'SELECT "A"\nFROM DEV.T'));

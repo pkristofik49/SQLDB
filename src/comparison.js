@@ -28,16 +28,10 @@ export const engines = {
   ],
 };
 
-export function comparisonSettings(session, object) {
-  return {
-    single: !!object,
-    source: {
-      session,
-      schema: object?.schema ?? '',
-      name: object?.name ?? '',
-    },
-    target: { session: '', schema: '', name: object?.name ?? '' },
-    type: object?.type ?? 'TABLE',
+// Use the same allowlist for reading saved preferences and watching edits.
+// Sessions, schema names, individual objects and results stay in the tab.
+export function comparisonPreferences(engine, value) {
+  const prefs = {
     types: ['TABLE', 'VIEW'],
     pattern: '',
     exclude: '',
@@ -57,6 +51,42 @@ export function comparisonSettings(session, object) {
     ignoreStorage: true,
     includeConstraints: true,
     includeComments: false,
+  };
+  if (!value) return prefs;
+  if (['definition', 'structure', 'names'].includes(value.mode))
+    prefs.mode = value.mode;
+  if (Array.isArray(value.types)) {
+    const types = engines[engine].filter((type) => value.types.includes(type));
+    if (types.length || !value.types.length) prefs.types = types;
+  }
+  for (const key of ['pattern', 'exclude']) {
+    if (typeof value[key] === 'string') prefs[key] = value[key];
+  }
+  function copyFlags(target, source) {
+    for (const key of Object.keys(target)) {
+      if (
+        typeof target[key] === 'boolean' &&
+        typeof source?.[key] === 'boolean'
+      )
+        target[key] = source[key];
+    }
+  }
+  copyFlags(prefs, value);
+  copyFlags(prefs.oracleCode, value.oracleCode);
+  return prefs;
+}
+
+export function comparisonSettings(session, object) {
+  return {
+    ...comparisonPreferences(),
+    single: !!object,
+    source: {
+      session,
+      schema: object?.schema ?? '',
+      name: object?.name ?? '',
+    },
+    target: { session: '', schema: '', name: object?.name ?? '' },
+    type: object?.type ?? 'TABLE',
     report: null,
     filter: 'changes',
     search: '',

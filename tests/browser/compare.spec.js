@@ -66,9 +66,7 @@ test('compare schemas and individual objects across SQLite files', async ({
   }
 });
 
-test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
-  page,
-}) => {
+async function mockOracle(page, onCompare = () => {}) {
   const profile = {
     id: 'compare-ora',
     name: 'Reports',
@@ -80,8 +78,6 @@ test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
     readOnly: true,
     hasSavedPassword: true,
   };
-  let requests = 0;
-  let hold;
   await page.route('**/api/connections', async (route) => {
     const data = await (await route.fetch()).json();
     await route.fulfill({ json: [...data, profile] });
@@ -119,8 +115,7 @@ test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
       });
     });
     await page.route(base + '/compare', async (r) => {
-      requests++;
-      if (hold) await hold;
+      await onCompare();
       const { schema, names } = r.request().postDataJSON();
       const json = names.map((name) => {
         if (name === 'PK_CHANGED') {
@@ -163,6 +158,60 @@ END;`,
       return r.fulfill({ json });
     });
     await route.fulfill({ json: { sessionId, profile } });
+  });
+}
+
+test('restore only comparison preferences after reload', async ({ page }) => {
+  await mockOracle(page);
+  const open = async () => {
+    await page
+      .locator('.connection-select')
+      .filter({ hasText: 'Reports' })
+      .click();
+    await expect(page.locator('.worksheet-binding')).toContainText('Reports');
+    await page.locator('.compare-open').click();
+  };
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  await open();
+  const pane = page.locator('.comparison');
+  const target = pane.locator('.target select').last();
+  const views = pane.getByLabel('Pohledy', { exact: true });
+  const packages = pane.getByLabel('Balíčky', { exact: true });
+  const include = pane.getByLabel('Zahrnout názvy');
+  const exclude = pane.getByLabel('Vynechat názvy');
+  const storage = pane.getByLabel(/Ignorovat podmínky uložení/);
+  const format = pane.getByLabel('Formátovat před porovnáním');
+  const names = pane.getByLabel('Pouze názvy a typy');
+  await target.selectOption('PROD');
+  await views.uncheck();
+  await packages.check();
+  await include.fill('ISA_*, APP_*');
+  await exclude.fill('TMP_*');
+  await storage.uncheck();
+  await format.check();
+  await names.check();
+  await page.reload();
+  await open();
+  await expect(names).toBeChecked();
+  await expect(target).toHaveValue('');
+  await expect(views).not.toBeChecked();
+  await expect(packages).toBeChecked();
+  await expect(include).toHaveValue('ISA_*, APP_*');
+  await expect(exclude).toHaveValue('TMP_*');
+  await pane.getByLabel('Definice (DDL)').check();
+  await expect(storage).not.toBeChecked();
+  await expect(format).toBeChecked();
+});
+
+test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
+  page,
+}) => {
+  let requests = 0;
+  let hold;
+  await mockOracle(page, async () => {
+    requests++;
+    if (hold) await hold;
   });
   await page.setViewportSize({ width: 1550, height: 950 });
   await page.goto('/');

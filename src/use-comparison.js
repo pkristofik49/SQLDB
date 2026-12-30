@@ -3,6 +3,7 @@ import { projectAccountLabel } from './connection-tree';
 import {
   compareText,
   comparisonOptions,
+  comparisonPreferences,
   displayText,
   matchObjects,
   engines,
@@ -20,8 +21,37 @@ export const states = [
   'both',
 ];
 
+function rememberPreferences(ui, engine) {
+  const key = 'sqldb-compare:' + engine;
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem(key));
+  } catch {}
+  if (saved) {
+    const prefs = comparisonPreferences(engine, saved);
+    // Opening a package from Explorer must not turn it into a table when
+    // the previous schema comparison was limited to column structure.
+    if (
+      ui.single &&
+      (prefs.mode === 'names' ||
+        (prefs.mode === 'structure' && !relations.includes(ui.type)))
+    )
+      prefs.mode = 'definition';
+    Object.assign(ui, prefs);
+  }
+  watch(
+    () => comparisonPreferences(engine, ui),
+    (prefs) => {
+      try {
+        localStorage.setItem(key, JSON.stringify(prefs));
+      } catch {}
+    },
+  );
+}
+
 export function useComparison(props, emit) {
   const ui = props.settings;
+  rememberPreferences(ui, props.engine);
   const connections = computed(() =>
     props.states.filter((s) => s.sessionId && s.profile.type === props.engine),
   );
