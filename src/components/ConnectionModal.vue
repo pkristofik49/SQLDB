@@ -20,6 +20,7 @@ const props = defineProps({
   profile: Object,
   database: Object,
   mode: { type: String, required: true },
+  deleteEntry: { type: Function, required: true },
   folders: { type: Array, default: () => [] },
   defaultGroupId: { type: String, default: null },
 });
@@ -123,6 +124,18 @@ onMounted(() => dialog.value.showModal());
 onBeforeUnmount(() => {
   password.value = '';
 });
+async function remove() {
+  if (!props.profile || saving.value) return;
+  saving.value = true;
+  error.value = '';
+  try {
+    if (await props.deleteEntry(props.mode, props.profile)) emit('close');
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    saving.value = false;
+  }
+}
 async function save() {
   saving.value = true;
   error.value = '';
@@ -258,6 +271,12 @@ async function save() {
                 { selected: form.type === type },
               ]"
               :aria-pressed="form.type === type"
+              :disabled="!!profile && type !== profile.type"
+              :title="
+                profile && type !== profile.type
+                  ? t('hierarchy.typeLocked')
+                  : undefined
+              "
               @click="form.type = type"
             >
               <DatabaseIcon
@@ -544,6 +563,19 @@ async function save() {
       </p>
     </form>
     <footer class="modal-footer">
+      <button
+        v-if="profile"
+        type="button"
+        class="button danger-hover delete-entry"
+        :disabled="saving"
+        @click="remove"
+      >
+        <Icon
+          name="Trash2"
+          :size="16"
+        />
+        {{ t('common.delete') }}
+      </button>
       <button
         type="button"
         class="button secondary"

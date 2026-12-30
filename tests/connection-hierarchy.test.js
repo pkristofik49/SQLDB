@@ -32,6 +32,16 @@ function fixture(context) {
   });
   return { store, directory };
 }
+test('a saved database keeps its engine even without users', (t) => {
+  const { store } = fixture(t);
+  const { database: saved } = store.saveDatabase(database);
+  assert.throws(() =>
+    store.saveDatabase({ ...saved, type: 'postgres' }, saved.id),
+  );
+  assert.equal(store.listDatabases()[0].type, 'oracle');
+  store.saveDatabase({ ...saved, name: 'Updated' }, saved.id);
+  assert.equal(store.listDatabases()[0].name, 'Updated');
+});
 test('SQLite creation saves a real file and one access only once', (t) => {
   const { directory, store } = fixture(t);
   const filename = join(directory, 'Prázdná DB.sqlite');

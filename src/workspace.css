@@ -39,6 +39,15 @@
 .workspace-tabs [role='tab']:hover {
   color: var(--green);
 }
+.workspace-tabs .dragging-tab {
+  opacity: 0.45;
+}
+.workspace-tabs .drop-left {
+  box-shadow: inset 3px 0 var(--green);
+}
+.workspace-tabs .drop-right {
+  box-shadow: inset -3px 0 var(--green);
+}
 .project-tabs [aria-selected='true'] {
   color: var(--green);
   border-color: var(--green);

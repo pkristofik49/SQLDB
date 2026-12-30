@@ -181,7 +181,7 @@ export function createStore(directory = dataDir) {
       if (createFile && (previous || profile.type !== 'sqlite'))
         throw hierarchyError('error.sqliteNewOnly');
       const ids = hierarchy.databaseIds(id);
-      if (previous && previous.type !== profile.type && ids.length)
+      if (previous && previous.type !== profile.type)
         throw hierarchyError('hierarchy.typeLocked');
       const database = {
         id,

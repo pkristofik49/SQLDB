@@ -37,7 +37,7 @@ export function useWorkspaceTabs({
   } catch {}
   const tabs = ref(restoreWorksheets(saved, defaultSql));
   const tab = ref(tabs.value[index] ?? tabs.value[0]);
-  let nextId = tabs.value.length + 1;
+  let nextId = Math.max(...tabs.value.map((doc) => doc.id)) + 1;
   let visit = 1;
   tab.value.visit = visit;
   const projects = ref([]);
@@ -102,6 +102,10 @@ export function useWorkspaceTabs({
         const state = worksheetConnection(binding, databases.value);
         result.set(key, {
           key,
+          // Store only IDs in display preferences, never the full endpoint.
+          orderId:
+            profile?.id ??
+            (binding.connectionId ? `draft:${doc.id}` : 'unassigned'),
           profile,
           name: profile
             ? projectAccountLabel(profile)
@@ -141,6 +145,16 @@ export function useWorkspaceTabs({
   const group = computed(() =>
     groups.value.find((item) => item.documents.includes(tab.value)),
   );
+  function reorderDocuments(ids) {
+    // Replace only this group's slots. Other projects and connections keep
+    // their position even when their documents are interleaved in tabs.
+    const docs = new Map(group.value.documents.map((doc) => [doc.id, doc]));
+    if (ids.length !== docs.size || !ids.every((id) => docs.has(id))) return;
+    let index = 0;
+    tabs.value = tabs.value.map((doc) =>
+      docs.has(doc.id) ? docs.get(ids[index++]) : doc,
+    );
+  }
   function selectGroup(item) {
     const doc = recent(item.documents);
     if (doc) selectTab(doc);
@@ -318,6 +332,7 @@ export function useWorkspaceTabs({
     projectFor,
     groups,
     group,
+    reorderDocuments,
     selectProject,
     selectGroup,
     selectTab,

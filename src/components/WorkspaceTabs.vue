@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watchPostEffect } from 'vue';
 import { t } from '../preferences';
+import { useTabOrder } from '../tab-order';
 import { objectKinds } from '../explorer';
 import { databaseNames } from '../connection-tree';
 import DatabaseIcon from './DatabaseIcon.vue';
@@ -13,7 +14,8 @@ const props = defineProps({
   group: Object,
   tab: Object,
 });
-defineEmits([
+const emit = defineEmits([
+  'reorder',
   'project',
   'group',
   'select',
@@ -24,10 +26,18 @@ defineEmits([
   'compare',
 ]);
 const root = ref(null);
-const projectsList = computed(() => [
-  { id: '', name: t('workspace.general') },
-  ...props.projects,
-]);
+const { ordered, draggable } = useTabOrder((ids) => emit('reorder', ids));
+const projectsList = computed(() =>
+  ordered(
+    'projects',
+    [{ id: '', name: t('workspace.general') }, ...props.projects],
+    'id',
+  ),
+);
+const connectionRow = computed(() => 'connections:' + props.projectId);
+const connectionList = computed(() =>
+  ordered(connectionRow.value, props.groups, 'orderId'),
+);
 function label(doc) {
   if (doc.tests) return 'utPLSQL';
   if (doc.compare) return t('compare.title');
@@ -88,6 +98,7 @@ watchPostEffect(() => {
       <button
         v-for="project in projectsList"
         :key="project.id"
+        v-bind="draggable('projects', projectsList, 'id', project)"
         role="tab"
         :aria-selected="projectId === project.id"
         :tabindex="projectId === project.id ? 0 : -1"
@@ -108,8 +119,9 @@ watchPostEffect(() => {
       :aria-label="t('workspace.connections')"
     >
       <button
-        v-for="item in groups"
+        v-for="item in connectionList"
         :key="item.key"
+        v-bind="draggable(connectionRow, connectionList, 'orderId', item)"
         class="connection-tab"
         role="tab"
         :aria-selected="group === item"
@@ -153,6 +165,7 @@ watchPostEffect(() => {
         <div
           v-for="doc in group.documents"
           :key="doc.id"
+          v-bind="draggable('documents', group.documents, 'id', doc)"
           :class="['query-tab', { active: tab === doc }]"
         >
           <button

@@ -39,6 +39,7 @@ import { api } from './api';
 import { connectionTarget, worksheetConnection } from './workspace';
 import { useWorkspaceTabs } from './workspace-tabs';
 import WorkspaceTabs from './components/WorkspaceTabs.vue';
+import AppSettings from './components/AppSettings.vue';
 import SessionBrowser from './components/SessionBrowser.vue';
 import UnitTests from './components/UnitTests.vue';
 import SchemaCompare from './components/SchemaCompare.vue';
@@ -123,6 +124,7 @@ const historySearch = ref(''),
 const editor = ref(null),
   rowLimit = ref(1000),
   installPrompt = ref(null),
+  settingsOpen = ref(false),
   updateReady = ref(false),
   online = ref(navigator.onLine),
   helpDialog = ref(null);
@@ -147,6 +149,7 @@ const {
   projectFor,
   groups,
   group,
+  reorderDocuments,
   selectProject,
   selectGroup,
   selectTab,
@@ -443,12 +446,23 @@ async function hierarchySaved(result) {
       ?.scrollIntoView({ block: 'nearest' });
   notify('connections.saved');
 }
-async function removeDatabase(database) {
-  if (!confirm(t('hierarchy.removeConfirm', { name: database.name }))) return;
+async function deleteEntry(mode, entry) {
+  const database = mode === 'database';
+  const key = database
+    ? 'hierarchy.removeConfirm'
+    : connections.value.some((item) => item.parentUserId === entry.id)
+      ? 'hierarchy.removeUserConfirm'
+      : 'connections.removeConfirm';
+  if (!confirm(t(key, { name: entry.name }))) return false;
+  const resource = database ? 'databases' : 'connections';
+  const result = await api(`/${resource}/${entry.id}`, { method: 'DELETE' });
+  await reloadConnections(result.affectedIds ?? [entry.id]);
+  notify('connections.removed');
+  return true;
+}
+async function removeFromTree(mode, entry) {
   try {
-    const result = await api(`/databases/${database.id}`, { method: 'DELETE' });
-    await reloadConnections(result.affectedIds);
-    notify('connections.removed');
+    await deleteEntry(mode, entry);
   } catch (cause) {
     error.value = cause.message;
   }
@@ -504,22 +518,6 @@ function invalidateConnection(id, expectedSession) {
     }
   }
   closeDetails(id);
-}
-async function removeConnection(profile) {
-  const key = connections.value.some((item) => item.parentUserId === profile.id)
-    ? 'hierarchy.removeUserConfirm'
-    : 'connections.removeConfirm';
-  if (!confirm(t(key, { name: profile.name }))) return;
-  try {
-    const result = await api(`/connections/${profile.id}`, {
-      method: 'DELETE',
-    });
-    await reloadConnections(result.affectedIds ?? [profile.id]);
-    if (active.value?.id === profile.id) active.value = null;
-    notify('connections.removed');
-  } catch (e) {
-    error.value = e.message;
-  }
 }
 function toggleRunAnswer(event) {
   const other = event.target === runYes.value ? runNo.value : runYes.value;
@@ -1330,6 +1328,17 @@ onBeforeUnmount(() => {
       <div class="activity-bottom">
         <button
           class="activity-button"
+          :title="t('nav.settings')"
+          :aria-label="t('nav.settings')"
+          @click="settingsOpen = true"
+        >
+          <Icon
+            name="Settings"
+            :size="20"
+          />
+        </button>
+        <button
+          class="activity-button"
           :title="t('nav.install')"
           :aria-label="t('nav.install')"
           @click="install"
@@ -1462,8 +1471,8 @@ onBeforeUnmount(() => {
               @edit-user="
                 ({ database, user }) => hierarchyModal('user', database, user)
               "
-              @remove-database="removeDatabase"
-              @remove-user="removeConnection"
+              @remove-database="removeFromTree('database', $event)"
+              @remove-user="removeFromTree('user', $event)"
               @open-proxy="(item) => (proxyDialog = item)"
               @edit-folder="openFolder"
               @remove-folder="removeFolder"
@@ -1899,6 +1908,7 @@ onBeforeUnmount(() => {
           :groups="groups"
           :group="group"
           :tab="tab"
+          @reorder="reorderDocuments"
           @project="selectProject"
           @group="selectGroup"
           @select="selectTab"
@@ -2547,6 +2557,10 @@ onBeforeUnmount(() => {
         </div>
       </footer>
     </main>
+    <AppSettings
+      v-if="settingsOpen"
+      @close="settingsOpen = false"
+    />
     <ConnectionModal
       v-if="modalOpen"
       :profile="editProfile"
@@ -2554,6 +2568,7 @@ onBeforeUnmount(() => {
       :mode="hierarchyMode"
       :folders="folders"
       :default-group-id="newDatabaseGroupId"
+      :delete-entry="deleteEntry"
       @close="modalOpen = false"
       @saved="hierarchySaved"
     />

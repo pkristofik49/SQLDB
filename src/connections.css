@@ -321,7 +321,13 @@
 }
 .connection-settings .modal-footer {
   margin: 0;
+  flex-wrap: wrap;
   padding-top: var(--row-gap);
+}
+.connection-settings .delete-entry {
+  margin-right: auto;
+  color: var(--theme-ink-ec9b98, #ec9b98);
+  border: 1px solid currentColor;
 }
 @media (max-height: 700px), (max-width: 740px) {
   .modal.connection-settings {

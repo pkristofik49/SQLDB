@@ -59,11 +59,15 @@ export function createWorksheet(id, sql, projectId = '') {
 
 export function restoreWorksheets(saved, defaultSql) {
   const values = Array.isArray(saved) && saved.length <= 20 ? saved : [];
+  const validIds =
+    values.every(
+      (doc) => Number.isInteger(doc?.id) && doc.id > 0 && doc.id < 2 ** 31,
+    ) && new Set(values.map((doc) => doc.id)).size === values.length;
   const tabs = values
     .filter((tab) => typeof tab?.sql === 'string')
     .map((tab, index) => ({
       ...createWorksheet(
-        index + 1,
+        validIds ? tab.id : index + 1,
         tab.sql.slice(0, 200000),
         typeof tab.projectId === 'string' ? tab.projectId.slice(0, 200) : '',
       ),
@@ -88,6 +92,7 @@ export function saveWorksheets(tabs) {
   return tabs
     .filter((tab) => typeof tab.sql === 'string')
     .map((tab) => ({
+      id: tab.id,
       projectId: tab.projectId,
       sql: tab.sql,
       stopOnError: tab.stopOnError,

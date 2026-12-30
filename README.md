@@ -228,8 +228,12 @@ Změna adresy nebo uživatele nepřesměruje staré SQL záložky na nový cíl.
 databáze ukončí její otevřená spojení. Změna jména, hesla nebo režimu transakcí
 uživatele ukončí jeho spojení i spojení přes proxy. Při úpravě samotného seznamu
 schémat se odpojí jen odebraná schémata. Ostatní databáze zůstávají připojené.
-Odstranění databáze smaže také její uživatele, proxy schémata a uložená hesla.
-Odstranění uživatele smaže jeho proxy schémata.
+
+Typ databáze vyberete při jejím založení. Při úpravě jsou ostatní typy
+neaktivní. Tlačítko **Smazat** v úpravách databáze nebo uživatele vyžaduje
+potvrzení. Smazáním odeberete ze SQLDB příslušnou konfiguraci včetně podřízených
+přístupů, proxy schémat a uložených hesel. Databáze, soubory SQLite i účty na
+databázovém serveru zůstanou zachované.
 
 Dosavadní profily se při prvním spuštění automaticky seskupí podle stejných
 parametrů spojení. Jejich ID, SQL vazby a šifrovaná hesla zůstávají zachovaná.
@@ -431,6 +435,10 @@ Dvojklik obnoví výchozí rozměr. Nastavení se pamatuje v tomto prohlížeči
 poměr připojení a DB exploreru.
 
 ## Jazyk a vzhled
+
+Ozubené kolečko nad ikonou instalace v levém panelu otevře **Nastavení**. Vlevo
+je seznam kategorií a vpravo jejich obsah. Ukázkový přepínač v části **Obecné**
+platí jen do zavření dialogu.
 
 V horní liště je volba **Čeština / English** a tlačítko se sluncem nebo měsícem
 pro **světlý / tmavý režim**. Změny jsou okamžité a nevyžadují nové databázové
@@ -664,6 +672,11 @@ FETCH.
    **+** otevře další editor. Kliknutí na objekt v průzkumníku otevře jeho
    detail nebo vrátí do popředí již otevřený detail. Objekt dostupný pouze přes
    účet mimo projekt se otevře v části **Bez projektu**.
+
+Přetažením záložky na jinou ve stejném řádku změníte jejich pořadí. Připojení
+můžete seřadit v každém projektu jinak. Editor při přesunu zůstává svázaný s
+původním připojením i transakcí. Prohlížeč si pamatuje pořadí projektů a
+připojení v `sqldb-tab-order` a pořadí SQL oken v `sqldb-tabs`.
 
 V každém řádku můžete po zaměření záložky použít šipky doleva a doprava. Při
 přepínání se vrátíte k naposledy použitému oknu. Dva projekty se stejným účtem
