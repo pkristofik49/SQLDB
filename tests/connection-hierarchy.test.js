@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -26,6 +32,61 @@ function fixture(context) {
   });
   return { store, directory };
 }
+test('SQLite creation saves a real file and one access only once', (t) => {
+  const { directory, store } = fixture(t);
+  const filename = join(directory, 'Prázdná DB.sqlite');
+  const input = { name: 'Local', type: 'sqlite', filename, createFile: true };
+  const { database } = store.saveDatabase(input);
+  const [user] = store.list();
+  assert.equal(user.databaseId, database.id);
+  assert.equal(user.readOnly, true);
+  assert.equal(user.filename, filename);
+  assert.equal(user.createFile, undefined);
+  assert.equal(database.createFile, undefined);
+  const bytes = readFileSync(filename);
+  assert.equal(bytes.subarray(0, 15).toString(), 'SQLite format 3');
+  const db = new DatabaseSync(filename, { readOnly: true });
+  try {
+    assert.deepEqual(db.prepare('SELECT * FROM sqlite_schema').all(), []);
+  } finally {
+    db.close();
+  }
+  assert.throws(() => store.saveDatabase(input), { status: 409 });
+  const another = join(directory, 'edit.db');
+  assert.throws(() =>
+    store.saveDatabase({ ...input, filename: another }, database.id),
+  );
+  assert.equal(store.listDatabases().length, 1);
+  assert.equal(store.list().length, 1);
+  assert.equal(existsSync(another), false);
+  store.removeDatabase(database.id);
+  assert.deepEqual(readFileSync(filename), bytes);
+});
+
+test('SQLite creation never overwrites files or saves broken profiles', (t) => {
+  const { directory, store } = fixture(t);
+  const filename = join(directory, 'existing.db');
+  const input = { name: 'Local', type: 'sqlite', createFile: true };
+  writeFileSync(filename, 'original');
+  assert.throws(() => store.saveDatabase({ ...input, filename }), {
+    status: 409,
+  });
+  assert.equal(readFileSync(filename, 'utf8'), 'original');
+  for (const path of [
+    'relative.sqlite',
+    join(directory, 'missing', 'db.sqlite'),
+    directory,
+  ]) {
+    assert.throws(() => store.saveDatabase({ ...input, filename: path }));
+  }
+  assert.equal(store.listDatabases().length, 0);
+  assert.equal(store.list().length, 0);
+  const missing = join(directory, 'no-create.sqlite');
+  store.saveDatabase({ ...input, filename: missing, createFile: false });
+  assert.equal(existsSync(missing), false);
+  assert.equal(store.list().length, 0);
+});
+
 test('legacy grouping preserves IDs, worksheet targets and secrets', () => {
   const directory = mkdtempSync(join(tmpdir(), 'sqldb-migration-'));
   let store = createStore(directory);

@@ -7,6 +7,7 @@ import { createCredentialVault, sameCredentialTarget } from './credentials.js';
 import { validTnsAlias } from '../shared/oracle-settings.js';
 import { createDatabaseGroups } from './database-groups.js';
 import { createProjects } from './projects.js';
+import { createSqliteFile } from './sqlite-file.js';
 import {
   createConnectionHierarchy,
   endpoint,
@@ -103,7 +104,8 @@ export function createStore(directory = dataDir) {
         hasSavedPassword: ignoredFlag,
         ...safeProfile
       } = profile;
-      db.exec('BEGIN');
+      // A new SQLite file and its first access share the parent transaction.
+      db.exec('SAVEPOINT save_connection');
       try {
         const attached = hierarchy.attach(safeProfile);
         db.prepare(
@@ -130,9 +132,9 @@ export function createStore(directory = dataDir) {
           ).run(profile.id, encrypted);
         if (proxyChanges !== undefined)
           applyProxyChanges(attached, proxyChanges);
-        db.exec('COMMIT');
+        db.exec('RELEASE save_connection');
       } catch (error) {
-        db.exec('ROLLBACK');
+        db.exec('ROLLBACK TO save_connection; RELEASE save_connection');
         throw error;
       }
       return get(profile.id);
@@ -175,6 +177,9 @@ export function createStore(directory = dataDir) {
         id,
       );
       const previous = hierarchy.database(id);
+      const createFile = input.createFile === true;
+      if (createFile && (previous || profile.type !== 'sqlite'))
+        throw hierarchyError('error.sqliteNewOnly');
       const ids = hierarchy.databaseIds(id);
       if (previous && previous.type !== profile.type && ids.length)
         throw hierarchyError('hierarchy.typeLocked');
@@ -194,9 +199,14 @@ export function createStore(directory = dataDir) {
         JSON.stringify(endpoint(previous)) ===
           JSON.stringify(endpoint(database));
       const affectedIds = onlyGroupChanged ? [] : ids;
+      let undoFile;
       db.exec('BEGIN');
       try {
         hierarchy.writeDatabase(database);
+        if (createFile) {
+          store.saveUser(id, { name: 'SQLite', readOnly: profile.readOnly });
+          undoFile = createSqliteFile(profile.filename);
+        }
         if (previous && !sameCredentialTarget(previous, database))
           for (const child of affectedIds)
             db.prepare('DELETE FROM credentials WHERE connection_id=?').run(
@@ -205,6 +215,7 @@ export function createStore(directory = dataDir) {
         db.exec('COMMIT');
       } catch (error) {
         db.exec('ROLLBACK');
+        undoFile?.();
         throw error;
       }
       return { database, affectedIds };
@@ -337,6 +348,13 @@ export function validateProfile(input, id = randomUUID()) {
       : 'green',
   };
   if (input.type === 'sqlite') {
+    if (
+      input.createFile === true &&
+      (typeof input.filename !== 'string' ||
+        !input.filename.trim() ||
+        input.filename.trim().length > 2000)
+    )
+      throw hierarchyError('error.sqliteNewPath');
     profile.filename = text(input.filename, 2000);
     if (!profile.filename) throw new Error(translate('cs', 'error.sqlitePath'));
   } else {

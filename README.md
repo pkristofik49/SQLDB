@@ -421,9 +421,14 @@ nepřekládají.
 
 ## Připojení databází
 
-**SQLite:** zadejte cestu k existujícímu souboru na počítači, kde běží server.
-Nové soubory se omylem nevytvářejí. Průzkumník zobrazuje schéma `main`; včetně
-pohledů, indexů a triggerů.
+**SQLite** používá soubor na počítači, kde běží server SQLDB. Ve výchozím režimu
+zadejte cestu k existujícímu souboru. Pro nový soubor při přidávání databáze
+zaškrtněte **Vytvořit novou databázi SQLite**. Zadejte úplnou cestu včetně názvu
+souboru. Tlačítkem **Vybrat složku** můžete cílovou složku také vytvořit. Po
+uložení vznikne prázdná databáze a přístup **SQLite** se zápisem. Volbu **Pouze
+pro čtení** můžete zapnout ještě před uložením. Existující soubor se nepřepíše.
+Odebráním připojení ze SQLDB se soubor z disku nesmaže. Průzkumník zobrazuje
+schéma `main` včetně pohledů, indexů a triggerů.
 
 **PostgreSQL:** server, port (výchozí 5432), databáze a uživatel. Volitelné SSL
 ověřuje certifikát serveru. Pro vlastní certifikační autoritu nastavte při

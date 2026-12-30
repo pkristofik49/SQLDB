@@ -1,8 +1,16 @@
 <script setup>
 import { t, messageText } from '../preferences';
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import {
+  ref,
+  computed,
+  watch,
+  nextTick,
+  onMounted,
+  onBeforeUnmount,
+} from 'vue';
 import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
+import DirectoryPicker from './DirectoryPicker.vue';
 import { databaseNames, parseProxySchemas } from '../connection-tree';
 import OracleTnsSettings from './OracleTnsSettings.vue';
 import OracleDirectoryField from './OracleDirectoryField.vue';
@@ -34,6 +42,9 @@ const labels = computed(() =>
 const dialog = ref(null),
   saving = ref(false),
   error = ref('');
+const createFile = ref(false);
+const picking = ref(false);
+const filenameInput = ref(null);
 const password = ref(''),
   savePassword = ref(!!props.profile?.hasSavedPassword);
 const oracleUser = props.mode === 'user' && props.database.type === 'oracle';
@@ -74,9 +85,36 @@ const savedForTarget = computed(
       JSON.stringify(oracleTnsIdentity(props.profile)),
 );
 const tns = computed(() => isOracleTns(form.value));
+const fileDirectory = computed(() => {
+  const path = form.value.filename.trim();
+  return path.slice(
+    0,
+    Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1,
+  );
+});
+function chooseDirectory(folder) {
+  const name = form.value.filename.trim().slice(fileDirectory.value.length);
+  const separator = folder.includes('\\') ? '\\' : '/';
+  const prefix = folder.endsWith(separator) ? folder : folder + separator;
+  form.value.filename = prefix + name;
+  picking.value = false;
+  nextTick(() => filenameInput.value?.focus());
+}
+watch(createFile, (enabled) => {
+  form.value.readOnly = !enabled;
+  error.value = '';
+});
+watch(
+  () => form.value.filename,
+  () => {
+    error.value = '';
+  },
+);
 watch(
   () => form.value.type,
   (type) => {
+    createFile.value = false;
+    error.value = '';
     form.value.port = type === 'oracle' ? 1521 : 5432;
   },
 );
@@ -90,6 +128,7 @@ async function save() {
   try {
     const body = {
       ...form.value,
+      ...(createFile.value ? { createFile: true } : {}),
       savePassword: form.value.type !== 'sqlite' && savePassword.value,
     };
     if (body.savePassword && password.value !== '')
@@ -278,15 +317,52 @@ async function save() {
           v-if="form.type === 'sqlite'"
           class="full-row"
         >
-          <label class="field">
-            {{ t('connection.filename') }}
+          <label
+            v-if="!profile"
+            class="check-field"
+          >
             <input
-              v-model="form.filename"
-              required
-              placeholder="C:\Data\databaze.sqlite"
+              v-model="createFile"
+              type="checkbox"
             />
+            {{ t('connection.createFile') }}
           </label>
-          <p class="field-help">{{ t('connection.filenameHelp') }}</p>
+          <div class="alias-row">
+            <label class="field">
+              {{ t('connection.filename') }}
+              <input
+                ref="filenameInput"
+                v-model="form.filename"
+                required
+                maxlength="2000"
+                spellcheck="false"
+                placeholder="C:\Data\databaze.sqlite"
+              />
+            </label>
+            <button
+              v-if="createFile"
+              type="button"
+              class="button secondary compact"
+              :aria-label="t('projects.pickDirectory')"
+              :title="t('projects.pickDirectory')"
+              @click="picking = true"
+            >
+              <Icon
+                name="FolderOpen"
+                :size="16"
+              />
+              {{ t('projects.pickDirectory') }}
+            </button>
+          </div>
+          <p class="field-help">
+            {{
+              t(
+                createFile
+                  ? 'connection.createFileHelp'
+                  : 'connection.filenameHelp',
+              )
+            }}
+          </p>
         </div>
         <template v-else-if="!tns">
           <div class="host-row">
@@ -409,32 +485,33 @@ async function save() {
             {{ t('hierarchy.userSchemasHelp') }}
           </p>
         </div>
-        <div class="read-only-option">
-          <Icon
-            name="ShieldCheck"
-            :size="20"
-          />
-          <div>
-            <strong>{{ t('connection.readOnly') }}</strong>
-            <small v-if="form.readOnly">{{
-              t('connection.readOnlyHelp')
-            }}</small>
-            <small
-              v-else
-              class="warning-text"
-              >{{ t('connection.writeWarning') }}</small
-            >
-          </div>
-          <label class="switch">
-            <input
-              v-model="form.readOnly"
-              type="checkbox"
-              :aria-label="t('connection.readOnly')"
-            />
-            <span></span>
-          </label>
-        </div>
       </template>
+      <div
+        v-if="mode === 'user' || createFile"
+        class="read-only-option"
+      >
+        <Icon
+          name="ShieldCheck"
+          :size="20"
+        />
+        <div>
+          <strong>{{ t('connection.readOnly') }}</strong>
+          <small v-if="form.readOnly">{{ t('connection.readOnlyHelp') }}</small>
+          <small
+            v-else
+            class="warning-text"
+            >{{ t('connection.writeWarning') }}</small
+          >
+        </div>
+        <label class="switch">
+          <input
+            v-model="form.readOnly"
+            type="checkbox"
+            :aria-label="t('connection.readOnly')"
+          />
+          <span></span>
+        </label>
+      </div>
       <p
         v-if="error"
         class="error-message"
@@ -466,4 +543,10 @@ async function save() {
       </button>
     </footer>
   </dialog>
+  <DirectoryPicker
+    v-if="picking"
+    :initial="fileDirectory"
+    @select="chooseDirectory"
+    @close="picking = false"
+  />
 </template>
