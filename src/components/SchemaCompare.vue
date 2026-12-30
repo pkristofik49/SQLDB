@@ -76,7 +76,7 @@ const flags = computed(() => {
         props.engine === 'oracle' &&
         relevant.value.some((type) => physical.includes(type))
       )
-        keys.push('includeStorage');
+        keys.push('ignoreStorage');
     }
   }
   return keys;

@@ -88,6 +88,64 @@ test('ignore only trailing NO INMEMORY on Oracle tables', () => {
   assert.ok(!compareText(base + ' /* NO INMEMORY */;', source, options));
 });
 
+test('Oracle table storage is optional in comparison and diff', () => {
+  const options = comparisonOptions(settings, 'oracle');
+  const base = [
+    'CREATE TABLE "ITFS4H_OWN"."ISA_BATCH" (',
+    '  "BATCH_ID" NUMBER(16,0) NOT NULL ENABLE,',
+    '  "DATA" CLOB, "RESPONSE_DATA" CLOB,',
+    '  CONSTRAINT "ISA_BATCH_PK" PRIMARY KEY ("BATCH_ID")',
+    '  USING INDEX ENABLE',
+    ')',
+  ].join('\n');
+  const storage = [
+    'LOB ("DATA") STORE AS SECUREFILE "SYS_LOB0008843880C00010$$"(',
+    ' ENABLE STORAGE IN ROW CHUNK 8192 STORAGE (INITIAL 65536 NEXT 65536)',
+    ' NOCACHE LOGGING NOCOMPRESS KEEP_DUPLICATES )',
+    'LOB ("RESPONSE_DATA") STORE AS SECUREFILE "SYS_LOB0247015318C00014$$"',
+    ' (ENABLE STORAGE IN ROW NOCACHE LOGGING NOCOMPRESS KEEP_DUPLICATES )',
+  ].join('\n');
+  const ddl = base + '\n' + storage + ' ;';
+  const other = base + '  NO INMEMORY ;';
+  const clean = (definition, opts = {}, type = 'TABLE') =>
+    displayText({ definition }, { ...options, ...opts }, type);
+  assert.equal(clean(ddl), base + ' ;');
+  assert.ok(compareText(clean(ddl), clean(other), options));
+  assert.equal(clean(ddl, { ignoreStorage: false }), ddl);
+  assert.equal(clean(ddl, { engine: 'postgres' }), ddl);
+  assert.equal(clean(ddl, { mode: 'names' }), ddl);
+  assert.equal(clean(ddl, {}, 'VIEW'), ddl);
+  assert.equal(
+    clean(ddl.replace('CLOB', 'BLOB')),
+    base.replace('CLOB', 'BLOB') + ' ;',
+  );
+  const key = ddl.replace('PRIMARY KEY', 'UNIQUE');
+  assert.ok(!compareText(clean(key), clean(other), options));
+  assert.ok(!compareText(clean(ddl), clean(base + ' INMEMORY ;'), options));
+  const strict = { ...options, ignoreNoInmemory: false };
+  assert.ok(!compareText(clean(ddl), clean(other), strict));
+});
+
+test('storage cleanup preserves literals, partitioning and later SQL', () => {
+  const base = "CREATE TABLE t (x CLOB DEFAULT q'[LOB (x) STORE AS (y)]')";
+  const tail = [
+    ' PARTITION BY HASH (x) PARTITIONS 4;',
+    "COMMENT ON TABLE t IS 'LOB (x) STORE AS SECUREFILE (y)';",
+  ].join('\n');
+  const clean = (definition) => displayText({ definition }, settings);
+  for (const clause of [
+    'storage (initial 1024) tablespace "DATA"',
+    'lob (x) store as basicfile my_segment (tablespace data)',
+    'LOB (x) STORE AS (CHUNK 4096)',
+    'LOB (x) STORE AS SECUREFILE "name)" (STORAGE (INITIAL 2048))',
+  ])
+    assert.equal(clean(base + ' ' + clause + tail), base + tail);
+  const incomplete = base + ' LOB (x) STORE AS SECUREFILE (NOCACHE;';
+  assert.equal(clean(incomplete), incomplete);
+  const comment = base + ' /* LOB (x) STORE AS (x) */;';
+  assert.equal(clean(comment), comment);
+});
+
 test('Oracle package headers use the same rules in results and diff', () => {
   const options = comparisonOptions(settings, 'oracle');
   const a = 'PACKAGE "ISA_PK_COMMON"\nAS';

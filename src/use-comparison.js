@@ -153,7 +153,7 @@ export function useComparison(props, emit) {
       names: objects.map((o) => o.name),
       mode: config.mode === 'structure' ? 'structure' : 'definition',
       options: {
-        includeStorage: config.includeStorage,
+        includeStorage: !config.ignoreStorage,
         includeComments: config.includeComments,
         includeConstraints: config.includeConstraints,
         ignoreSchema: config.ignoreSchema,
@@ -165,7 +165,7 @@ export function useComparison(props, emit) {
     objects.forEach((object, i) => {
       if (data[i].error) object.error = data[i].error;
       else {
-        const text = displayText(data[i], config);
+        const text = displayText(data[i], config, batch[0].type);
         object.text = format ? format(text) : text;
         if (object.text == null) object.error = t('compare.formatError');
       }

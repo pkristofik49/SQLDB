@@ -667,6 +667,13 @@ vypněte ignorování uvozovek nebo zapněte **Rozlišovat velikost písmen**. H
 v apostrofech a literály `q'[...]'` se vždy porovnávají přesně. Komentáře v kódu
 můžete vynechat samostatně.
 
+Volba **Ignorovat podmínky uložení** je při porovnání DDL v Oracle ve výchozím
+nastavení zapnutá. SQLDB požádá Oracle o definice tabulek, indexů a
+materializovaných pohledů bez fyzických atributů segmentů. U tabulek navíc
+vynechá z porovnání a detailu rozdílů bloky `LOB (…) STORE AS …`, včetně
+generovaných názvů `SYS_LOB…`. Typy sloupců jako `CLOB` a `BLOB` se dál
+porovnávají. Pro kontrolu fyzického uložení volbu vypněte a porovnání zopakujte.
+
 U tabulek Oracle je ve výchozím nastavení zapnutá volba **Ignorovat koncové NO
 INMEMORY u tabulek**. Porovnání pak vyhodnotí `) NO INMEMORY;` a `);` jako
 shodný závěr definice. Zapnuté `INMEMORY` se dál zobrazí jako rozdíl. Původní

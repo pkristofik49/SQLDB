@@ -31,6 +31,7 @@
   "compare.formatError": "This code could not be formatted safely. Turn off formatting before comparison.",
   "compare.ignoreSchema": "Ignore own schema in SQL",
   "compare.ignoreNoInmemory": "Ignore trailing NO INMEMORY on tables",
+  "compare.ignoreStorage": "Ignore storage conditions (STORAGE, TABLESPACE, LOB)",
   "compare.ignoreSpace": "Ignore whitespace and line breaks",
   "compare.ignoreCase": "Ignore SQL case",
   "compare.ignoreComments": "Ignore code comments",

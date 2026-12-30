@@ -151,8 +151,12 @@ END;`,
             '  CUSTOMER_ID NUMBER,',
             changed ? '  TOTAL NUMBER(12,2),' : '  TOTAL NUMBER(8,2),',
             ...(changed ? ['  TAX NUMBER(8,2),'] : []),
+            '  DATA CLOB, RESPONSE_DATA CLOB,',
             '  CREATED_AT DATE DEFAULT SYSDATE',
-            schema === 'PROD' ? ')  NO INMEMORY ;' : ') ;',
+            schema === 'PROD'
+              ? ')  NO INMEMORY ;'
+              : ')\nLOB ("DATA") STORE AS SECUREFILE "SYS_LOB1$$"(NOCACHE)' +
+                '\nLOB ("RESPONSE_DATA") STORE AS SECUREFILE (LOGGING) ;',
           ].join('\n'),
         };
       });
@@ -220,6 +224,8 @@ END;`,
   await pane.getByLabel('Tabulky', { exact: true }).check();
   await pane.getByLabel('Pohledy', { exact: true }).check();
   const noInmemory = pane.getByLabel(/Ignorovat koncové NO INMEMORY/);
+  const storage = pane.getByLabel(/Ignorovat podmínky uložení/);
+  await expect(storage).toBeChecked();
   await expect(noInmemory).toBeChecked();
   await pane.getByLabel('Vynechat názvy').fill('TMP_*');
   await page.screenshot({ path: 'test-results/compare-form.png' });
@@ -234,6 +240,7 @@ END;`,
   await expect(modal.locator('.target .changed').first()).toContainText('8,2');
   await expect(modal.locator('.source .changed').first()).toContainText('12,2');
   await expect(modal.locator('.target')).toContainText('NO INMEMORY');
+  await expect(modal.locator('.source')).not.toContainText('STORE AS');
   await expect(
     modal.locator('.target .changed').filter({
       hasText: 'NO INMEMORY',
@@ -247,12 +254,22 @@ END;`,
   await pane.getByRole('button', { name: /Shodné/ }).click();
   await expect(pane.locator('tbody tr')).toContainText('PAYMENTS');
   await pane.getByText('Změnit nastavení').click();
+  await storage.uncheck();
+  const request = page.waitForRequest((req) => req.url().endsWith('/compare'));
+  await submit.click();
+  expect((await request).postDataJSON().options.includeStorage).toBe(true);
+  await pane.locator('tr.different').filter({ hasText: 'PAYMENTS' }).click();
+  await expect(modal.locator('.source')).toContainText('SYS_LOB1$$');
+  await page.keyboard.press('Escape');
+  await edit.click();
+  await storage.check();
   await noInmemory.uncheck();
   await submit.click();
   await expect(pane.locator('tr.different')).toHaveCount(2);
   await edit.click();
   await pane.getByLabel('Pouze názvy a typy').check();
   await expect(noInmemory).toHaveCount(0);
+  await expect(storage).toHaveCount(0);
   const before = requests;
   const run = pane.getByRole('button', { name: 'Porovnat', exact: true });
   await run.click();

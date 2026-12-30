@@ -1,5 +1,6 @@
 import { scanSql } from './sql-highlight.js';
 import { tokenize } from './sql-statements.js';
+import { omitTableStorage } from './oracle-storage.js';
 
 export const relations = ['TABLE', 'VIEW', 'MATERIALIZED VIEW'];
 export const engines = {
@@ -53,7 +54,7 @@ export function comparisonSettings(session, object) {
       caseSensitive: false,
       formatBefore: false,
     },
-    includeStorage: false,
+    ignoreStorage: true,
     includeConstraints: true,
     includeComments: false,
     report: null,
@@ -230,8 +231,18 @@ export function compareText(target, source, settings, type = settings.type) {
   return join(left) === join(right);
 }
 
-export function displayText(data, settings) {
-  if (data.definition != null) return data.definition.replace(/\r\n?/g, '\n');
+export function displayText(data, settings, type = settings.type) {
+  if (data.definition != null) {
+    const text = data.definition.replace(/\r\n?/g, '\n');
+    if (
+      settings.engine === 'oracle' &&
+      settings.mode === 'definition' &&
+      type === 'TABLE' &&
+      settings.ignoreStorage
+    )
+      return omitTableStorage(text);
+    return text;
+  }
   const comment = (value) =>
     settings.includeComments && value != null
       ? ' COMMENT ' + "'" + value.replaceAll("'", "''") + "'"
