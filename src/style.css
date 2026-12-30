@@ -1920,35 +1920,50 @@ h1 {
 .field-help svg {
   margin-top: 3px;
 }
-.read-only-option {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.transaction-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 22px;
   padding: 8px 12px;
   background: var(--theme-surface-1e3024, #1e3024);
   border: 1px solid var(--theme-border-344e3c, #344e3c);
   border-radius: 7px;
   color: var(--theme-ink-a5d0b1, #a5d0b1);
 }
-.read-only-option > div {
+.transaction-options > label {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
-  flex: 1;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
 }
-.read-only-option strong {
+.transaction-options .switch {
+  margin-left: auto;
+}
+.transaction-options .inactive,
+.transaction-options input:disabled {
+  cursor: not-allowed;
+}
+.transaction-options .inactive {
+  opacity: 0.6;
+}
+.transaction-options strong {
   display: block;
   font-size: 0.8125rem;
   font-weight: 500;
 }
-.read-only-option small {
+.transaction-options small {
+  grid-column: 1 / -1;
   font-size: 0.75rem;
   line-height: 1.35;
   margin: 0;
 }
-.read-only-option small:not(.warning-text) {
+.transaction-options small:not(.warning-text) {
   color: var(--theme-ink-6e967b, #6e967b);
+}
+@media (max-width: 480px) {
+  .transaction-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .switch {
   width: 30px;

@@ -254,7 +254,6 @@
 .connection-settings .full-row,
 .connection-settings.password-modal .modal-footer,
 .connection-settings form > .error-message,
-.connection-settings .read-only-option,
 .connection-settings[data-mode='user'] .password-option,
 [data-mode='user'][data-engine='sqlite'] .connection-identity {
   grid-column: 1 / -1;
@@ -346,7 +345,7 @@
   .connection-settings form {
     grid-template-columns: minmax(0, 1fr);
   }
-  .read-only-option {
+  .transaction-options {
     gap: 8px;
     padding: 6px 8px;
   }

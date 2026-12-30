@@ -5,7 +5,10 @@ import { connectAdapter } from '../server/adapters.js';
 import { createApp } from '../server/app.js';
 import { createActivityState } from '../server/query-activity.js';
 
-async function oracle(context, { readOnly = true, count = 4001 } = {}) {
+async function oracle(
+  context,
+  { readOnly = true, autoCommit, count = 4001 } = {},
+) {
   const calls = [],
     events = [],
     control = { active: false };
@@ -29,6 +32,9 @@ async function oracle(context, { readOnly = true, count = 4001 } = {}) {
     };
   }
   const db = {
+    get transactionInProgress() {
+      return !!control.inProgress;
+    },
     async getStatementInfo(sql) {
       calls.push({ kind: 'prepare', sql });
       const error = control.failPrepare?.(sql);
@@ -57,7 +63,7 @@ async function oracle(context, { readOnly = true, count = 4001 } = {}) {
         readOnly,
         'All SELECTs must stay inside the operation transaction',
       );
-      assert.equal(options.autoCommit, !readOnly);
+      assert.equal(options.autoCommit, !readOnly && autoCommit !== false);
       const error = control.failSql?.(sql, binds);
       if (error) throw error;
       if (sql.includes('catalog_row')) {
@@ -162,6 +168,7 @@ async function oracle(context, { readOnly = true, count = 4001 } = {}) {
       database: 'service',
       username: 'APP',
       readOnly,
+      autoCommit,
     },
     '',
     (event) => events.push(event),
@@ -293,6 +300,37 @@ test('Oracle view refresh filters ALL_OBJECTS before pagination', async (t) => {
       .filter((e) => e.phase === 'transaction')
       .every((e) => e.rowCount == null),
   );
+});
+
+test('Oracle tools leave manual writes pending', async (t) => {
+  const { adapter, calls, control } = await oracle(t, {
+    readOnly: false,
+    autoCommit: false,
+    count: 1,
+  });
+  await adapter.execute('UPDATE sample SET value=1');
+  control.inProgress = true;
+  await adapter.objects();
+  await adapter.execute('SELECT * FROM sample');
+  await assert.rejects(adapter.exportRows('SELECT * FROM sample'), /COMMIT/);
+  await assert.rejects(
+    adapter.utplsql({
+      action: 'run',
+      schema: 'APP',
+      coverage: false,
+    }),
+    /COMMIT/,
+  );
+  assert.deepEqual(transactions(calls), []);
+  await adapter.execute('ROLLBACK;');
+  await adapter.execute('COMMIT;');
+  assert.deepEqual(
+    sqlCalls(calls)
+      .slice(-2)
+      .map((c) => c.sql),
+    ['ROLLBACK', 'COMMIT'],
+  );
+  assert.ok(sqlCalls(calls).every((c) => c.options.autoCommit === false));
 });
 
 test('Oracle activity includes affected rows for writes', async (t) => {

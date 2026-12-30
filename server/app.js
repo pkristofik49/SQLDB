@@ -81,21 +81,27 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     res.json(await listOracleTnsAliases(req.body)),
   );
   app.post('/api/connections', (req, res) =>
-    res
-      .status(201)
-      .json(
-        store.save(
-          validateProfile(req.body),
-          validateCredentialOptions(req.body),
-        ),
+    res.status(201).json(
+      store.save(
+        // Keep the original API's default for older clients.
+        validateProfile({
+          autoCommit: req.body.readOnly === false,
+          ...req.body,
+        }),
+        validateCredentialOptions(req.body),
       ),
+    ),
   );
   app.put('/api/connections/:id', (req, res) => {
-    if (!store.get(req.params.id))
+    const previous = store.get(req.params.id);
+    if (!previous)
       return res
         .status(404)
         .json({ error: translate('cs', 'error.connectionMissing') });
-    const profile = validateProfile(req.body, req.params.id);
+    const profile = validateProfile(
+      { autoCommit: previous.autoCommit, ...req.body },
+      req.params.id,
+    );
     const saved = store.save(profile, validateCredentialOptions(req.body));
     closeRelated(store, sessions, profile.id);
     res.json(saved);
@@ -119,7 +125,11 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     const sessionId = await sessions.open(profile, password);
     try {
       const current = store.get(profile.id);
-      if (!sameCredentialTarget(current, profile)) {
+      if (
+        !sameCredentialTarget(current, profile) ||
+        current.readOnly !== profile.readOnly ||
+        current.autoCommit !== profile.autoCommit
+      ) {
         const error = new Error(translate('cs', 'error.connectionChanged'));
         error.status = 409;
         throw error;

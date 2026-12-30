@@ -58,7 +58,7 @@ export function registerHierarchy(app, store, sessions) {
     );
     const userChanged =
       options.password !== undefined ||
-      ['name', 'username', 'readOnly', 'hasSavedPassword'].some(
+      ['name', 'username', 'readOnly', 'autoCommit', 'hasSavedPassword'].some(
         (key) => previous[key] !== profile[key],
       );
     const affectedIds = userChanged

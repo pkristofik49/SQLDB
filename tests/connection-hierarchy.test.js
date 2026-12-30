@@ -130,7 +130,7 @@ test('proxy schemas inherit database and credentials', async (context) => {
   assert.equal(store.listDatabases()[0].users.length, 0);
   const user = store.saveUser(
     db.id,
-    { username: 'GATEWAY', name: 'Gateway', readOnly: false },
+    { username: 'GATEWAY', name: 'Gateway', readOnly: false, autoCommit: true },
     undefined,
     { savePassword: true, password: 'parent-secret' },
   );
@@ -140,6 +140,7 @@ test('proxy schemas inherit database and credentials', async (context) => {
   const opened = [];
   for (const proxy of proxies) {
     assert.equal(proxy.readOnly, false);
+    assert.equal(proxy.autoCommit, true);
     assert.equal(proxy.hasSavedPassword, true);
     await connectOracle(proxy, store.getPassword(proxy.id), {
       async getConnection(options) {
@@ -330,6 +331,22 @@ test('proxy login updates parent credentials', async (context) => {
   });
   assert.equal(store.getPassword(user.id), 'new-secret');
   const userPath = `/databases/${db.id}/users/${user.id}`;
+  const writable = { username: 'GATEWAY', readOnly: false };
+  await request(userPath, 'PUT', { ...writable, autoCommit: true });
+  closed.length = 0;
+  const change = await request(userPath, 'PUT', {
+    ...writable,
+    autoCommit: false,
+  });
+  assert.deepEqual(
+    new Set(change.data.affectedIds),
+    new Set([user.id, ...proxies.map((p) => p.id)]),
+  );
+  assert.deepEqual(change.data.affectedIds, closed);
+  assert.equal(store.get(proxies[0].id).autoCommit, false);
+  assert.equal(store.getPassword(user.id), 'new-secret');
+  await request(userPath, 'PUT', { username: 'GATEWAY' });
+  closed.length = 0;
   const add = await request(userPath, 'PUT', {
     username: 'GATEWAY',
     proxyChanges: { add: ['TEST'], remove: [] },

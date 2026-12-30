@@ -37,16 +37,32 @@ const normalize = (result) => ({
   rows: result.rows.map((row) => row.map(scalar)),
 });
 
+function leadingSql(sql) {
+  return sql.replace(/^(?:[\s;]|--[^\r\n]*(?:\r?\n|$)|\/\*[\s\S]*?\*\/)+/, '');
+}
+
 // SQLite's changes counter survives DDL and transaction commands. A WITH
 // statement without result columns also ends in a write.
 function sqliteChanges(sql, changes) {
-  const command = sql.replace(
-    /^(?:[\s;]|--[^\r\n]*(?:\r?\n|$)|\/\*[\s\S]*?\*\/)+/,
-    '',
-  );
-  return /^(?:INSERT|UPDATE|DELETE|REPLACE|WITH)\b/i.test(command)
+  return /^(?:INSERT|UPDATE|DELETE|REPLACE|WITH)\b/i.test(leadingSql(sql))
     ? Number(changes)
     : null;
+}
+
+// Each worker owns a single connection. Let the driver report transaction
+// boundaries, including rollbacks after errors and explicit BEGIN statements.
+function needsBegin(type, db, sql) {
+  const command = leadingSql(sql);
+  if (/^(BEGIN|COMMIT|END|ROLLBACK|RELEASE)\b/i.test(command)) return false;
+  if (type === 'postgres')
+    return (
+      db.getTransactionStatus() === 'I' && !/^(START|ABORT)\b/i.test(command)
+    );
+  // Avoid holding SQLite read locks for ordinary browsing.
+  return (
+    !db.isTransaction &&
+    !/^(SELECT|VALUES|PRAGMA|EXPLAIN|VACUUM|SAVEPOINT)\b/i.test(command)
+  );
 }
 
 export async function connectAdapter(profile, password, onActivity) {
@@ -131,6 +147,21 @@ export async function connectAdapter(profile, password, onActivity) {
     forceReadOnly = false,
   ) {
     const readOnly = profile.readOnly || forceReadOnly;
+    if (
+      profile.type !== 'oracle' &&
+      !readOnly &&
+      profile.autoCommit === false &&
+      source === 'user' &&
+      needsBegin(profile.type, db, sql)
+    ) {
+      await activity.run(
+        'BEGIN',
+        [],
+        () =>
+          profile.type === 'sqlite' ? db.exec('BEGIN') : db.query('BEGIN'),
+        { phase: 'transaction' },
+      );
+    }
     if (profile.type === 'sqlite') {
       if (readOnly)
         await activity.run(
@@ -271,7 +302,7 @@ export async function connectAdapter(profile, password, onActivity) {
           const result = await db.execute(text, binds, {
             outFormat: oracledb.OUT_FORMAT_ARRAY,
             resultSet: true,
-            autoCommit: !readOnly,
+            autoCommit: !readOnly && profile.autoCommit !== false,
             fetchTypeHandler: (metadata) =>
               [oracledb.DB_TYPE_CLOB, oracledb.DB_TYPE_NCLOB].includes(
                 metadata.dbType,
@@ -595,6 +626,12 @@ export async function connectAdapter(profile, password, onActivity) {
   return {
     execute,
     async exportRows(sql) {
+      if (
+        (profile.type === 'oracle' && db.transactionInProgress) ||
+        (profile.type === 'postgres' &&
+          ['T', 'E'].includes(db.getTransactionStatus?.()))
+      )
+        throw new Error(translate('cs', 'export.transactionActive'));
       try {
         return await execute(sql, Infinity, [], 'user', true);
       } finally {

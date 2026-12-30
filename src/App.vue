@@ -2191,7 +2191,18 @@ onBeforeUnmount(() => {
                 ><span
                   v-else-if="queryProfile"
                   class="write-label"
-                  >{{ t('editor.autoCommit') }}</span
+                  :title="
+                    queryProfile.autoCommit === false
+                      ? t('connection.manualHelp')
+                      : t('connection.writeWarning')
+                  "
+                  >{{
+                    t(
+                      queryProfile.autoCommit === false
+                        ? 'editor.manualCommit'
+                        : 'editor.autoCommit',
+                    )
+                  }}</span
                 >
               </div>
             </div>

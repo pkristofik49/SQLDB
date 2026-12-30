@@ -60,6 +60,7 @@ const form = ref({
   username: '',
   filename: '',
   readOnly: true,
+  autoCommit: false,
   ssl: false,
   color: 'green',
   oracleMode: 'thin',
@@ -488,29 +489,51 @@ async function save() {
       </template>
       <div
         v-if="mode === 'user' || createFile"
-        class="read-only-option"
+        class="transaction-options full-row"
       >
-        <Icon
-          name="ShieldCheck"
-          :size="20"
-        />
-        <div>
-          <strong>{{ t('connection.readOnly') }}</strong>
-          <small v-if="form.readOnly">{{ t('connection.readOnlyHelp') }}</small>
-          <small
-            v-else
-            class="warning-text"
-            >{{ t('connection.writeWarning') }}</small
-          >
-        </div>
-        <label class="switch">
-          <input
-            v-model="form.readOnly"
-            type="checkbox"
-            :aria-label="t('connection.readOnly')"
+        <label>
+          <Icon
+            name="ShieldCheck"
+            :size="17"
           />
-          <span></span>
+          <strong>{{ t('connection.readOnly') }}</strong>
+          <span class="switch">
+            <input
+              v-model="form.readOnly"
+              type="checkbox"
+              :aria-label="t('connection.readOnly')"
+            />
+            <span></span>
+          </span>
         </label>
+        <label :class="{ inactive: form.readOnly }">
+          <strong>{{ t('connection.autoCommit') }}</strong>
+          <span class="switch">
+            <input
+              type="checkbox"
+              :disabled="form.readOnly"
+              :checked="!form.readOnly && form.autoCommit"
+              :aria-label="t('connection.autoCommit')"
+              aria-describedby="transaction-help"
+              @change="form.autoCommit = $event.target.checked"
+            />
+            <span></span>
+          </span>
+        </label>
+        <small
+          id="transaction-help"
+          :class="{ 'warning-text': !form.readOnly }"
+        >
+          {{
+            t(
+              form.readOnly
+                ? 'connection.readOnlyHelp'
+                : form.autoCommit
+                  ? 'connection.writeWarning'
+                  : 'connection.manualHelp',
+            )
+          }}
+        </small>
       </div>
       <p
         v-if="error"

@@ -195,6 +195,18 @@ test('Oracle user dialog creates and updates proxy schemas', async ({
     await dialog.getByLabel('Název uživatele / přístupu').fill('Gateway');
     await dialog.getByLabel('Uživatelské jméno').fill('GATEWAY');
     const schemas = dialog.getByLabel('Proxy schémata Oracle');
+    const readOnly = dialog.getByLabel('Pouze pro čtení');
+    const auto = dialog.getByLabel('Autocommit', { exact: true });
+    await expect(auto).toBeDisabled();
+    await readOnly.uncheck();
+    await expect(auto).toBeEnabled();
+    await expect(auto).not.toBeChecked();
+    await expect(dialog.locator('#transaction-help')).toContainText('ROLLBACK');
+    await auto.check();
+    await readOnly.check();
+    await expect(auto).not.toBeChecked();
+    await readOnly.uncheck();
+    await expect(auto).toBeChecked();
     const save = dialog.getByRole('button', { name: 'Uložit uživatele' });
     await schemas.fill('HR\n SALES \n\n');
     await save.click();
@@ -203,6 +215,8 @@ test('Oracle user dialog creates and updates proxy schemas', async ({
     const edit = button(`Upravit ${name} · Gateway`);
     await edit.click();
     await expect(schemas).toHaveValue('HR\nSALES');
+    await expect(auto).toBeChecked();
+    await auto.uncheck();
     await page.setViewportSize({ width: 1024, height: 600 });
     await dialog.getByLabel('Uložit heslo', { exact: true }).check();
     await expect(dialog.locator('textarea')).toHaveCount(1);
@@ -229,6 +243,12 @@ test('Oracle user dialog creates and updates proxy schemas', async ({
     await page.reload();
     await edit.click();
     await expect(schemas).toHaveValue('SALES\nREPORTS');
+    await expect(auto).not.toBeChecked();
+    await expect(readOnly).not.toBeChecked();
+    const accounts = await (await page.request.get('/api/connections')).json();
+    const family = accounts.filter((p) => p.databaseId === database.id);
+    expect(family).toHaveLength(3);
+    expect(family.every((p) => p.autoCommit === false)).toBe(true);
   } finally {
     await page.request.delete(`/api/databases/${database.id}`, { data: {} });
   }

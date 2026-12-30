@@ -111,6 +111,8 @@ export function createConnectionHierarchy(db) {
       databaseName: parent.name,
       username: user.username,
       readOnly: user.readOnly,
+      // Older writable accounts committed each statement automatically.
+      autoCommit: user.autoCommit ?? !user.readOnly,
       credentialId: user.id,
       name: profile.parentUserId
         ? `${parent.name} · ${user.username}[${profile.proxySchema}]`

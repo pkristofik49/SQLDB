@@ -113,7 +113,7 @@ prázdným svazkem. Soubor `data/postgres/admin` patří účtu `postgres`.
 - Spodní stavové pole s aktuálním SQL a dobou běhu, včetně interních
   metadatových dotazů aplikace. Kliknutím se otevře celý příkaz a vázané
   parametry.
-- Výchozí režim pouze pro čtení, volitelné zápisy s automatickým potvrzením,
+- Výchozí režim pouze pro čtení, ruční nebo automatické potvrzování zápisů,
   ukončení připojení při dlouhém dotazu.
 - Responzivní rozhraní a instalovatelná PWA s lokálními fonty a ikonami.
 
@@ -225,7 +225,7 @@ autentizace node-oracledb][oracle-proxy].
 
 Každý uživatel i každé proxy schéma mají vlastní stabilní ID a SQL záložky.
 Změna adresy nebo uživatele nepřesměruje staré SQL záložky na nový cíl. Úprava
-databáze ukončí její otevřená spojení. Změna jména, hesla nebo režimu čtení
+databáze ukončí její otevřená spojení. Změna jména, hesla nebo režimu transakcí
 uživatele ukončí jeho spojení i spojení přes proxy. Při úpravě samotného seznamu
 schémat se odpojí jen odebraná schémata. Ostatní databáze zůstávají připojené.
 Odstranění databáze smaže také její uživatele, proxy schémata a uložená hesla.
@@ -281,9 +281,8 @@ SELECTy a jeden závěrečný `ROLLBACK`. Platí to pro všechny stránky katalo
 ověření objektu, sloupce a komentář tabulky. `ROLLBACK` se provede také při
 chybě během operace; pokud selže už zahájení transakce, žádné SELECTy se
 nespustí. Samostatné uživatelské dotazy nadále mají vlastní transakci a ověření
-režimu čtení. Připojení s povoleným zápisem zachovávají dosavadní automatické
-potvrzování. Transakce končí před vrácením výsledku, nezůstává otevřená při
-prohlížení rozhraní. Sémantiku ukončení transakce popisuje
+režimu čtení. V tomto režimu transakce končí před vrácením výsledku. Sémantiku
+ukončení transakce popisuje
 [Oracle SET TRANSACTION](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SET-TRANSACTION.html).
 
 Po dokončení zůstává poslední věcný dotaz označený **Poslední SQL**; následný
@@ -393,7 +392,7 @@ dotazu.
 
 Opakované načtení probíhá pouze pro čtení, včetně zapisovatelných profilů. DML s
 `RETURNING` se kvůli exportu neopakuje; pokus o jeho úplné načtení skončí
-chybou. V PostgreSQL je před úplným exportem potřeba dokončit případnou
+chybou. V PostgreSQL a Oracle je před úplným exportem potřeba dokončit případnou
 otevřenou transakci. Opakované SQL i jeho trvání jsou vidět v aktivitě a
 historii. Data se mezi původním dotazem a exportem mohou změnit. Po odpojení či
 obnovení spojení nejprve spusťte dotaz znovu. Chyba načítání nevytvoří částečný
@@ -555,11 +554,34 @@ objekty. Seznamy se pamatují po dobu připojení; **Obnovit objekty** je vyprá
 a složku opět sbalí. Dotazy zůstávají viditelné v SQL aktivitě. SQLite pracuje s
 jedním databázovým souborem, proto tuto složku nenabízí.
 
+## Režim připojení a potvrzování změn
+
+V nastavení uživatele jsou dva přepínače. Při vytváření souboru SQLite se
+nastavují přímo u nové databáze. Proxy schémata přebírají nastavení účtu.
+
+- **Pouze pro čtení** zakáže zápis a deaktivuje přepínač **Autocommit**.
+- Při vypnutí obou přepínačů spouštějte v editoru `COMMIT;` pro potvrzení změn
+  nebo `ROLLBACK;` pro jejich vrácení. Tento režim se v editoru zobrazuje jako
+  **Ruční potvrzení**.
+- **Autocommit** zapne automatické potvrzování zápisů. U nových účtů v dialogu
+  je vypnutý. Starší zapisovatelné profily i starší klienti vytvářející profil
+  přes `POST /api/connections` bez volby `autoCommit` si zachovávají automatické
+  potvrzování.
+
+Všechny záložky na stejném živém spojení sdílejí jednu transakci, a to i mezi
+projekty. Před odpojením, změnou nastavení účtu nebo obnovením stránky transakci
+dokončete. Při zániku spojení se nepotvrzené změny ztratí.
+
+V ručním režimu PostgreSQL zahájí SQLDB transakci i pro uživatelský SELECT. Po
+chybě může být nutný `ROLLBACK` nebo návrat k uloženému bodu. V SQLite běžný
+SELECT sám o sobě nezahajuje trvalou transakci. V Oracle se uplatňují
+[pravidla transakcí Oracle](https://node-oracledb.readthedocs.io/en/latest/user_guide/txn_management.html).
+DDL může potvrdit i dřívější změny a uložená procedura může obsahovat vlastní
+`COMMIT`. Před spuštěním utPLSQL dokončete otevřenou transakci.
+
 Režim čtení využívá SQLite read-only otevření a `query_only`, PostgreSQL
 read-only transakce a Oracle SELECT kontrolu s read-only transakcí. Pro skutečné
-omezení oprávnění použijte také databázového uživatele s právem pouze SELECT. V
-režimu zápisu aplikace používá automatické potvrzení; nenabízí správu
-vícepříkazových transakcí ani formulář pro bind / OUT parametry.
+omezení oprávnění použijte také databázového uživatele s právem pouze SELECT.
 
 ## Spouštění sady příkazů
 

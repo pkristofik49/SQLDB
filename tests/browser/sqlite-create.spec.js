@@ -30,6 +30,7 @@ test('create SQLite in a chosen folder and write through its access', async ({
     await expect(create).not.toBeChecked();
     await create.check();
     await expect(modal.getByLabel('Pouze pro čtení')).not.toBeChecked();
+    await expect(modal.getByLabel('Autocommit')).not.toBeChecked();
     const path = modal.getByLabel('Cesta k souboru na serveru');
     await path.fill(existing);
     await button('Uložit databázi').click();
@@ -63,6 +64,7 @@ test('create SQLite in a chosen folder and write through its access', async ({
     const group = page.locator('[data-database-id="' + database.id + '"]');
     await group.locator('.connection-select').click();
     await expect(page.locator('.worksheet-binding')).toContainText(name);
+    await expect(page.locator('.write-label')).toHaveText('Ruční potvrzení');
     const editor = page.locator('.code-input');
     await editor.fill(
       'CREATE TABLE sample(id INTEGER);\n' +
@@ -72,6 +74,15 @@ test('create SQLite in a chosen folder and write through its access', async ({
     await editor.press('F9');
     await expect(
       page.getByRole('cell', { name: '42', exact: true }),
+    ).toBeVisible();
+    await editor.fill(
+      'ROLLBACK;\n' +
+        "SELECT count(*) AS n FROM sqlite_schema WHERE name='sample';",
+    );
+    await editor.press('Control+Home');
+    await editor.press('F9');
+    await expect(
+      page.getByRole('cell', { name: '0', exact: true }),
     ).toBeVisible();
   } finally {
     if (database)

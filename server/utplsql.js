@@ -118,6 +118,8 @@ export async function unitTests(profile, request, records, db, activity) {
   }
   if (action !== 'run' || typeof coverage !== 'boolean') throw invalid();
   if (profile.readOnly) throw new Error(translate('cs', 'error.utReadOnly'));
+  if (db.transactionInProgress)
+    throw new Error(translate('cs', 'error.utTransactionActive'));
   const parts = [schema];
   if (suite !== undefined) parts.push(suite);
   if (test !== undefined) {

@@ -204,7 +204,11 @@ export function createStore(directory = dataDir) {
       try {
         hierarchy.writeDatabase(database);
         if (createFile) {
-          store.saveUser(id, { name: 'SQLite', readOnly: profile.readOnly });
+          store.saveUser(id, {
+            name: 'SQLite',
+            readOnly: profile.readOnly,
+            autoCommit: profile.autoCommit,
+          });
           undoFile = createSqliteFile(profile.filename);
         }
         if (previous && !sameCredentialTarget(previous, database))
@@ -250,7 +254,13 @@ export function createStore(directory = dataDir) {
       return store.save(
         {
           ...validateProfile(
-            { ...database, ...input, ...endpoint(database), name: userLabel },
+            {
+              ...database,
+              autoCommit: previous ? get(id).autoCommit : false,
+              ...input,
+              ...endpoint(database),
+              name: userLabel,
+            },
             id,
           ),
           databaseId,
@@ -343,6 +353,7 @@ export function validateProfile(input, id = randomUUID()) {
     name,
     type: input.type,
     readOnly: input.readOnly !== false,
+    autoCommit: input.autoCommit === true,
     color: ['green', 'blue', 'orange', 'purple'].includes(input.color)
       ? input.color
       : 'green',
