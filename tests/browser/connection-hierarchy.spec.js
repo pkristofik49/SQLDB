@@ -161,6 +161,64 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
   }
 });
 
+test('Oracle user dialog creates and updates proxy schemas', async ({
+  page,
+}) => {
+  const name = `Proxy list ${Date.now()}`;
+  const response = await page.request.post('/api/databases', {
+    data: { name, type: 'oracle', host: 'db.test', database: 'SERVICE' },
+  });
+  const { database } = await response.json();
+  try {
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await page.getByRole('button', { name: 'Správa připojení' }).click();
+    const group = page.locator(`[data-database-id="${database.id}"]`);
+    const button = (name) => group.getByRole('button', { name, exact: true });
+    await button('Přidat uživatele do ' + name).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Název uživatele / přístupu').fill('Gateway');
+    await dialog.getByLabel('Uživatelské jméno').fill('GATEWAY');
+    const schemas = dialog.getByLabel('Proxy schémata Oracle');
+    const save = dialog.getByRole('button', { name: 'Uložit uživatele' });
+    await schemas.fill('HR\n SALES \n\n');
+    await save.click();
+    const rows = group.locator('.proxy-login');
+    await expect(rows).toHaveText(['GATEWAY[HR]', 'GATEWAY[SALES]']);
+    const edit = button(`Upravit ${name} · Gateway`);
+    await edit.click();
+    await expect(schemas).toHaveValue('HR\nSALES');
+    await page.setViewportSize({ width: 1024, height: 600 });
+    await dialog.getByLabel('Uložit heslo', { exact: true }).check();
+    await expect(dialog.locator('textarea')).toHaveCount(1);
+    expect(
+      await dialog.evaluate((el) => el.scrollHeight - el.clientHeight),
+    ).toBe(0);
+    await dialog.screenshot({ path: 'test-results/user-schemas.png' });
+    await dialog.getByLabel('Uložit heslo', { exact: true }).uncheck();
+    await schemas.fill('HR\nSALES\nHR');
+    await save.click();
+    await expect(dialog.getByRole('alert')).toContainText('již');
+    await schemas.fill('SALES\nREPORTS');
+    page.once('dialog', async (prompt) => {
+      await prompt.dismiss();
+    });
+    await save.click();
+    await expect(schemas).toBeVisible();
+    page.once('dialog', async (prompt) => {
+      expect(prompt.message()).toContain('HR');
+      await prompt.accept();
+    });
+    await save.click();
+    await expect(rows).toHaveText(['GATEWAY[SALES]', 'GATEWAY[REPORTS]']);
+    await page.reload();
+    await edit.click();
+    await expect(schemas).toHaveValue('SALES\nREPORTS');
+  } finally {
+    await page.request.delete(`/api/databases/${database.id}`, { data: {} });
+  }
+});
+
 test('user and proxy actions apply to the selected row', async ({ page }) => {
   const post = async (path, data) =>
     (await page.request.post('/api/' + path, { data })).json();

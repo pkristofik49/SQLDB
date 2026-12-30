@@ -46,15 +46,25 @@ export function registerHierarchy(app, store, sessions) {
     res.status(201).json({ profile, affectedIds: [] });
   });
   app.put('/api/databases/:id/users/:userId', (req, res) => {
-    if (!store.get(req.params.userId))
-      throw hierarchyError('error.connectionMissing', 404);
+    const previous = store.get(req.params.userId);
+    if (!previous) throw hierarchyError('error.connectionMissing', 404);
+    const family = store.relatedIds(previous.id);
+    const options = validateCredentialOptions(req.body);
     const profile = store.saveUser(
       req.params.id,
       req.body,
       req.params.userId,
-      validateCredentialOptions(req.body),
+      options,
     );
-    const affectedIds = closeRelated(store, sessions, profile.id);
+    const userChanged =
+      options.password !== undefined ||
+      ['name', 'username', 'readOnly', 'hasSavedPassword'].some(
+        (key) => previous[key] !== profile[key],
+      );
+    const affectedIds = userChanged
+      ? family
+      : (req.body.proxyChanges?.remove.map((item) => item.id) ?? []);
+    for (const id of affectedIds) sessions.closeProfile(id);
     res.json({ profile, affectedIds });
   });
   app.post('/api/connections/:id/proxies', (req, res) =>

@@ -166,6 +166,52 @@ test('proxy lists validate and cascade by parent', (context) => {
   assert.ok(store.get(sibling.id));
 });
 
+test('user edits save proxy changes and credentials atomically', (context) => {
+  const { store } = fixture(context);
+  const db = store.saveDatabase(database).database;
+  const input = {
+    username: 'GATEWAY',
+    proxyChanges: { add: ['HR', 'SALES'], remove: [] },
+  };
+  const user = store.saveUser(db.id, input, undefined, {
+    savePassword: true,
+    password: 'original',
+  });
+  const [hr, sales] = store.listDatabases()[0].users[0].proxies;
+  const second = store.saveUser(db.id, { username: 'OTHER' });
+  const other = store.addProxy(second.id, { schema: 'HR' });
+  const project = store.saveProject({
+    name: 'Test',
+    connectionIds: [hr.id, sales.id],
+  });
+  const remove = [{ id: hr.id, schema: 'HR' }];
+  const edit = (proxyChanges) =>
+    store.saveUser(db.id, { ...input, name: 'New', proxyChanges }, user.id, {
+      savePassword: true,
+      password: 'updated',
+    });
+  for (const changes of [
+    { add: ['TEST', 'TEST'], remove },
+    { add: ['bad[NAME]'], remove },
+    { add: [], remove: [{ id: hr.id, schema: 'WRONG' }] },
+    { add: ['TEST'], remove: [...remove, { id: other.id, schema: 'HR' }] },
+  ]) {
+    assert.throws(() => edit(changes));
+    assert.equal(store.get(user.id).name, user.name);
+    assert.equal(store.getPassword(hr.id), 'original');
+    assert.equal(store.listDatabases()[0].users[0].proxies.length, 2);
+    assert.deepEqual(store.listProjects()[0], project);
+  }
+  edit({ add: ['TEST'], remove });
+  const proxies = store.listDatabases()[0].users[0].proxies;
+  assert.equal(proxies[0].id, sales.id);
+  assert.equal(proxies[1].proxySchema, 'TEST');
+  assert.equal(store.getPassword(proxies[1].id), 'updated');
+  assert.equal(store.get(hr.id), null);
+  assert.ok(store.get(other.id));
+  assert.deepEqual(store.listProjects()[0].connectionIds, [sales.id]);
+});
+
 test('proxy login updates parent credentials', async (context) => {
   const { store } = fixture(context);
   const opened = [],
@@ -222,6 +268,20 @@ test('proxy login updates parent credentials', async (context) => {
     password: 'new-secret',
   });
   assert.equal(store.getPassword(user.id), 'new-secret');
+  const userPath = `/databases/${db.id}/users/${user.id}`;
+  const add = await request(userPath, 'PUT', {
+    username: 'GATEWAY',
+    proxyChanges: { add: ['TEST'], remove: [] },
+  });
+  assert.deepEqual(add.data.affectedIds, []);
+  const added = store.list().find((item) => item.proxySchema === 'TEST');
+  const remove = await request(userPath, 'PUT', {
+    username: 'GATEWAY',
+    proxyChanges: { add: [], remove: [{ id: added.id, schema: 'TEST' }] },
+  });
+  assert.deepEqual(remove.data.affectedIds, [added.id]);
+  assert.deepEqual(closed, [added.id]);
+  closed.length = 0;
   const path = `/connections/${user.id}/proxies/${proxies[0].id}`;
   const unchanged = await request(path, 'PUT', { schema: ' HR ' });
   assert.deepEqual(unchanged.data.affectedIds, []);

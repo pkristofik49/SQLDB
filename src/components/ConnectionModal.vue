@@ -3,7 +3,7 @@ import { t, messageText } from '../preferences';
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
-import { databaseNames } from '../connection-tree';
+import { databaseNames, parseProxySchemas } from '../connection-tree';
 import OracleTnsSettings from './OracleTnsSettings.vue';
 import OracleDirectoryField from './OracleDirectoryField.vue';
 import { isOracleTns, oracleTnsIdentity } from '../../shared/oracle-settings';
@@ -36,6 +36,10 @@ const dialog = ref(null),
   error = ref('');
 const password = ref(''),
   savePassword = ref(!!props.profile?.hasSavedPassword);
+const oracleUser = props.mode === 'user' && props.database.type === 'oracle';
+const proxies = props.profile?.proxies ?? [];
+const schemaNames = new Set(proxies.map((proxy) => proxy.proxySchema));
+const proxyText = ref([...schemaNames].join('\n'));
 const form = ref({
   name: '',
   type: 'postgres',
@@ -92,6 +96,23 @@ async function save() {
       body.password = password.value;
     delete body.users;
     delete body.proxies;
+    if (oracleUser) {
+      const schemas = parseProxySchemas(proxyText.value);
+      const selected = new Set(schemas);
+      if (schemas.length !== selected.size) {
+        error.value = t('hierarchy.duplicateProxy');
+        return;
+      }
+      const add = schemas.filter((name) => !schemaNames.has(name));
+      const remove = proxies
+        .filter((proxy) => !selected.has(proxy.proxySchema))
+        .map(({ id, proxySchema }) => ({ id, schema: proxySchema }));
+      if (remove.length) {
+        const names = remove.map((item) => item.schema).join('\n');
+        if (!confirm(t('hierarchy.removeSchemas', { schemas: names }))) return;
+      }
+      if (add.length || remove.length) body.proxyChanges = { add, remove };
+    }
     let path = `/connections${props.profile ? `/${props.profile.id}` : ''}`;
     if (props.mode === 'database')
       path = `/databases${props.profile ? `/${props.profile.id}` : ''}`;
@@ -374,6 +395,28 @@ async function save() {
             class="field-help"
           >
             {{ t('connection.passwordRemoveHelp') }}
+          </p>
+        </div>
+        <div
+          v-if="oracleUser"
+          class="full-row"
+        >
+          <label class="field">
+            {{ t('hierarchy.userSchemas') }}
+            <textarea
+              v-model="proxyText"
+              rows="4"
+              placeholder="HR&#10;SALES&#10;REPORTING"
+              spellcheck="false"
+              autocapitalize="off"
+              aria-describedby="proxy-schemas-help"
+            ></textarea>
+          </label>
+          <p
+            id="proxy-schemas-help"
+            class="field-help"
+          >
+            {{ t('hierarchy.userSchemasHelp') }}
           </p>
         </div>
         <div class="read-only-option">

@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue';
 import { t, messageText } from '../preferences';
 import { api } from '../api';
+import { parseProxySchemas } from '../connection-tree';
 const props = defineProps({ user: Object, proxy: Object });
 const emit = defineEmits(['close', 'saved']);
 const dialog = ref(null),
@@ -21,12 +22,7 @@ async function save() {
         })
       : await api(path, {
           method: 'POST',
-          body: {
-            schemas: schemas.value
-              .split(/\r?\n/)
-              .map((item) => item.trim())
-              .filter(Boolean),
-          },
+          body: { schemas: parseProxySchemas(schemas.value) },
         });
     emit('saved', result);
   } catch (cause) {

@@ -43,6 +43,19 @@ export function createStore(directory = dataDir) {
   const selectProfiles = 'SELECT c.profile FROM connections c';
   const get = (id) =>
     publicProfile(db.prepare(`${selectProfiles} WHERE c.id=?`).get(id));
+  function applyProxyChanges(user, changes) {
+    if (user.type !== 'oracle') throw hierarchyError('hierarchy.oracleOnly');
+    const { add, remove } = changes ?? {};
+    if (!Array.isArray(add) || add.length > 200 || !Array.isArray(remove))
+      throw hierarchyError('hierarchy.invalidSchema');
+    for (const schema of add) store.addProxy(user.id, { schema });
+    for (const item of remove) {
+      const proxy = hierarchy.raw(item?.id);
+      if (proxy?.parentUserId !== user.id || proxy.proxySchema !== item.schema)
+        throw hierarchyError('error.proxyChanged', 409);
+      db.prepare('DELETE FROM connections WHERE id=?').run(proxy.id);
+    }
+  }
   const store = {
     ...groups,
     ...createProjects(db),
@@ -56,7 +69,7 @@ export function createStore(directory = dataDir) {
         .get(id);
       return row ? vault.decrypt(id, row.encrypted) : undefined;
     },
-    save(profile, { savePassword, password } = {}) {
+    save(profile, { savePassword, password } = {}, proxyChanges) {
       if (hierarchy.raw(profile.id)?.parentUserId)
         throw hierarchyError('hierarchy.editParent');
       const previous = get(profile.id),
@@ -115,6 +128,8 @@ export function createStore(directory = dataDir) {
               'CONFLICT(connection_id) DO UPDATE SET ' +
               'encrypted=excluded.encrypted',
           ).run(profile.id, encrypted);
+        if (proxyChanges !== undefined)
+          applyProxyChanges(attached, proxyChanges);
         db.exec('COMMIT');
       } catch (error) {
         db.exec('ROLLBACK');
@@ -232,6 +247,7 @@ export function createStore(directory = dataDir) {
           userLabel,
         },
         options,
+        input.proxyChanges,
       );
     },
     addProxy(userId, input) {

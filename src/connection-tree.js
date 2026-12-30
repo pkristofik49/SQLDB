@@ -26,6 +26,13 @@ export function accountLogin({ username, proxySchema }) {
   return proxySchema ? `${username}[${proxySchema}]` : username;
 }
 
+export function parseProxySchemas(text) {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
 export function databaseAddress(profile) {
   if (profile.type === 'sqlite') return profile.filename;
   if (isOracleTns(profile)) return `TNS: ${profile.oracleTnsAlias}`;

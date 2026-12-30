@@ -276,6 +276,14 @@
   margin: 0;
   gap: 5px;
 }
+.connection-settings .field textarea {
+  padding: 6px 9px;
+  line-height: 1.5;
+  resize: none;
+}
+.connection-settings .field textarea:focus {
+  border-color: var(--theme-border-89b996, #89b996);
+}
 .connection-settings .field input,
 .connection-settings .field select {
   width: 100%;
