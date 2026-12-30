@@ -6,7 +6,12 @@ function oracleName(value) {
   return value?.trim().toUpperCase();
 }
 
-export function connectedSessionFilter(current, states) {
+export function connectedSessionFilter(
+  current,
+  states,
+  { connectedUsers, connectedSchemas },
+) {
+  if (!connectedUsers && !connectedSchemas) return null;
   const names = new Set();
   const oracle = current.type === 'oracle';
   for (const { profile, sessionId } of states) {
@@ -19,8 +24,8 @@ export function connectedSessionFilter(current, states) {
   }
   if (oracle) {
     return (row) =>
-      names.has(oracleName(row.username)) ||
-      names.has(oracleName(row.schemaname));
+      (!connectedUsers || names.has(oracleName(row.username))) &&
+      (!connectedSchemas || names.has(oracleName(row.schemaname)));
   }
   return (row) => row.datname === current.database && names.has(row.username);
 }

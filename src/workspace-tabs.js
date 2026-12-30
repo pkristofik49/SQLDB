@@ -176,8 +176,9 @@ export function useWorkspaceTabs({
         search: '',
         activeOnly: false,
         hideInternal: false,
-        connectedOnly: false,
-        grouped: profile.type !== 'sqlite',
+        connectedSchemas: false,
+        connectedUsers: false,
+        groupBy: profile.type === 'sqlite' ? '' : 'program',
       },
     };
     bindWorksheet(item, profile);

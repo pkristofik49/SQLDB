@@ -14,21 +14,40 @@ test('connected schemas use live proxy targets in this database', () => {
       sessionId: 'external',
     },
   ];
-  const matches = connectedSessionFilter(profile, states);
-  assert.ok(matches({ username: 'SALES' }));
-  assert.ok(matches({ username: 'HR' }));
-  assert.ok(matches({ username: 'APP', schemaname: 'SALES' }));
-  assert.ok(!matches({ username: 'ADMIN' }));
-  assert.ok(!matches({ username: 'OTHER' }));
-  assert.ok(!matches({ username: null, schemaname: '' }));
+  const users = connectedSessionFilter(profile, states, {
+    connectedUsers: true,
+  });
+  const schemas = connectedSessionFilter(profile, states, {
+    connectedSchemas: true,
+  });
+  const both = connectedSessionFilter(profile, states, {
+    connectedUsers: true,
+    connectedSchemas: true,
+  });
+  const external = { username: 'APP', schemaname: 'SALES' };
+  const switched = { username: 'HR', schemaname: 'OTHER' };
+  assert.ok(schemas(external));
+  assert.ok(!users(external));
+  assert.ok(!both(external));
+  assert.ok(users(switched));
+  assert.ok(!schemas(switched));
+  assert.ok(!both(switched));
+  assert.ok(both({ username: 'SALES', schemaname: 'HR' }));
+  assert.ok(!users({ username: 'ADMIN' }));
+  assert.ok(!users({ username: 'OTHER' }));
+  assert.ok(!schemas({ username: 'HR', schemaname: null }));
+  assert.equal(connectedSessionFilter(profile, states, {}), null);
 });
 
 test('connected PostgreSQL roles match the database and exact login', () => {
   const profile = { id: 'a', type: 'postgres', database: 'db', username: 'HR' };
-  const matches = connectedSessionFilter(profile, [
+  const states = [
     { profile, sessionId: 'one' },
     { profile: { ...profile, id: 'b', username: 'hr' }, sessionId: 'two' },
-  ]);
+  ];
+  const matches = connectedSessionFilter(profile, states, {
+    connectedUsers: true,
+  });
   assert.ok(matches({ username: 'HR', datname: 'db' }));
   assert.ok(!matches({ username: 'HR', datname: 'elsewhere' }));
   assert.ok(!matches({ username: 'hr', datname: 'db' }));

@@ -6,7 +6,7 @@ import Icon from './AppIcon.vue';
 const props = defineProps({
   rows: Array,
   engine: String,
-  grouped: Boolean,
+  groupBy: String,
   selected: Object,
   overview: Boolean,
 });
@@ -17,6 +17,7 @@ const closed = ref(new Set());
 const limit = ref(200);
 const translated = new Set([
   'username',
+  'schemaname',
   'status',
   'machine',
   'osuser',
@@ -43,7 +44,7 @@ function value(row, key) {
 const columns = computed(() =>
   Object.keys(props.rows[0] ?? {}).filter(
     (key) =>
-      !(key === 'program' && props.grouped) &&
+      key !== props.groupBy &&
       !(key === 'serial_no' && props.engine === 'postgres'),
   ),
 );
@@ -63,7 +64,7 @@ const sorted = computed(() => {
 const groups = computed(() => {
   const map = new Map();
   for (const row of sorted.value) {
-    const name = props.grouped ? row.program || '' : '';
+    const name = props.groupBy ? row[props.groupBy] || '' : '';
     if (!map.has(name)) map.set(name, []);
     map.get(name).push(row);
   }
@@ -75,7 +76,7 @@ const visible = computed(() => {
   let remain = limit.value;
   const items = [];
   for (const [name, rows] of groups.value) {
-    if (props.grouped) {
+    if (props.groupBy) {
       items.push({ name, count: rows.length });
       if (closed.value.has(name)) continue;
     }
@@ -104,8 +105,11 @@ function toggleAll() {
 }
 defineExpose({ allClosed, toggleAll });
 watch(
-  () => props.grouped,
-  () => closed.value.clear(),
+  () => props.groupBy,
+  (key) => {
+    closed.value.clear();
+    if (order.value === key) order.value = '';
+  },
 );
 </script>
 
@@ -156,7 +160,7 @@ watch(
                   :name="closed.has(item.name) ? 'ChevronRight' : 'ChevronDown'"
                   :size="13"
                 />
-                {{ item.name || t('monitor.noProgram') }}
+                {{ item.name || t(`monitor.missing.${groupBy}`) }}
                 <span>{{ item.count }}</span>
               </button>
             </td>

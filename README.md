@@ -647,17 +647,18 @@ a účtu. Odpojením účtu se zavře. Sledování neukončuje relace ani neměn
 nastavení.
 
 V horní tabulce klikněte na řádek a dole vyberte detail. Záhlaví sloupců mění
-řazení. Seznam lze prohledávat, seskupovat podle programu nebo omezit na aktivní
-relace. Tažením předělu změníte výšku detailu. Přehledy a detaily mají limit 5
-000 řádků na dotaz. Pokud je odpověď delší, zobrazí se upozornění. Filtry
-pracují nad načtenými řádky.
+řazení. Seznam lze prohledávat, omezit na aktivní relace a seskupit podle
+programu, uživatele nebo u Oracle také podle schématu. Nová volba seskupení
+nahradí předchozí. Odškrtnutím aktivní volby seskupení vypnete. Tažením předělu
+změníte výšku detailu. Přehledy a detaily mají limit 5 000 řádků na dotaz. Pokud
+je odpověď delší, zobrazí se upozornění. Filtry pracují nad načtenými řádky.
 
 **Skrýt interní procesy Oracle** ponechá jen relace typu `USER` s uživatelským
-jménem. **Jen připojená schémata** zobrazí relace pro účty, které máte v tomto
-okně SQLDB připojené ke stejné databázi. U Oracle se porovnává uživatel i
-aktuální schéma relace. Proxy spojení přidává do filtru cílové schéma. U
-PostgreSQL se porovnává přihlášená role a název databáze. Filtry lze kombinovat
-s hledáním a volbou **Jen aktivní**.
+jménem. **Jen připojená schémata** kontroluje u Oracle pouze `SCHEMANAME`. **Jen
+připojení uživatelé** kontroluje u Oracle pouze `USERNAME` a u PostgreSQL
+přihlášenou roli v dané databázi. Obě volby vycházejí z účtů připojených ke
+stejné databázi v tomto okně SQLDB. Proxy spojení přidává cílové schéma. Při
+zapnutí obou filtrů musí relace splnit obě podmínky.
 
 - **Oracle** používá `V$SESSION` v aktuální instanci. Zámky, UNDO a čekání mají
   samostatné přehledy. Detail ověřuje `SID` i `SERIAL#`. Aktivní a předchozí SQL

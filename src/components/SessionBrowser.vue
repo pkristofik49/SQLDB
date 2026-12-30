@@ -27,6 +27,9 @@ const state = props.state;
 const engine = state.profile.type;
 const local = engine === 'sqlite';
 const oracle = engine === 'oracle';
+const groupOptions = oracle
+  ? ['program', 'username', 'schemaname']
+  : ['program', 'username'];
 const views = local
   ? ['sessions']
   : oracle
@@ -67,9 +70,7 @@ const groupLabel = computed(() =>
 const height = ref(400);
 const localStates = new WeakMap();
 const connectedFilter = computed(() =>
-  !local && ui.connectedOnly
-    ? connectedSessionFilter(state.profile, props.states)
-    : null,
+  connectedSessionFilter(state.profile, props.states, ui),
 );
 const visible = computed(() => {
   const term = ui.search.trim().toLowerCase();
@@ -375,13 +376,17 @@ async function copySql() {
         class="monitor-filters"
       >
         <label
+          v-for="field in groupOptions"
+          :key="field"
           ><input
             type="checkbox"
-            v-model="ui.grouped"
-          />{{ t('monitor.grouped') }}</label
+            v-model="ui.groupBy"
+            :true-value="field"
+            false-value=""
+          />{{ t(`monitor.groupBy.${field}`) }}</label
         >
         <button
-          v-if="ui.grouped && visible.length"
+          v-if="ui.groupBy && visible.length"
           class="icon-button"
           :aria-label="groupLabel"
           :title="groupLabel"
@@ -404,11 +409,17 @@ async function copySql() {
             v-model="ui.hideInternal"
           />{{ t('monitor.hideInternal') }}</label
         >
+        <label v-if="oracle"
+          ><input
+            type="checkbox"
+            v-model="ui.connectedSchemas"
+          />{{ t('monitor.connectedSchemas') }}</label
+        >
         <label
           ><input
             type="checkbox"
-            v-model="ui.connectedOnly"
-          />{{ t('monitor.connectedOnly') }}</label
+            v-model="ui.connectedUsers"
+          />{{ t('monitor.connectedUsers') }}</label
         >
       </div>
     </div>
@@ -445,7 +456,7 @@ async function copySql() {
           :key="ui.view"
           :rows="visible"
           :engine="engine"
-          :grouped="ui.grouped"
+          :group-by="ui.groupBy"
           :selected="selected"
           overview
           @select="choose"
