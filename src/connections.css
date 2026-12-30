@@ -112,6 +112,18 @@
 .connection-item .hierarchy-actions {
   margin-right: 3px;
 }
+.account-readonly {
+  display: grid;
+  place-items: center;
+  width: 16px;
+}
+.connection-item:has(.account-readonly) .connection-label,
+.account-readonly {
+  color: var(--readonly-color, #8ec5ff);
+}
+:root[data-theme='light'] {
+  --readonly-color: #145da0;
+}
 .database-users {
   margin-left: 13px;
   border-left: 1px solid var(--line);

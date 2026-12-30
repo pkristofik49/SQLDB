@@ -350,12 +350,13 @@ test('database toggle connects all users and proxies in place', async ({
     const { profiles: proxies } = await post(`connections/${user.id}/proxies`, {
       schemas: ['HR', 'SALES'],
     });
-    const { profile: reader } = await post(users, {
-      username: 'READER',
+    const { profile: writer } = await post(users, {
+      username: 'WRITER',
+      readOnly: false,
       savePassword: true,
       password: 'stored',
     });
-    const accounts = [user, ...proxies, reader];
+    const accounts = [user, ...proxies, writer];
     const calls = [];
     let rejectProxy = false;
     for (const profile of accounts) {
@@ -402,16 +403,53 @@ test('database toggle connects all users and proxies in place', async ({
       [user.id, { password: 'temporary', savePassword: false }],
       [proxies[0].id, { password: 'temporary' }],
       [proxies[1].id, { password: 'temporary' }],
-      [reader.id, {}],
+      [writer.id, {}],
     ]);
     await expect(page.locator('.worksheet-binding')).toContainText('Demo');
     await group.locator('.database-group-toggle').click();
     await expect(group.locator('.live-dot')).toHaveCount(4);
     await expectAlignedAccounts(group);
     await expect(page.locator('.toast-message')).toContainText('4 z 4');
+    const shields = group.getByRole('img', { name: 'Pouze pro čtení' });
+    await expect(shields).toHaveCount(3);
+    await expect(
+      group.locator('.proxy-connections .account-readonly'),
+    ).toHaveCount(2);
+    const rows = group.locator('.connection-item');
+    const plain = rows.filter({ hasText: 'WRITER' });
+    await expect(plain.locator('.account-readonly')).toHaveCount(0);
+    for (const theme of ['dark', 'light']) {
+      if (theme === 'light') await page.locator('.theme-toggle').click();
+      const color = await shields
+        .first()
+        .evaluate((el) => getComputedStyle(el).color);
+      await expect(plain.locator('.connection-label')).not.toHaveCSS(
+        'color',
+        color,
+      );
+      const readOnly = group.locator('.connection-item:has(.account-readonly)');
+      await expect(readOnly).toHaveCount(3);
+      for (const row of await readOnly.all()) {
+        await expect(row.locator('.connection-label')).toHaveCSS(
+          'color',
+          color,
+        );
+        const dot = await row.locator('.live-dot').boundingBox();
+        const icon = await row.locator('.account-readonly').boundingBox();
+        const toggle = await row.locator('.account-disconnect').boundingBox();
+        expect(dot.x + dot.width).toBeLessThanOrEqual(icon.x);
+        expect(icon.x + icon.width).toBeLessThanOrEqual(toggle.x);
+      }
+      await group.screenshot({
+        path: 'test-results/readonly-' + theme + '.png',
+      });
+    }
     await disconnect.click();
     await expect(connect).toBeEnabled();
     await expect(group.locator('.live-dot')).toHaveCount(0);
+    await expect(
+      group.locator('.account-readonly + .account-connect'),
+    ).toHaveCount(3);
     rejectProxy = true;
     await connectAll();
     await expect(group.locator('.live-dot')).toHaveCount(3);

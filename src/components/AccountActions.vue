@@ -14,6 +14,25 @@ defineEmits(['connect', 'disconnect', 'edit', 'remove', 'add-proxies']);
 </script>
 <template>
   <div class="hierarchy-actions">
+    <span
+      v-if="account.readOnly"
+      class="account-readonly"
+      role="img"
+      :aria-label="t('connection.readOnly')"
+      :title="t('connection.readOnly')"
+    >
+      <Icon
+        name="ShieldCheck"
+        :size="14"
+      />
+    </span>
+    <ConnectionToggle
+      :name="account.name"
+      :connected="connected"
+      :disabled="!!connecting"
+      @connect="$emit('connect', account)"
+      @disconnect="$emit('disconnect', account.id)"
+    />
     <button
       v-if="manage && account.type === 'oracle' && !account.parentUserId"
       class="icon-button"
@@ -25,13 +44,6 @@ defineEmits(['connect', 'disconnect', 'edit', 'remove', 'add-proxies']);
         :size="13"
       />
     </button>
-    <ConnectionToggle
-      :name="account.name"
-      :connected="connected"
-      :disabled="!!connecting"
-      @connect="$emit('connect', account)"
-      @disconnect="$emit('disconnect', account.id)"
-    />
     <button
       class="icon-button"
       :title="t('connections.editNamed', { name: account.name })"
