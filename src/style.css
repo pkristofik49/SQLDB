@@ -1160,27 +1160,38 @@ h1 {
 }
 .syntax-keyword {
   color: var(--sql-keyword);
-  font-weight: 600;
-}
-.syntax-type {
-  color: var(--sql-type);
-}
-.syntax-comment {
-  color: var(--sql-comment);
-  font-style: italic;
-}
-.syntax-string {
-  color: var(--sql-string);
-}
-.syntax-number {
-  color: var(--sql-number);
-}
-.syntax-operator {
-  color: var(--sql-operator, inherit);
+  font-weight: var(--sql-keyword-weight);
+  font-style: var(--sql-keyword-style);
 }
 .syntax-function {
   color: var(--sql-function);
-  font-weight: 500;
+  font-weight: var(--sql-function-weight);
+  font-style: var(--sql-function-style);
+}
+.syntax-type {
+  color: var(--sql-type);
+  font-weight: var(--sql-type-weight);
+  font-style: var(--sql-type-style);
+}
+.syntax-string {
+  color: var(--sql-string);
+  font-weight: var(--sql-string-weight);
+  font-style: var(--sql-string-style);
+}
+.syntax-number {
+  color: var(--sql-number);
+  font-weight: var(--sql-number-weight);
+  font-style: var(--sql-number-style);
+}
+.syntax-comment {
+  color: var(--sql-comment);
+  font-weight: var(--sql-comment-weight);
+  font-style: var(--sql-comment-style);
+}
+.syntax-operator {
+  color: var(--sql-operator);
+  font-weight: var(--sql-operator-weight);
+  font-style: var(--sql-operator-style);
 }
 .editor-cursor {
   position: absolute;

@@ -149,7 +149,7 @@
   color: var(--green);
 }
 .target strong {
-  color: var(--sql-keyword);
+  color: var(--readonly-color);
 }
 .compare-field {
   display: grid;
@@ -355,7 +355,7 @@
   background: var(--empty-line, #8882);
 }
 .diff-code .focus {
-  box-shadow: inset 0 1px var(--sql-keyword);
+  box-shadow: inset 0 1px var(--green);
 }
 .diff-code mark {
   color: inherit;
@@ -369,7 +369,7 @@
   background: color-mix(in srgb, var(--green) 16%, transparent);
 }
 .diff-elision {
-  background: color-mix(in srgb, var(--sql-text) 8%, var(--sql-background));
+  background: color-mix(in srgb, var(--muted) 8%, var(--sql-background));
   color: var(--sql-gutter);
   text-align: left;
   padding-left: 1em;

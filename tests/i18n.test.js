@@ -7,6 +7,7 @@ import { objectKinds, buildObjectTree } from '../src/explorer.js';
 import {
   colorFields,
   colorGroups,
+  syntaxFields,
   typography,
   validAttribute,
 } from '../shared/themes.js';
@@ -16,6 +17,7 @@ test('all theme colors are editable, valid and translated', () => {
     ...Object.keys(colorGroups),
     ...Object.keys(colorFields),
     ...Object.keys(typography),
+    ...Object.keys(syntaxFields),
   ]) {
     assert.ok(messages.cs['display.' + key], key);
     assert.ok(messages.en['display.' + key], key);

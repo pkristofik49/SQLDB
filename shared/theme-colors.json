@@ -318,17 +318,10 @@
   "sql": {
     "sql-editor-background": ["#111a15", "#fbfdfb"],
     "sql-background": ["#111a15", "#f5f7f6"],
-    "sql-text": ["#e3eaf2", "#222b38"],
     "sql-gutter": ["#698775", "#617767"],
     "sql-caret": ["#c5ecd0", "#1e472a"],
     "sql-selection": ["#8fcaa335", "#3e5f4935"],
-    "sql-keyword": ["#cb9cff", "#183fc4"],
-    "sql-function": ["#ffd166", "#984100"],
-    "sql-type": ["#46e1d0", "#006d65"],
-    "sql-string": ["#ace582", "#a51f49"],
-    "sql-number": ["#ff9a80", "#7728ac"],
-    "sql-comment": ["#91a69f", "#52695e"],
-    "sql-operator": ["#e3eaf2", "#222b38"],
+    "sql-current-line": ["#111a1500", "#fbfdfb00"],
     "mark-ok": ["#22b667", "#22b667"],
     "mark-error": ["#ef4848", "#ef4848"]
   },

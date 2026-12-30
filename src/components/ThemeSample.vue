@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { themeStyles } from '../appearance';
 import { t } from '../preferences';
 import Icon from './AppIcon.vue';
+import SqlCode from './SqlCode.vue';
 
 const props = defineProps({ draft: Object });
 const style = computed(() => ({
@@ -43,8 +44,11 @@ const style = computed(() => ({
         <span>{{ t('display.preview') }}</span>
       </div>
       <div class="sample-source">
-        <div><i>1</i><b>SELECT</b> id, <em>'SQLDB'</em>, <u>42</u></div>
-        <div><i>2</i><b>FROM</b> orders; <small>-- SQL</small></div>
+        <div>
+          <i>1</i
+          ><SqlCode sql="SELECT id, UPPER('SQLDB'), CAST(42 AS NUMBER)" />
+        </div>
+        <div><i>2</i><SqlCode sql="FROM orders; -- SQL" /></div>
       </div>
     </div>
   </div>
@@ -99,28 +103,16 @@ const style = computed(() => ({
   color: var(--sql-text);
   background: var(--sql-editor-background);
   padding: 6px 10px;
-  overflow: hidden;
+  overflow: auto;
   white-space: nowrap;
+}
+.sample-source code {
+  font: inherit;
 }
 i {
   font-style: normal;
   color: var(--sql-gutter);
   margin-right: 1em;
-}
-b {
-  color: var(--sql-keyword);
-}
-em {
-  color: var(--sql-string);
-  font-style: normal;
-}
-u {
-  text-decoration: none;
-  color: var(--sql-number);
-}
-small {
-  color: var(--sql-comment);
-  font-size: inherit;
 }
 @media (max-width: 600px), (max-height: 620px) {
   .sample-tree,

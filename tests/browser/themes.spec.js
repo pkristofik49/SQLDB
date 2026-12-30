@@ -6,7 +6,7 @@ async function open(page) {
     .getByRole('button', { name: 'Nastavení', exact: true })
     .click();
   const dialog = page.locator('.app-settings');
-  await dialog.getByRole('button', { name: 'Zobrazení' }).click();
+  await dialog.getByRole('button', { name: 'Zobrazení', exact: true }).click();
   return dialog;
 }
 
@@ -17,7 +17,7 @@ test('custom theme, syntax, fonts, reload, rename and delete', async ({
   const picker = page.getByRole('combobox', { name: 'Motiv rozhraní' });
   const root = page.locator('html');
   const code = page.locator('.code-input');
-  const keyword = page.locator('.code-highlight .syntax-keyword').first();
+  const editor = page.locator('.editor-body');
   const group = page.getByLabel('Skupina vlastností');
   const save = page.getByRole('button', { name: 'Uložit a použít' });
   let id;
@@ -44,10 +44,12 @@ test('custom theme, syntax, fonts, reload, rename and delete', async ({
       '32.4px',
     );
     await dialog.getByRole('searchbox').fill('klíčová');
-    await dialog.locator('#field-sql-keyword').fill('invalid');
+    await expect(dialog.locator('#field-sql-keyword')).toHaveCount(0);
+    await dialog.getByRole('searchbox').fill('Pozadí editoru');
+    await dialog.locator('#field-sql-editor-background').fill('invalid');
     await expect(save).toBeDisabled();
-    await dialog.locator('#field-sql-keyword').fill('#ea7788');
-    await expect(keyword).toHaveCSS('color', 'rgb(234, 119, 136)');
+    await dialog.locator('#field-sql-editor-background').fill('#010203');
+    await expect(editor).toHaveCSS('background-color', 'rgb(1, 2, 3)');
     await save.click();
     await expect(dialog.getByRole('status')).toBeVisible();
     id = await picker.inputValue();
@@ -58,7 +60,7 @@ test('custom theme, syntax, fonts, reload, rename and delete', async ({
     await page.reload();
     await expect(picker).toHaveValue(id);
     await expect(code).toHaveValue('SELECT 1;\nSELECT 2;');
-    await expect(keyword).toHaveCSS('color', 'rgb(234, 119, 136)');
+    await expect(editor).toHaveCSS('background-color', 'rgb(1, 2, 3)');
     await picker.selectOption('light');
     await expect(code).toHaveCSS('font-size', '14px');
     await expect(root).toHaveAttribute('data-theme', 'light');
@@ -66,9 +68,9 @@ test('custom theme, syntax, fonts, reload, rename and delete', async ({
     await expect(code).toHaveCSS('font-size', '18px');
     const syntax = page.locator('.syntax-control select');
     await syntax.selectOption('navigator');
-    await expect(keyword).toHaveCSS('color', 'rgb(0, 0, 255)');
+    await expect(editor).toHaveCSS('background-color', 'rgb(1, 2, 3)');
     await syntax.selectOption('auto');
-    await expect(keyword).toHaveCSS('color', 'rgb(234, 119, 136)');
+    await expect(editor).toHaveCSS('background-color', 'rgb(1, 2, 3)');
     await open(page);
     await dialog.getByLabel('Název motivu').fill(name + ' 2');
     await save.click();

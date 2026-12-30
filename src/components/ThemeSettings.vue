@@ -1,26 +1,31 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { api } from '../api';
-import { t, messageText, syntaxTheme } from '../preferences';
-import {
-  themes,
-  selectedTheme,
-  applyThemes,
-  themeName,
-  activeTheme,
-  loadThemes,
-  preview,
-  themeError,
-} from '../appearance';
+import { t, messageText } from '../preferences';
+import { themeLibrary, syntaxLibrary, activeTheme } from '../appearance';
 import {
   colorGroups,
   defaultValue,
   typography,
-  validAttribute,
+  syntaxFields,
 } from '../../shared/themes';
 import Icon from './AppIcon.vue';
 import ThemeSample from './ThemeSample.vue';
 
+const props = defineProps({ syntax: Boolean });
+const library = props.syntax ? syntaxLibrary : themeLibrary;
+const {
+  list: themes,
+  selected: selectedTheme,
+  apply: applyThemes,
+  name: themeName,
+  active,
+  load: loadThemes,
+  preview,
+  error: themeError,
+  valid: validAttribute,
+} = library;
+const label = (key) => t(`${props.syntax ? 'palette' : 'display'}.${key}`);
 const emit = defineEmits(['close']);
 const saving = defineModel('saving', { type: Boolean });
 const draft = ref(null);
@@ -55,6 +60,7 @@ const invalid = computed(() =>
   ),
 );
 const shown = computed(() => {
+  if (props.syntax) return Object.keys(syntaxFields);
   const text = filter.value.trim().toLocaleLowerCase();
   if (!text) return Object.keys(groups[group.value]);
   return Object.values(groups)
@@ -79,12 +85,12 @@ function edit(item) {
   draft.value = { ...item, values: { ...item.values } };
   preview.value = draft.value;
 }
-edit(activeTheme.value);
+edit(active.value);
 onBeforeUnmount(() => {
   preview.value = null;
 });
 function canLeave() {
-  return !dirty.value || confirm(t('display.discard'));
+  return !dirty.value || confirm(label('discard'));
 }
 defineExpose({ canLeave });
 
@@ -120,6 +126,17 @@ function color(key) {
   const v = value(key);
   return validAttribute(key, v) ? v : defaultValue(draft.value.base, key);
 }
+function setPicker(key, rgb) {
+  const alpha = color(key).slice(7);
+  set(key, rgb + (alpha === '00' ? '' : alpha));
+}
+function resetField(key) {
+  delete draft.value.values[key];
+  if (props.syntax) {
+    delete draft.value.values[key + '-bold'];
+    delete draft.value.values[key + '-italic'];
+  }
+}
 function hex(key, raw) {
   let text = raw.trim().toLowerCase();
   if (!text.startsWith('#')) text = '#' + text;
@@ -127,11 +144,19 @@ function hex(key, raw) {
 }
 async function retry() {
   await loadThemes();
-  if (!themeError.value) edit(activeTheme.value);
+  if (!themeError.value) edit(active.value);
 }
 async function save(remove = false) {
   const item = draft.value;
-  if (remove && !confirm(t('display.remove', { name: item.name }))) return;
+  if (
+    remove &&
+    !confirm(
+      t(props.syntax ? 'palette.remove' : 'display.remove', {
+        name: item.name,
+      }),
+    )
+  )
+    return;
   if (!dirty.value && !remove) {
     selectedTheme.value = item.id;
     emit('close');
@@ -140,7 +165,7 @@ async function save(remove = false) {
   saving.value = true;
   error.value = '';
   try {
-    const path = '/themes' + (item.id ? '/' + item.id : '');
+    const path = library.path + (item.id ? '/' + item.id : '');
     const result = await api(path, {
       method: remove ? 'DELETE' : item.id ? 'PUT' : 'POST',
       body: remove ? undefined : item,
@@ -150,7 +175,7 @@ async function save(remove = false) {
         ? selectedTheme.value
         : result.id;
     applyThemes(result.themes, id);
-    edit(activeTheme.value);
+    edit(active.value);
     saved.value = !remove;
   } catch (e) {
     error.value = e.message;
@@ -162,7 +187,7 @@ async function save(remove = false) {
 
 <template>
   <div class="theme-settings">
-    <h3>{{ t('display.title') }}</h3>
+    <h3>{{ label('title') }}</h3>
     <template v-if="themeError">
       <p role="alert">{{ messageText(themeError) }}</p>
       <button
@@ -177,7 +202,7 @@ async function save(remove = false) {
         <div class="theme-line">
           <select
             :value="draft.id"
-            :aria-label="t('display.edit')"
+            :aria-label="label('edit')"
             @change="select($event.target)"
           >
             <option
@@ -208,8 +233,8 @@ async function save(remove = false) {
           <button
             v-if="custom && draft.id"
             class="icon-button danger-hover"
-            :title="t('display.delete')"
-            :aria-label="t('display.delete')"
+            :title="label('delete')"
+            :aria-label="label('delete')"
             @click="save(true)"
           >
             <Icon
@@ -223,7 +248,7 @@ async function save(remove = false) {
           class="variant"
         >
           <label
-            >{{ t('display.name') }}
+            >{{ label('name') }}
             <input
               ref="nameInput"
               v-model="draft.name"
@@ -232,15 +257,24 @@ async function save(remove = false) {
             />
           </label>
           <label
-            >{{ t('display.base') }}
+            >{{ label('base') }}
             <select v-model="draft.base">
-              <option value="light">{{ t('settings.light') }}</option>
-              <option value="dark">{{ t('settings.dark') }}</option>
+              <option
+                v-for="base in library.presets"
+                :key="base.id"
+                :value="base.id"
+              >
+                {{ themeName(base) }}
+              </option>
             </select>
           </label>
         </div>
-        <ThemeSample :draft="draft" />
-        <div class="theme-line filters">
+        <ThemeSample :draft="syntax ? activeTheme : draft" />
+        <p v-if="syntax">{{ t('palette.contrast') }}</p>
+        <div
+          v-else
+          class="theme-line filters"
+        >
           <select
             v-model="group"
             :aria-label="t('display.group')"
@@ -267,16 +301,10 @@ async function save(remove = false) {
             />
           </label>
         </div>
-        <p
-          v-if="
-            syntaxTheme !== 'auto' && shown.some((k) => k.startsWith('sql-'))
-          "
-        >
-          {{ t('display.manual') }}
-        </p>
         <div
           ref="fields"
           class="theme-fields"
+          :class="{ 'palette-fields': syntax }"
         >
           <p v-if="!shown.length">{{ t('display.noMatch') }}</p>
           <div
@@ -305,14 +333,29 @@ async function save(remove = false) {
               </option>
             </select>
             <div
-              v-else
+              v-if="syntax"
+              class="font-options"
+            >
+              <button
+                v-for="attr in ['bold', 'italic']"
+                :key="attr"
+                :aria-pressed="value(key + '-' + attr)"
+                :aria-label="title(key) + ' · ' + label(attr)"
+                :title="label(attr)"
+                @click="set(key + '-' + attr, !value(key + '-' + attr))"
+              >
+                <b v-if="attr === 'bold'">B</b><i v-else>I</i>
+              </button>
+            </div>
+            <div
+              v-if="!typography[key]"
               class="color-pair"
             >
               <input
                 type="color"
                 :value="color(key).slice(0, 7)"
                 :aria-label="t('display.color', { label: title(key) })"
-                @input="set(key, $event.target.value + color(key).slice(7))"
+                @input="setPicker(key, $event.target.value)"
               />
               <input
                 :id="'field-' + key"
@@ -327,10 +370,14 @@ async function save(remove = false) {
             </div>
             <button
               class="icon-button"
-              :disabled="!(key in draft.values)"
+              :disabled="
+                ![key, key + '-bold', key + '-italic'].some(
+                  (k) => k in draft.values,
+                )
+              "
               :aria-label="t('display.undo', { label: title(key) })"
               :title="t('display.reset')"
-              @click="delete draft.values[key]"
+              @click="resetField(key)"
             >
               <Icon
                 name="Undo2"
@@ -354,7 +401,7 @@ async function save(remove = false) {
         v-else-if="saved"
         role="status"
       >
-        {{ t('display.saved') }}
+        {{ label('saved') }}
       </p>
       <footer>
         <button
@@ -388,7 +435,7 @@ async function save(remove = false) {
             name="Check"
             :size="16"
           />
-          {{ t(dirty ? 'display.save' : 'display.apply') }}
+          {{ dirty ? t('display.save') : label('apply') }}
         </button>
       </footer>
     </template>

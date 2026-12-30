@@ -24,3 +24,4 @@ import './workspace.css';
 import './connections.css';
 import './splitters.css';
 import './definition-settings.css';
+import './grid.css';

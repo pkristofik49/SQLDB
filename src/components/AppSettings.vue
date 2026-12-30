@@ -1,7 +1,8 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue';
 import ThemeSettings from './ThemeSettings.vue';
-import { themeStyles } from '../appearance';
+import { themeStyles, syntaxLibrary, paletteName } from '../appearance';
+import GridSettings from './GridSettings.vue';
 import { builtins } from '../../shared/themes';
 import { t, theme, messageText } from '../preferences';
 import { api } from '../api';
@@ -35,14 +36,17 @@ const sections = [
       },
     ],
   },
+  { title: 'grid.title', icon: 'Table2' },
 ];
 const dialog = ref(null);
 const section = ref(sections[0]);
+const syntax = ref(false);
+const grid = computed(() => section.value.title === 'grid.title');
 const display = computed(() => section.value.title === 'display.title');
 const editor = ref(null);
 // Keep the controls legible even while previewing low-contrast colors.
 const controls = computed(() => {
-  if (!display.value) return null;
+  if (!display.value && !syntax.value) return null;
   const base = builtins.find((item) => item.id === theme.value);
   const vars = themeStyles(base);
   return {
@@ -65,9 +69,11 @@ function close() {
 async function select(item) {
   if (
     editor.value &&
-    (item.title === section.value.title || !editor.value.canLeave())
+    ((!syntax.value && item.title === section.value.title) ||
+      !editor.value.canLeave())
   )
     return;
+  syntax.value = false;
   section.value = item;
   saveError.value = '';
   await nextTick();
@@ -95,7 +101,7 @@ async function save(key, input) {
   <dialog
     ref="dialog"
     class="modal app-settings"
-    :class="{ 'display-settings': display }"
+    :class="{ 'display-settings': display || syntax || grid }"
     :style="controls"
     aria-labelledby="app-settings-title"
     @cancel.prevent="close"
@@ -136,8 +142,17 @@ async function save(key, input) {
         </button>
       </nav>
       <ThemeSettings
-        v-if="display"
+        v-if="display || syntax"
+        :key="section.title"
+        :syntax="syntax"
         ref="editor"
+        v-model:saving="saving"
+        @close="emit('close')"
+      />
+      <GridSettings
+        v-else-if="grid && settings && !loadError"
+        ref="editor"
+        v-model="settings"
         v-model:saving="saving"
         @close="emit('close')"
       />
@@ -159,6 +174,23 @@ async function save(key, input) {
           {{ t('activity.loading') }}
         </p>
         <template v-else>
+          <button
+            v-if="section.title === 'editor.title'"
+            class="syntax-settings"
+            :disabled="saving"
+            @click="syntax = true"
+          >
+            <Icon
+              name="Palette"
+              :size="17"
+            />
+            {{ t('settings.syntax') }}
+            <span>{{ paletteName(syntaxLibrary.active.value) }}</span>
+            <Icon
+              name="ChevronRight"
+              :size="15"
+            />
+          </button>
           <div
             v-for="option in section.options"
             :key="option.key"
@@ -194,7 +226,7 @@ async function save(key, input) {
       </section>
     </div>
     <footer
-      v-if="!display"
+      v-if="!display && !syntax && !(grid && settings && !loadError)"
       class="modal-footer"
     >
       <p
@@ -223,20 +255,41 @@ async function save(key, input) {
   width: 1040px;
   max-height: 94dvh;
 }
+.syntax-settings {
+  display: flex;
+  width: 100%;
+  margin-bottom: 18px;
+  color: var(--green);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.875rem;
+  padding: 10px;
+  text-align: left;
+}
+.syntax-settings span {
+  margin-left: auto;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 35%;
+}
 .display-settings .settings-body {
   grid-template-columns: minmax(140px, 21%) minmax(0, 1fr);
   min-height: 0;
 }
 @media (max-width: 700px) {
-  .display-settings .settings-body {
+  .app-settings .settings-body {
     grid-template-columns: minmax(0, 1fr);
   }
-  .display-settings nav {
-    display: flex;
+  .app-settings nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     padding: 4px;
     border-bottom: 1px solid var(--line);
   }
-  .display-settings nav button {
+  .app-settings nav button {
     justify-content: center;
     font-size: 0.75rem;
   }

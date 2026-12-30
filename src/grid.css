@@ -1,0 +1,51 @@
+/* Keep the original per-view defaults until the user sets a common layout. */
+.grid-configured
+  :is(.result-table, .activity-history-list table, .ut-grid table) {
+  font-size: var(--grid-font);
+}
+.grid-configured
+  :is(.result-table, .activity-history-list table, .ut-grid table)
+  :is(th, td) {
+  border-bottom-width: var(--grid-row);
+  font-size: var(--grid-font);
+}
+.grid-configured
+  :is(.result-table, .activity-history-list table, .ut-grid table)
+  :is(th, td):not(:last-child) {
+  border-right-width: var(--grid-column);
+  border-right-style: solid;
+}
+.grid-configured :is(.activity-history-list, .ut-grid) :is(td, th) {
+  border-right-color: var(--line);
+}
+.grid-configured
+  :is(.result-table, .activity-history-list table, .ut-grid table)
+  th:not(.session-check, .compare-check) {
+  padding: 0 var(--cell-x);
+  height: var(--grid-height);
+}
+.grid-configured
+  :is(.result-table, .activity-history-list table, .ut-grid table)
+  tr:not(.session-group)
+  td:not(.empty-table, .session-check, .compare-check) {
+  padding: var(--cell-y) var(--cell-x);
+  line-height: var(--grid-leading);
+}
+.grid-configured .result-table :is(th, td) > button {
+  font-size: var(--grid-font);
+}
+.grid-configured
+  :is(.data-grid, .grid-sample)
+  .result-table
+  td:not(.row-index) {
+  max-width: var(--grid-max);
+}
+.grid-configured .result-table .numeric-cell {
+  text-align: var(--grid-number);
+}
+.grid-configured
+  :is(.result-table, .activity-history-list table, .ut-grid table)
+  tbody
+  tr:nth-child(even):not(:hover, .chosen, .selected, .checked) {
+  background: var(--grid-stripe);
+}

@@ -10,5 +10,8 @@ const html = computed(() => highlightSql(props.sql, props.databaseType));
 </script>
 
 <template>
-  <code v-html="html"></code>
+  <code
+    class="sql-code"
+    v-html="html"
+  ></code>
 </template>

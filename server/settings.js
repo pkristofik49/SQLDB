@@ -1,9 +1,11 @@
 import { translate } from '../shared/i18n.js';
+import { validGrid } from '../shared/grid.js';
 
 const defaults = {
   example: false,
   showLineNumbers: true,
   autoConnectOnRun: false,
+  grid: null,
 };
 
 export function createSettings(db) {
@@ -30,7 +32,9 @@ export function createSettings(db) {
   function saveSetting(name, value) {
     if (
       !Object.hasOwn(defaults, name) ||
-      typeof value !== typeof defaults[name]
+      (name === 'grid'
+        ? value !== null && !validGrid(value)
+        : typeof value !== typeof defaults[name])
     )
       throw new Error(translate('cs', 'settings.invalid'));
     upsert.run(name, JSON.stringify(value));

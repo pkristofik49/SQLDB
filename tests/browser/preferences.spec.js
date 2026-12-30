@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 
-test('SQL Navigator palette follows the caret and survives reload', async ({
+test('SQL Navigator uses the app background and survives reload', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1320, height: 1040 });
@@ -19,19 +19,19 @@ test('SQL Navigator palette follows the caret and survives reload', async ({
     'END DEBUG;',
   ].join('\n');
   await input.fill(sql);
+  await page.locator('.theme-picker select').selectOption('light');
   await menu.selectOption({ label: 'SQL Navigator' });
   await input.press('Control+Home');
   await input.press('ArrowDown');
-  await expect(code).toHaveCSS('background-position-y', '39px');
+  await expect(code).toHaveCSS('background-image', 'none');
   await expect(page.locator('.editor-body')).toHaveCSS(
     'background-color',
-    'rgb(255, 255, 255)',
+    'rgb(251, 253, 251)',
   );
   const colors = {
     keyword: '0, 0, 255',
     function: '0, 0, 0',
     type: '160, 0, 160',
-    operator: '255, 0, 0',
     comment: '0, 128, 0',
     string: '0, 128, 128',
   };
@@ -53,7 +53,12 @@ test('SQL Navigator palette follows the caret and survives reload', async ({
   await expect(input).toHaveValue(sql);
   await input.fill(Array(50).fill('SELECT 1;').join('\n'));
   await input.press('Control+End');
-  await expect(code).toHaveCSS('background-position-y', '1047px');
+  await expect(code).toHaveCSS('background-image', 'none');
+  await expect(page.locator('.editor-body')).toHaveCSS(
+    'background-color',
+    'rgb(17, 26, 21)',
+  );
+  await expect(code).toHaveCSS('color', 'rgb(255, 255, 255)');
   await expect
     .poll(() => code.evaluate((el) => el.scrollTop))
     .toBeGreaterThan(0);
@@ -90,28 +95,36 @@ test('SQL palette is independent of the app theme', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const light = await palette();
   expect(light.keyword).not.toBe(dark.keyword);
-  expect(light.background).not.toBe(dark.background);
+  expect(light.background).toBe(dark.background);
+  expect(light.caret).toBe(dark.caret);
+  expect(light.gutter).toBe(dark.gutter);
   await toggle.click();
-  expect(await palette()).toEqual(light);
+  const lightApp = await palette();
+  expect(lightApp.background).not.toBe(light.background);
   await menu.selectOption('dark');
-  expect(await palette()).toEqual(dark);
+  const mixed = await palette();
+  expect(mixed.background).toBe(lightApp.background);
+  expect(mixed.keyword).not.toBe(lightApp.keyword);
   await expect(editor).toHaveValue(sql);
   await page.reload();
   await expect(menu).toHaveValue('dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(editor).toHaveValue(sql);
-  expect(await palette()).toEqual(dark);
+  expect(await palette()).toEqual(mixed);
   await page.getByRole('button', { name: 'customers', exact: true }).click();
   await expect(page.locator('.structure-table')).toBeVisible();
   await page.getByRole('button', { name: 'Definice', exact: true }).click();
   const definition = page.locator('.definition-view .syntax-keyword').first();
-  await expect(definition).toHaveCSS('color', dark.keyword);
+  const sourceColor = await definition.evaluate(
+    (el) => getComputedStyle(el).color,
+  );
+  expect(sourceColor).not.toBe(dark.keyword);
   await expect(
     page.locator('.query-activity-sql .syntax-keyword').first(),
-  ).toHaveCSS('color', dark.keyword);
+  ).toHaveCSS('color', sourceColor);
   await page.screenshot({ path: 'test-results/light-with-dark-sql.png' });
   await menu.selectOption('auto');
-  await expect(definition).toHaveCSS('color', light.keyword);
+  await expect(definition).toHaveCSS('color', lightApp.keyword);
   await toggle.click();
   await expect(definition).toHaveCSS('color', dark.keyword);
 });

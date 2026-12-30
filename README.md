@@ -477,15 +477,24 @@ Slunce a měsíc rychle přepínají vestavěné motivy. Volba jazyka a motivu p
 pro tento prohlížeč (`sqldb-locale`, `sqldb-theme-id`, `sqldb-theme`). Kopie
 motivů v `sqldb-theme-cache` umožňuje přepínání i offline.
 
-V nabídce **Zvýraznění syntaxe SQL** s ikonou palety můžete vybrat **Výchozí
-světlé** nebo **Výchozí tmavé** nezávisle na vzhledu aplikace. Barvy včetně
-pozadí se změní v SQL editoru, definicích i aktivitě databáze. Volba **Podle
-režimu** používá barvy SQL z aktivního motivu. Výběr se ukládá do
-`sqldb-syntax-theme`.
+V části **SQL editor → Zvýraznění syntaxe SQL** lze upravit světlou a tmavou
+paletu i **SQL Navigator**. U každé kategorie textu lze zvolit barvu, tučné
+písmo a kurzívu. **Nová varianta** vytvoří vlastní paletu. V horní liště ji
+vyberete nezávisle na motivu. Volba **Podle režimu** přepíná mezi světlou a
+tmavou paletou podle základu motivu. Palety se ukládají do SQLite tabulky
+`syntax_palettes`. V prohlížeči zůstává výběr `sqldb-syntax-theme` a kopie palet
+pro offline použití `sqldb-syntax-cache`.
 
-Paleta **SQL Navigator** používá bílé pozadí, modrá klíčová slova, fialové
-datové typy, zelené komentáře a červenou interpunkci. Řádek s kurzorem v SQL
-editoru je světle zelený.
+Pozadí editoru, aktivního řádku, výběru a zdrojového kódu se nastavuje pouze v
+části **Zobrazení**. SQLDB upraví málo kontrastní odstíny při vykreslení pro
+konkrétní pozadí. Uložené barvy palety zůstávají stejné.
+
+V části **Tabulkové zobrazení** nastavíte odsazení buněk, výšku záhlaví,
+velikost písma, řádkování, mřížku a střídání barev řádků. Pro výsledky dotazů
+lze omezit šířku buňky a zarovnat čísla vpravo. Nastavení si ověřte v náhledu a
+potvrďte tlačítkem **Uložit a použít**. Volby se ukládají v SQLite do
+`app_settings` pod klíčem `grid`. Obnova výchozích hodnot vrátí původní
+rozložení jednotlivých tabulek.
 
 Texty aplikace jsou v samostatných souborech **`shared/locales/cs.json`** a
 **`shared/locales/en.json`** se shodnými klíči. Překlady podporují parametry

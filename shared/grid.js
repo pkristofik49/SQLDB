@@ -1,0 +1,59 @@
+export const gridFields = {
+  paddingX: { initial: 8, min: 0, max: 32 },
+  paddingY: { initial: 5, min: 0, max: 24 },
+  headerHeight: { initial: 32, min: 18, max: 72 },
+  maxWidth: { initial: 430, min: 80, max: 3000 },
+  fontSize: { initial: 12, min: 10, max: 24 },
+  lineHeight: { initial: 1.6, min: 1, max: 2.5, step: 0.1 },
+};
+export const gridFlags = {
+  rows: true,
+  columns: true,
+  striped: true,
+  numericRight: false,
+};
+export const defaultGrid = {
+  ...Object.fromEntries(
+    Object.entries(gridFields).map(([key, { initial }]) => [key, initial]),
+  ),
+  ...gridFlags,
+};
+
+export function validGrid(value) {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).length !== Object.keys(defaultGrid).length
+  )
+    return false;
+  return Object.keys(defaultGrid).every((key) => {
+    const v = value[key];
+    if (Object.hasOwn(gridFlags, key)) return typeof v === 'boolean';
+    const { min, max, step = 1 } = gridFields[key];
+    return (
+      Number.isFinite(v) &&
+      v >= min &&
+      v <= max &&
+      Number.isInteger(v * (step === 1 ? 1 : 10))
+    );
+  });
+}
+
+export function gridStyles(grid) {
+  if (!validGrid(grid)) return {};
+  return {
+    '--cell-x': grid.paddingX + 'px',
+    '--cell-y': grid.paddingY + 'px',
+    '--grid-height': grid.headerHeight + 'px',
+    '--grid-max': grid.maxWidth + 'px',
+    '--grid-font': grid.fontSize + 'px',
+    '--grid-leading': grid.lineHeight,
+    '--grid-row': grid.rows ? '1px' : '0px',
+    '--grid-column': grid.columns ? '1px' : '0px',
+    '--grid-stripe': grid.striped
+      ? 'var(--theme-surface-172019)'
+      : 'transparent',
+    '--grid-number': grid.numericRight ? 'right' : 'left',
+  };
+}

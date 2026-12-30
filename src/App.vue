@@ -6,6 +6,8 @@ import {
   activeTheme,
   loadThemes,
   themeName,
+  syntaxPalettes,
+  paletteName,
 } from './appearance';
 import {
   ref,
@@ -43,6 +45,7 @@ import DefinitionSettings from './components/DefinitionSettings.vue';
 import { useDefinitionSettings } from './definition-settings';
 import TableObjects from './components/TableObjects.vue';
 import { api } from './api';
+import { gridStyles } from '../shared/grid';
 import { connectionTarget, worksheetConnection } from './workspace';
 import { useWorkspaceTabs } from './workspace-tabs';
 import WorkspaceTabs from './components/WorkspaceTabs.vue';
@@ -1298,7 +1301,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app-shell">
+  <div
+    class="app-shell"
+    :class="{ 'grid-configured': !!settings?.grid }"
+    :style="gridStyles(settings?.grid)"
+  >
     <nav
       class="activity-bar"
       :aria-label="t('nav.main')"
@@ -1734,10 +1741,12 @@ onBeforeUnmount(() => {
                 :aria-label="t('settings.syntax')"
               >
                 <option value="auto">{{ t('settings.syntaxAuto') }}</option>
-                <option value="light">{{ t('settings.syntaxLight') }}</option>
-                <option value="dark">{{ t('settings.syntaxDark') }}</option>
-                <option value="navigator">
-                  {{ t('settings.syntaxNavigator') }}
+                <option
+                  v-for="palette in syntaxPalettes"
+                  :key="palette.id"
+                  :value="palette.id"
+                >
+                  {{ paletteName(palette) }}
                 </option>
               </select>
             </label>

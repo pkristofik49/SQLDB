@@ -9,6 +9,7 @@ import { seedDemo } from '../server/demo.js';
 import { createSessions } from '../server/sessions.js';
 import { createApp } from '../server/app.js';
 import { toCsv, tableQuery } from '../src/utils.js';
+import { defaultGrid } from '../shared/grid.js';
 
 let directory, store, sessions, server, base, sessionId;
 async function request(path, method = 'GET', body) {
@@ -52,14 +53,15 @@ test('themes persist and only accept supported attributes', async () => {
     original.map((i) => i.id),
     ['dark', 'light'],
   );
-  const values = { codeSize: 18, 'sql-text': '#112233', lineHeight: 1.6 };
+  const values = { codeSize: 18, 'sql-background': '#112233', lineHeight: 1.6 };
   const input = { name: 'Ocean', base: 'light', values };
   for (const bad of [
     { name: ' ' },
     { name: 'Light mode' },
     { base: 'unknown' },
     { values: { codeSize: -1 } },
-    { values: { 'sql-text': 'url(foo)' } },
+    { values: { 'sql-background': 'url(foo)' } },
+    { values: { 'sql-keyword': '#111111' } },
     { values: { margin: '#123456' } },
     { values: { codeFont: 'Cursive' } },
   ]) {
@@ -86,15 +88,63 @@ test('themes persist and only accept supported attributes', async () => {
   assert.deepEqual(await list(), original);
 });
 
+test('palettes persist separately and reject backgrounds', async () => {
+  const url = '/palettes';
+  const list = async () => (await request(url)).data;
+  const initial = await list();
+  assert.deepEqual(
+    initial.map((p) => p.id),
+    ['dark', 'light', 'navigator'],
+  );
+  const data = {
+    base: 'navigator',
+    name: 'Custom',
+    values: {
+      'sql-text': '#112233',
+      'sql-comment-italic': true,
+    },
+  };
+  for (const key of ['sql-background', 'sql-editor-background', 'codeSize']) {
+    const res = await request(url, 'POST', {
+      ...data,
+      values: { [key]: '#ffffff' },
+    });
+    assert.equal(res.status, 400);
+  }
+  const { id } = (await request(url, 'POST', data)).data;
+  const updated = { ...initial[2], values: data.values };
+  await request(url + '/navigator', 'PUT', updated);
+  const second = createStore(directory);
+  try {
+    assert.deepEqual(second.palettes.themes(), [
+      initial[0],
+      initial[1],
+      updated,
+      { ...data, id },
+    ]);
+  } finally {
+    second.close();
+  }
+  assert.equal((await request(url + '/navigator', 'DELETE')).status, 400);
+  await request(url + '/navigator', 'PUT', initial[2]);
+  await request(url + '/' + id, 'DELETE');
+  assert.deepEqual(await list(), initial);
+});
+
 test('SQLite settings persist and validate individual switches', async () => {
   const path = '/settings';
   const initial = {
+    grid: null,
     example: false,
     showLineNumbers: true,
     autoConnectOnRun: false,
   };
   assert.deepEqual((await request(path)).data, initial);
   const put = (name, value) => request(path + '/' + name, 'PUT', { value });
+  const grid = { ...defaultGrid, paddingY: 0, paddingX: 13 };
+  assert.equal((await put('grid', grid)).status, 200);
+  for (const paddingX of [true, -1, 1000, 1.5, '1px'])
+    assert.equal((await put('grid', { ...grid, paddingX })).status, 400);
   assert.equal((await put('showLineNumbers', false)).status, 200);
   assert.equal((await put('example', true)).status, 200);
   assert.equal((await put('autoConnectOnRun', true)).status, 200);
@@ -103,6 +153,7 @@ test('SQLite settings persist and validate individual switches', async () => {
   assert.equal((await put('unknown', true)).status, 400);
   assert.equal((await put('__proto__', true)).status, 400);
   const saved = {
+    grid,
     example: true,
     showLineNumbers: false,
     autoConnectOnRun: true,

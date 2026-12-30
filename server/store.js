@@ -51,6 +51,7 @@ export function createStore(directory = dataDir) {
     ...createProjects(db, connectionKey),
     ...createSettings(db),
     ...createThemes(db),
+    palettes: createThemes(db, true),
     list: () => hierarchy.allUsers().map(hierarchy.resolve),
     get,
     legacyIds: () => db.prepare('SELECT * FROM legacy_ids').all(),

@@ -23,6 +23,10 @@ watch(formatSessionSql, (enabled) => {
 export const syntaxTheme = ref(
   read('sqldb-syntax-theme', 'auto', ['auto', 'light', 'dark', 'navigator']),
 );
+try {
+  const saved = localStorage.getItem('sqldb-syntax-theme');
+  if (/^[1-9]\d*$/.test(saved)) syntaxTheme.value = saved;
+} catch {}
 export const t = (key, params) => translate(locale.value, key, params);
 export const messageText = (value) => translateMessage(locale.value, value);
 watch(

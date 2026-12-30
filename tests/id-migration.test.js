@@ -100,6 +100,7 @@ test('integer migration preserves relations and never reuses IDs', (t) => {
         'display_themes',
         'history',
         'projects',
+        'syntax_palettes',
       ]);
     } finally {
       db.close();

@@ -1,75 +1,164 @@
 import { computed, ref, watch } from 'vue';
 import {
   builtins,
+  palettes,
+  paletteLabels,
+  syntaxFields,
+  validSyntax,
   colorFields,
   defaultValue,
   validAttribute,
 } from '../shared/themes';
 import { t, theme, syntaxTheme } from './preferences';
 import { api } from './api';
+import { composite, readableColor } from './contrast';
+
+function library(path, presets, cache, selected, base, name, valid) {
+  const list = ref(presets);
+  const error = ref('');
+  const preview = ref(null);
+  try {
+    const previous = JSON.parse(localStorage.getItem(cache));
+    if (
+      Array.isArray(previous) &&
+      presets.every((p) => previous.some((i) => i.id === p.id)) &&
+      previous.every(
+        (item) =>
+          typeof item.id === 'string' &&
+          item.values &&
+          presets.some((p) => p.base === item.base),
+      )
+    )
+      list.value = previous;
+  } catch {}
+  const active = computed(
+    () =>
+      list.value.find((item) => item.id === selected.value) ??
+      list.value.find((item) => item.id === base.value) ??
+      presets[0],
+  );
+  function apply(items, id) {
+    list.value = items;
+    selected.value =
+      items.some((item) => item.id === id) ||
+      (path === '/palettes' && id === 'auto')
+        ? id
+        : base.value;
+    error.value = '';
+    try {
+      localStorage.setItem(cache, JSON.stringify(items));
+    } catch {}
+  }
+  async function load() {
+    try {
+      const data = await api(path);
+      apply(data, selected.value);
+    } catch (e) {
+      error.value = e.message;
+    }
+  }
+  return {
+    path,
+    presets,
+    list,
+    error,
+    preview,
+    active,
+    selected,
+    apply,
+    load,
+    name,
+    valid,
+  };
+}
 
 const choice = 'sqldb-theme-id';
-const cache = 'sqldb-theme-cache';
-const items = ref(builtins);
 export const selectedTheme = ref(theme.value);
-export const themeError = ref('');
-export const preview = ref(null);
-
 try {
-  const saved = JSON.parse(localStorage.getItem(cache));
-  if (
-    Array.isArray(saved) &&
-    saved.length >= 2 &&
-    saved.every(
-      (item) =>
-        item &&
-        typeof item.id === 'string' &&
-        ['light', 'dark'].includes(item.base) &&
-        item.values,
-    )
-  ) {
-    items.value = saved;
-  }
   selectedTheme.value = localStorage.getItem(choice) || theme.value;
 } catch {}
-
 export const themeName = (item) => item.name ?? t(`settings.${item.base}`);
-export const themes = computed(() => items.value);
-export const activeTheme = computed(
-  () =>
-    items.value.find((item) => item.id === selectedTheme.value) ??
-    items.value.find((item) => item.id === theme.value) ??
-    builtins[0],
+export const themeLibrary = library(
+  '/themes',
+  builtins,
+  'sqldb-theme-cache',
+  selectedTheme,
+  theme,
+  themeName,
+  validAttribute,
 );
+export const { list: themes, active: activeTheme } = themeLibrary;
+const appearance = computed(
+  () => themeLibrary.preview.value ?? activeTheme.value,
+);
+export const paletteName = (item) => item.name ?? t(paletteLabels[item.base]);
+export const syntaxLibrary = library(
+  '/palettes',
+  palettes,
+  'sqldb-syntax-cache',
+  syntaxTheme,
+  computed(() => appearance.value.base),
+  paletteName,
+  validSyntax,
+);
+export const syntaxPalettes = syntaxLibrary.list;
+export const loadThemes = () =>
+  Promise.all([themeLibrary.load(), syntaxLibrary.load()]);
 
-export function applyThemes(list, id) {
-  items.value = list;
-  selectedTheme.value = list.some((item) => item.id === id) ? id : theme.value;
-  themeError.value = '';
-  try {
-    localStorage.setItem(cache, JSON.stringify(list));
-  } catch {}
-}
-
-export async function loadThemes() {
-  try {
-    const list = await api('/themes');
-    applyThemes(list, selectedTheme.value);
-  } catch (e) {
-    themeError.value = e.message;
+function applySyntax(styles) {
+  const { base, values } =
+    syntaxLibrary.preview.value ?? syntaxLibrary.active.value;
+  const get = (key) =>
+    validSyntax(key, values[key]) ? values[key] : defaultValue(base, key);
+  const panel = styles['--theme-surface-151b1c'];
+  const source = composite(styles['--sql-background'], panel);
+  const editor = composite(styles['--sql-editor-background'], panel);
+  for (const key of Object.keys(syntaxFields)) {
+    const color = get(key);
+    styles['--' + key] = readableColor(color, source);
+    styles['--editor-' + key] = readableColor(color, editor);
+    styles['--' + key + '-weight'] = get(key + '-bold') ? 700 : 400;
+    styles['--' + key + '-style'] = get(key + '-italic') ? 'italic' : 'normal';
   }
+  for (const key of ['--sql-gutter', '--sql-caret'])
+    styles[key] = readableColor(styles[key], editor);
 }
 
-export function themeStyles(item, syntax = 'auto') {
+// Fix matching text/background colors without writing them back to SQLite.
+const surfaces = {
+  101416: ['dce1df', '7f8a8b'],
+  '141a1d': ['88988f', '7f8a8b'],
+  '18211b': ['d2dfd5'],
+  '141b17': ['adbfaf', 'b9ceb9', '5d7967'],
+  '1b2720': ['a8c1ae'],
+};
+function ensureContrast(styles) {
+  for (const [surface, keys] of Object.entries(surfaces)) {
+    const bg = styles['--theme-surface-' + surface];
+    for (const ink of keys) {
+      const key = '--theme-ink-' + ink;
+      styles[key] = readableColor(styles[key], bg, 1.8);
+    }
+  }
+  const button = '--theme-ink-142b1e';
+  styles[button] = readableColor(
+    styles[button],
+    styles['--theme-accent-a4e7bd'],
+    2,
+  );
+}
+
+export function themeStyles(item) {
   const { base, values } = item;
-  const styles = {};
+  const styles = { '--sql-scheme': base };
   for (const key of Object.keys(colorFields)) {
-    if (key.startsWith('sql-') && syntax !== 'auto') continue;
     const value = values[key];
     styles['--' + key] = validAttribute(key, value)
       ? value
       : defaultValue(base, key);
   }
+  ensureContrast(styles);
+  applySyntax(styles);
   if (validAttribute('uiFont', values.uiFont))
     styles.fontFamily = values.uiFont + ', system-ui, sans-serif';
   if (validAttribute('codeFont', values.codeFont))
@@ -94,12 +183,15 @@ watch(
   { immediate: true },
 );
 
-const appearance = computed(() => preview.value ?? activeTheme.value);
 watch(
-  () => themeStyles(appearance.value, syntaxTheme.value),
+  () => themeStyles(appearance.value),
   (next, previous = {}) => {
     const root = document.documentElement;
     root.dataset.theme = appearance.value.base;
+    root.toggleAttribute(
+      'data-line-highlight',
+      !next['--sql-current-line'].match(/^#\w{6}00$/),
+    );
     root.dataset.syntax =
       syntaxTheme.value === 'auto' ? appearance.value.base : syntaxTheme.value;
     const assign = (key, value) => {
