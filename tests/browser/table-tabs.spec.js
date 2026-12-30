@@ -62,8 +62,10 @@ test(
       0,
     );
     await page.getByRole('button', { name: 'orders', exact: true }).click();
-    await expect(panel.locator('.structure-table')).toBeVisible();
-    await tabs.getByRole('button', { name: 'Indexy', exact: true }).click();
+    await expect(panel.locator('.table-objects')).toContainText(
+      'log_new_order',
+    );
+    await tabs.getByRole('button', { name: /^Indexy/ }).click();
     await panel
       .getByRole('button', { name: 'idx_orders_status', exact: true })
       .click();

@@ -47,6 +47,20 @@ test('changing a profile target cannot redirect an existing worksheet', () => {
   assert.equal(connectionTarget({ ...alpha, name: 'Renamed' }), tab.target);
 });
 
+test('only SQL tabs persist with their project and original target', () => {
+  const [legacy] = restoreWorksheets([{ sql: 'SELECT 1' }], '');
+  assert.equal(legacy.projectId, '');
+  const doc = { ...legacy, projectId: 'billing' };
+  bindWorksheet(doc, alpha);
+  const detail = { object: { name: 'orders' }, details: { definition: 'DDL' } };
+  const saved = saveWorksheets([legacy, detail, doc]);
+  assert.equal(saved.length, 2);
+  const restored = restoreWorksheets(saved, '');
+  assert.equal(restored[1].projectId, 'billing');
+  assert.equal(restored[1].target, connectionTarget(alpha));
+  assert.equal(restored[1].sql, 'SELECT 1');
+});
+
 test('worksheet persistence keeps bindings but excludes runtime data', () => {
   const [tab] = restoreWorksheets(null, 'SELECT 1');
   assert.equal(tab.stopOnError, true);

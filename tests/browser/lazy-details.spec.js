@@ -1,5 +1,39 @@
 import { test, expect } from './fixtures';
 
+test('a late detail response updates only its own tab', async ({ page }) => {
+  let release;
+  const pending = new Promise((resolve) => (release = resolve));
+  let count = 0;
+  await page.route('**/api/sessions/*/details', async (route) => {
+    count++;
+    await pending;
+    await route.continue();
+  });
+  try {
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    const tabs = page.locator('.query-tabs');
+    const label = tabs.locator('[role=tab] span').first();
+    expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    await page.getByRole('button', { name: 'customers', exact: true }).click();
+    await expect.poll(() => count).toBe(1);
+    await tabs.getByRole('tab', { name: /Dotaz/ }).click();
+    const done = page.waitForResponse((res) => res.url().endsWith('/details'));
+    release();
+    await done;
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await tabs.getByRole('tab', { name: 'customers' }).click();
+    await expect(page.locator('.structure-table')).toBeVisible();
+    await page.getByRole('button', { name: 'customers', exact: true }).click();
+    await expect(tabs.getByRole('tab')).toHaveCount(2);
+    expect(count).toBe(1);
+  } finally {
+    release();
+  }
+});
+
 test(
   'object tabs load independently, cache ' +
     'successful responses and reload only a newly ' +
@@ -127,7 +161,10 @@ test(
       );
       release();
       await completed;
-      await expect(page.locator('.object-panel')).toHaveCount(0);
+      await expect(page.locator('.definition-view pre')).toContainText(
+        'CREATE TRIGGER',
+      );
+      await expect(page.locator('.query-tabs')).not.toContainText('customers');
     } finally {
       release?.();
     }

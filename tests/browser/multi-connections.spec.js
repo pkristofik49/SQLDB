@@ -55,7 +55,7 @@ async function connect(page, name, table = name) {
 }
 
 async function selectTab(page, name) {
-  await page.locator('.query-tab').filter({ hasText: name }).click();
+  await page.locator('.connection-tab').filter({ hasText: name }).click();
   await expect(page.locator('.worksheet-binding')).toContainText(name);
 }
 
@@ -68,6 +68,118 @@ async function run(page, sql = 'SELECT name FROM marker;') {
 function value(page, name) {
   return page.getByRole('cell', { name, exact: true });
 }
+
+test('project tabs isolate SQL and object tabs on a shared session', async ({
+  page,
+}) => {
+  const workspace = await setup(page);
+  const projects = [
+    { id: 'a', name: 'Fakturace', connectionIds: ['demo-sqlite'] },
+    { id: 'b', name: 'Sklad', connectionIds: ['demo-sqlite'] },
+    { id: 'c', name: 'Import', connectionIds: [] },
+  ];
+  projects[0].connectionIds.push(workspace.profiles[0].id);
+  await page.route('**/api/projects', (route) =>
+    route.fulfill({ json: projects }),
+  );
+  const project = (name) =>
+    page.locator('.project-tabs').getByRole('tab', { name });
+  const doc = (name) => page.locator('.query-tabs').getByRole('tab', { name });
+  const editor = page.getByRole('textbox', { name: 'SQL editor' });
+  const detail = page.locator('.definition-view pre');
+  let release;
+  const loads = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/details')) loads.push(request.postDataJSON());
+  });
+  try {
+    await page.reload();
+    await expect(value(page, 'Anna Nováková')).toBeVisible();
+    await expect(project('Bez projektu')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await project('Fakturace').click();
+    await expect(page.locator('.connection-tab')).toHaveCount(2);
+    await expect(editor).toHaveValue('');
+    await run(page, "SELECT 'First' AS result;");
+    await expect(value(page, 'First')).toBeVisible();
+    await page.locator('.new-tab-button').click();
+    await editor.fill('SELECT 2;');
+    await editor.evaluate((field) => field.setSelectionRange(2, 5));
+    await page.getByRole('button', { name: 'customers', exact: true }).click();
+    await page.getByRole('button', { name: 'Definice', exact: true }).click();
+    await expect(detail).toContainText('CREATE TABLE customers');
+    await page
+      .getByRole('button', { name: 'customer_orders', exact: true })
+      .click();
+    await expect(page.locator('.structure-table')).toBeVisible();
+    await doc('customers').click();
+    await expect(detail).toContainText('CREATE TABLE customers');
+    await expect(page.locator('.query-tab')).toHaveCount(4);
+    await page.screenshot({ path: 'test-results/project-workspace.png' });
+    await selectTab(page, 'ALPHA');
+    await expect(page.locator('.query-tab')).toHaveCount(1);
+    await editor.fill('SELECT 3;');
+    await page.locator('.connection-tab').filter({ hasText: 'Demo' }).click();
+    await expect(detail).toContainText('CREATE TABLE customers');
+    await project('Sklad').click();
+    await expect(page.locator('.connection-tab')).toHaveCount(1);
+    await expect(editor).toHaveValue('');
+    await editor.fill('SELECT 4;');
+    await project('Fakturace').click();
+    await expect(detail).toContainText('CREATE TABLE customers');
+    expect(loads).toHaveLength(3);
+    await doc('customers').press('ArrowLeft');
+    await expect(editor).toHaveValue('SELECT 2;');
+    await expect(editor).toHaveJSProperty('selectionStart', 2);
+    await expect(editor).toHaveJSProperty('selectionEnd', 5);
+    await doc(/Dotaz/).first().click();
+    await expect(value(page, 'First')).toBeVisible();
+    await project('Import').click();
+    await expect(page.locator('.query-tab')).toHaveCount(0);
+    await expect(
+      page.getByText('Tento projekt zatím nemá žádné připojení.'),
+    ).toBeVisible();
+    await project('Bez projektu').click();
+    await expect(value(page, 'Anna Nováková')).toBeVisible();
+    await project('Sklad').click();
+    // Keep the startup reconnect pending while switching projects.
+    const pending = new Promise((resolve) => (release = resolve));
+    const demo = '**/connections/demo-sqlite/connect';
+    await page.route(
+      demo,
+      async (route) => {
+        await pending;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    const started = page.waitForRequest(demo);
+    await page.reload();
+    await started;
+    await expect(project('Sklad')).toHaveAttribute('aria-selected', 'true');
+    await expect(editor).toHaveValue('SELECT 4;');
+    await project('Fakturace').click();
+    await expect(page.locator('.query-tab')).toHaveCount(2);
+    await expect(editor).toHaveValue("SELECT 'First' AS result;");
+    await selectTab(page, 'ALPHA');
+    await expect(editor).toHaveValue('SELECT 3;');
+    release();
+    await expect(page.locator('.connection-tab .live-dot')).toHaveCount(1);
+    await expect(editor).toHaveValue('SELECT 3;');
+    projects.splice(0, 1);
+    await page.reload();
+    await expect(project('Bez projektu')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(editor).toHaveValue('SELECT 3;');
+  } finally {
+    release?.();
+    await workspace.cleanup();
+  }
+});
 
 test('activity stays visible on an unbound worksheet', async ({ page }) => {
   await page.addInitScript(() => {
@@ -341,12 +453,12 @@ test('editing a profile target cannot redirect restored SQL', async ({
       '',
     );
     await expect(
-      page.locator('.query-tab').filter({ hasText: 'ALPHA' }),
+      page.locator('.connection-tab').filter({ hasText: 'ALPHA' }),
     ).toHaveCount(2);
     await run(page);
     await expect(value(page, 'BETA')).toBeVisible();
     await page
-      .locator('.query-tab')
+      .locator('.connection-tab')
       .filter({ hasText: 'ALPHA' })
       .first()
       .click();

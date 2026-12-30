@@ -155,7 +155,7 @@ test('explorer merges schemas and keeps object sessions', async ({ page }) => {
     await expect(
       page.getByRole('cell', { name: 'Anna Nováková' }),
     ).toBeVisible();
-    await page.locator('.query-tab [role=tab]').first().click();
+    await page.locator('.connection-tab').first().click();
     await expect(page.locator('.worksheet-binding')).toContainText('Demo');
     await expect(picker).toHaveValue(database.id);
     await pane.getByRole('button', { name: 'Obnovit objekty' }).click();
@@ -175,7 +175,7 @@ test('explorer merges schemas and keeps object sessions', async ({ page }) => {
     await expect(picker).toHaveValue(database.id);
     await expect(schemas).toHaveCount(1);
     await group.locator('.database-disconnect').click();
-    await page.locator('.query-tab [role=tab]').first().click();
+    await page.locator('.connection-tab').first().click();
     await page.locator('.worksheet-disconnect').click();
     await expect(picker).toBeDisabled();
     await expect(schemas).toHaveCount(0);

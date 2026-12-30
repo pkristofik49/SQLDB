@@ -35,14 +35,9 @@ import DefinitionSettings from './components/DefinitionSettings.vue';
 import { useDefinitionSettings } from './definition-settings';
 import TableObjects from './components/TableObjects.vue';
 import { api } from './api';
-import {
-  connectionTarget,
-  createWorksheet,
-  bindWorksheet,
-  worksheetConnection,
-  restoreWorksheets,
-  saveWorksheets,
-} from './workspace';
+import { connectionTarget, worksheetConnection } from './workspace';
+import { useWorkspaceTabs } from './workspace-tabs';
+import WorkspaceTabs from './components/WorkspaceTabs.vue';
 import { tableQuery } from './utils';
 import { highlightSql } from './sql-highlight';
 import {
@@ -61,8 +56,7 @@ import {
 const connections = ref([]),
   catalog = ref([]),
   folders = ref([]),
-  worksheetProfile = ref(null),
-  objectProfile = ref(null),
+  active = ref(null),
   history = ref([]);
 const {
   sidebarWidth,
@@ -120,31 +114,8 @@ const sidebarSplit = computed(
     !connectionsCollapsed.value &&
     !explorerCollapsed.value,
 );
-const resultView = ref('results'),
-  historySearch = ref(''),
-  showHistory = ref(false),
-  selectedObject = ref(null),
-  objectDetails = ref(null),
-  objectView = ref('structure');
-const active = computed(() => objectProfile.value ?? worksheetProfile.value);
-const loadedObjectViews = ref(new Set()),
-  objectLoadError = ref('');
-const { definitionSettings, saveDefinitionSettings, optionsForDefinition } =
-  useDefinitionSettings(active, selectedObject);
-let objectRequest = 0;
-const definitionText = computed(() => {
-  const sql = objectDetails.value?.definition ?? '';
-  return active.value?.type === 'oracle' &&
-    definitionSettings.value?.omitEditionClause
-    ? omitOracleEditionClause(sql)
-    : sql;
-});
-const definitionHtml = computed(() =>
-  highlightSql(
-    definitionText.value || t('explorer.definitionUnavailable'),
-    active.value?.type,
-  ),
-);
+const historySearch = ref(''),
+  showHistory = ref(false);
 const editor = ref(null),
   rowLimit = ref(1000),
   installPrompt = ref(null),
@@ -163,22 +134,55 @@ SELECT
     created_at
 FROM customers
 ORDER BY id;`;
-let initialTabs;
-try {
-  initialTabs = JSON.parse(localStorage.getItem('sqldb-tabs'));
-} catch {}
-const tabs = ref(restoreWorksheets(initialTabs, defaultSql));
-let restoredIndex = 0;
-try {
-  restoredIndex = Number(localStorage.getItem('sqldb-current-tab'));
-} catch {}
-const currentTabId = ref(tabs.value[restoredIndex]?.id ?? tabs.value[0].id);
-let nextTabId = Math.max(...tabs.value.map((item) => item.id)) + 1;
-const tab = computed(
-  () =>
-    tabs.value.find((item) => item.id === currentTabId.value) || tabs.value[0],
-);
 const databases = ref(new Map());
+const {
+  tabs,
+  tab,
+  projects,
+  projectId,
+  projectFor,
+  groups,
+  group,
+  selectProject,
+  selectGroup,
+  selectTab,
+  selectConnection,
+  newTab,
+  openDetail,
+  closeTab,
+  closeDetails,
+} = useWorkspaceTabs({
+  defaultSql,
+  connections,
+  databases,
+  notify,
+  onSelect: selected,
+});
+const resultView = computed({
+  get: () => tab.value.resultView,
+  set: (view) => (tab.value.resultView = view),
+});
+const selectedObject = computed(() => tab.value.object);
+const objectDetails = computed(() => tab.value.details);
+const objectView = computed(() => tab.value.view);
+const loadedObjectViews = computed(() => tab.value.loaded);
+const objectLoadError = computed(() => tab.value.error);
+const { definitionSettings, saveDefinitionSettings, optionsForDefinition } =
+  useDefinitionSettings(active, selectedObject);
+const definitionText = computed(() => {
+  const sql = objectDetails.value?.definition ?? '';
+  return active.value?.type === 'oracle' &&
+    (objectDetails.value?.settings ?? definitionSettings.value)
+      ?.omitEditionClause
+    ? omitOracleEditionClause(sql)
+    : sql;
+});
+const definitionHtml = computed(() =>
+  highlightSql(
+    definitionText.value || t('explorer.definitionUnavailable'),
+    active.value?.type,
+  ),
+);
 const activeState = computed(() => databases.value.get(active.value?.id));
 const sessionId = computed(() => activeState.value?.sessionId ?? '');
 const objects = computed(() => activeState.value?.objects ?? []);
@@ -280,22 +284,7 @@ const activityState = computed(
     databaseStates.value.at(-1),
 );
 const pendingTabId = ref(null);
-watch(
-  () => [saveWorksheets(tabs.value), currentTabId.value],
-  () => {
-    try {
-      localStorage.setItem(
-        'sqldb-tabs',
-        JSON.stringify(saveWorksheets(tabs.value)),
-      );
-      localStorage.setItem(
-        'sqldb-current-tab',
-        String(tabs.value.findIndex((item) => item.id === currentTabId.value)),
-      );
-    } catch {}
-  },
-  { deep: true },
-);
+const pendingProjectId = ref('');
 function isQueryBusy(id) {
   const state = databases.value.get(id);
   return (
@@ -411,8 +400,7 @@ async function reloadConnections(affectedIds = []) {
     );
     if (profile) item.connectionName = profile.name;
   }
-  if (affectedIds.includes(worksheetProfile.value?.id))
-    worksheetProfile.value = null;
+  if (affectedIds.includes(active.value?.id)) active.value = null;
 }
 async function hierarchySaved(result) {
   modalOpen.value = false;
@@ -440,20 +428,13 @@ async function removeDatabase(database) {
     error.value = cause.message;
   }
 }
-function clearObject() {
-  selectedObject.value = null;
-  objectProfile.value = null;
-  objectRequest++;
-}
-function selectTab(id) {
-  const item = tabs.value.find((entry) => entry.id === id);
-  if (!item) return;
-  currentTabId.value = id;
+function selected(item) {
   activityId.value = null;
-  clearObject();
   showHistory.value = false;
   const state = worksheetConnection(item, databases.value);
-  worksheetProfile.value =
+  if (item.projectId && state?.sessionId && state.profile.databaseId)
+    explorerId.value = state.profile.databaseId;
+  active.value =
     state?.profile ??
     connections.value.find(
       (profile) =>
@@ -462,37 +443,6 @@ function selectTab(id) {
     ) ??
     null;
   error.value = state?.error ?? '';
-}
-function selectConnection(profile, preferredId = null) {
-  let item = tabs.value.find((entry) => entry.id === preferredId);
-  if (preferredId !== null && !item) return false;
-  if (
-    item?.connectionId &&
-    (item.connectionId !== profile.id ||
-      item.target !== connectionTarget(profile))
-  ) {
-    notify('editor.connectionChanged');
-    return false;
-  }
-  item ??= tabs.value.find(
-    (entry) =>
-      entry.id === currentTabId.value &&
-      entry.connectionId === profile.id &&
-      entry.target === connectionTarget(profile),
-  );
-  item ??= tabs.value.find(
-    (entry) =>
-      entry.connectionId === profile.id &&
-      entry.target === connectionTarget(profile),
-  );
-  item ??= tabs.value.find(
-    (entry) =>
-      !entry.connectionId && (!entry.sql.trim() || entry.sql === defaultSql),
-  );
-  if (!item) return !!newTab('', profile);
-  bindWorksheet(item, profile);
-  selectTab(item.id);
-  return true;
 }
 function invalidateConnection(id, expectedSession) {
   const state = databases.value.get(id);
@@ -512,7 +462,7 @@ function invalidateConnection(id, expectedSession) {
       item.execution = null;
     }
   }
-  if (objectProfile.value?.id === id) clearObject();
+  closeDetails(id);
 }
 async function removeConnection(profile) {
   const key = connections.value.some((item) => item.parentUserId === profile.id)
@@ -524,8 +474,7 @@ async function removeConnection(profile) {
       method: 'DELETE',
     });
     await reloadConnections(result.affectedIds ?? [profile.id]);
-    if (worksheetProfile.value?.id === profile.id)
-      worksheetProfile.value = null;
+    if (active.value?.id === profile.id) active.value = null;
     notify('connections.removed');
   } catch (e) {
     error.value = e.message;
@@ -556,6 +505,7 @@ function requestConnect(profile, options = {}) {
   profile =
     connections.value.find((entry) => entry.id === profile.id) ?? profile;
   const preferred = options.tabId ?? null;
+  const project = options.projectId ?? '';
   const item = tabs.value.find((entry) => entry.id === preferred);
   if (
     item?.connectionId &&
@@ -569,15 +519,21 @@ function requestConnect(profile, options = {}) {
     state?.sessionId &&
     connectionTarget(state.profile) === connectionTarget(profile)
   ) {
-    const selected = selectConnection(profile, preferred);
+    const selected = selectConnection(profile, preferred, project);
     sideMode.value = 'explorer';
     return selected;
   }
   if (profile.type === 'sqlite' || profile.hasSavedPassword)
-    return connect(profile, undefined, undefined, preferred);
-  return promptPassword(profile, '', preferred);
+    return connect(profile, undefined, undefined, preferred, project);
+  return promptPassword(profile, '', preferred, project);
 }
-async function promptPassword(profile, message = '', preferred = null) {
+async function promptPassword(
+  profile,
+  message = '',
+  preferred = null,
+  project = '',
+) {
+  pendingProjectId.value = project;
   pendingConnection.value = profile;
   pendingTabId.value = preferred;
   password.value = '';
@@ -592,6 +548,7 @@ async function promptPassword(profile, message = '', preferred = null) {
     password.value = '';
     pendingConnection.value = null;
     pendingTabId.value = null;
+    pendingProjectId.value = '';
   }
 }
 async function openSession(profile, body = {}) {
@@ -629,6 +586,7 @@ async function connect(
   secret,
   remember,
   preferred = pendingTabId.value,
+  project = pendingProjectId.value,
 ) {
   connecting.value = profile.id;
   error.value = '';
@@ -637,8 +595,11 @@ async function connect(
     if (secret !== undefined) body.password = secret;
     if (remember !== undefined) body.savePassword = remember;
     const opened = await openSession(profile, body);
-    const selected = selectConnection(opened, preferred);
-    sideMode.value = 'explorer';
+    // A slow reconnect must not take focus back from another window.
+    const selected =
+      (preferred == null || tab.value.id === preferred) &&
+      selectConnection(opened, preferred, project);
+    if (selected) sideMode.value = 'explorer';
     password.value = '';
     if (explorerStates.value.includes(databases.value.get(profile.id)))
       await refreshObjects(profile.id);
@@ -649,7 +610,7 @@ async function connect(
   } catch (e) {
     if (pendingConnection.value) passwordError.value = e.message;
     else if (profile.type !== 'sqlite' && secret === undefined)
-      return promptPassword(profile, e.message, preferred);
+      return promptPassword(profile, e.message, preferred, project);
     else error.value = e.message;
   } finally {
     connecting.value = '';
@@ -696,7 +657,7 @@ async function connectDatabase(database) {
   }
   const ids = liveConnectionIds(database, databases.value);
   if (ids.includes(tab.value.connectionId) && querySession.value)
-    selectTab(tab.value.id);
+    selectTab(tab.value);
   notify(failure ? 'hierarchy.connectFailure' : 'hierarchy.connectSummary', {
     name: database.name,
     count: ids.length,
@@ -708,7 +669,7 @@ async function closeSession(id) {
   const session = databases.value.get(id)?.sessionId;
   if (!session) return;
   invalidateConnection(id, session);
-  if (worksheetProfile.value?.id === id) worksheetProfile.value = null;
+  if (active.value?.id === id) active.value = null;
   await api(`/sessions/${session}`, { method: 'DELETE' });
 }
 async function disconnect(id = active.value?.id) {
@@ -789,30 +750,10 @@ function schemaError(error, session) {
   );
   if (state) handleError(error, state.profile.id, session);
 }
-function newTab(sql = '', profile = active.value ?? queryProfile.value) {
-  if (tabs.value.length >= 20) return notify('editor.maxTabs');
-  const id = nextTabId++;
-  const item = createWorksheet(id, sql);
-  if (profile) bindWorksheet(item, profile);
-  tabs.value.push(item);
-  selectTab(id);
-  nextTick(() => editor.value?.focus());
-  return item;
-}
-function closeTab(id) {
-  const index = tabs.value.findIndex((entry) => entry.id === id);
-  const item = tabs.value[index];
-  if (!item || item.execution) return;
-  if (item.sql.trim() && !confirm(t('editor.closeConfirm'))) return;
-  if (tabs.value.length === 1) {
-    updateSql('');
-    item.result = null;
-    item.error = '';
-    return;
-  }
-  tabs.value.splice(index, 1);
-  if (currentTabId.value === id)
-    selectTab(tabs.value[Math.max(0, index - 1)].id);
+function newQuery() {
+  if (tab.value.connectionId && !queryProfile.value)
+    return notify('editor.connectionChanged');
+  if (newTab('', queryProfile.value)) nextTick(() => editor.value?.focus());
 }
 function assignCurrentTab(id) {
   if (tab.value.connectionId) return;
@@ -916,7 +857,6 @@ async function executeStatements(statements, isScript = false) {
   target.result = null;
   error.value = '';
   resultView.value = 'results';
-  clearObject();
   try {
     for (let index = 0; index < statements.length; index++) {
       if (!current()) return;
@@ -1000,20 +940,32 @@ async function loadExportRows(result) {
   }
 }
 
+function openFromExplorer(object, source) {
+  if (!projectId.value) return openObject(object, source);
+  // The merged tree can show the same object through several accounts.
+  const candidates = explorerStates.value.filter((state) =>
+    projectFor(state.profile),
+  );
+  const preferred = candidates.find((state) => state === activeState.value);
+  if (preferred === source) return openObject(object, source);
+  function contains(state) {
+    if (!state) return false;
+    const matches = (entry) =>
+      entry.schema === object.schema &&
+      entry.type === object.type &&
+      entry.name === object.name;
+    return (
+      state.objects.some(matches) ||
+      state.otherSchemas.entries[object.schema]?.objects?.some(matches)
+    );
+  }
+  const state = contains(preferred) ? preferred : candidates.find(contains);
+  return openObject(object, state ?? source);
+}
 async function openObject(object, state = activeState.value) {
   if (!state?.sessionId || isQueryBusy(state.profile.id) || connecting.value)
     return;
-  objectProfile.value = state.profile;
-  selectedObject.value = object;
-  objectDetails.value = { columns: [], definition: '', comment: null };
-  loadedObjectViews.value = new Set();
-  objectLoadError.value = '';
-  showHistory.value = false;
-  await loadObjectView(
-    ['TABLE', 'VIEW', 'MATERIALIZED VIEW'].includes(object.type)
-      ? 'structure'
-      : 'definition',
-  );
+  if (openDetail(object, state.profile)) await loadObjectView(tab.value.view);
 }
 async function loadObjectView(view) {
   if (
@@ -1024,19 +976,17 @@ async function loadObjectView(view) {
     connecting.value
   )
     return;
-  objectView.value = view;
-  objectLoadError.value = '';
+  const doc = tab.value;
+  doc.view = view;
+  doc.error = '';
   error.value = '';
-  if (loadedObjectViews.value.has(view)) return;
-  const object = selectedObject.value,
-    session = sessionId.value,
-    request = ++objectRequest;
+  if (doc.loaded.has(view)) return;
+  const object = doc.object;
   const state = activeState.value;
+  const session = state.sessionId;
+  const settings = doc.details.pendingOptions ?? definitionSettings.value;
   state.exploring = true;
-  const current = () =>
-    selectedObject.value === object &&
-    sessionId.value === session &&
-    objectRequest === request;
+  const current = () => tabs.value.includes(doc) && state.sessionId === session;
   try {
     const data = await state.request('details', {
       method: 'POST',
@@ -1048,23 +998,25 @@ async function loadObjectView(view) {
               definitionOptions: optionsForDefinition(
                 state.profile.type,
                 object.type,
-                objectDetails.value.pendingOptions,
+                settings,
               ),
             }
           : {}),
       },
     });
     if (current()) {
-      if (view === 'definition' && objectDetails.value.pendingOptions) {
-        saveDefinitionSettings(objectDetails.value.pendingOptions);
-        delete objectDetails.value.pendingOptions;
+      if (view === 'definition') {
+        if (doc.details.pendingOptions)
+          saveDefinitionSettings(settings, state.profile, object);
+        doc.details.settings = settings;
+        delete doc.details.pendingOptions;
       }
-      objectDetails.value = { ...objectDetails.value, ...data };
-      loadedObjectViews.value = new Set([...loadedObjectViews.value, view]);
+      Object.assign(doc.details, data);
+      doc.loaded.add(view);
     }
   } catch (e) {
     if (current()) {
-      objectLoadError.value = e.message;
+      doc.error = e.message;
       if (e.status === 410) handleError(e, state.profile.id, session);
     }
   } finally {
@@ -1081,9 +1033,7 @@ async function regenerateDefinition(options) {
     return;
   // Keep failed choices available for retry only on this object.
   objectDetails.value.pendingOptions = options;
-  const views = new Set(loadedObjectViews.value);
-  views.delete('definition');
-  loadedObjectViews.value = views;
+  tab.value.loaded.delete('definition');
   await loadObjectView('definition');
 }
 async function previewObject(object = selectedObject.value) {
@@ -1103,7 +1053,7 @@ function reuseHistory(item) {
     (entry) => entry.id === item.connectionId,
   );
   if (!profile) return notify('editor.connectionMissing');
-  newTab(item.sql, profile);
+  newTab(item.sql, profile, projectFor(profile));
 }
 async function clearHistory() {
   if (!confirm(t('history.clearConfirm'))) return;
@@ -1159,7 +1109,12 @@ function globalKey(e) {
         : !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key === 'F9'
           ? runScript
           : null;
-  if (action && !selectedObject.value && !showHistory.value) {
+  if (
+    action &&
+    !tab.value.empty &&
+    !selectedObject.value &&
+    !showHistory.value
+  ) {
     e.preventDefault();
     if (!e.repeat) action();
   }
@@ -1195,7 +1150,7 @@ onMounted(async () => {
     const demo = connections.value.find(
       (profile) => profile.id === 'demo-sqlite',
     );
-    selectTab(restored.id);
+    selectTab(restored);
     if (
       demo &&
       ((restored.connectionId === demo.id &&
@@ -1204,7 +1159,12 @@ onMounted(async () => {
           (!restored.sql.trim() || restored.sql === defaultSql)))
     ) {
       await connect(demo, undefined, undefined, restored.id);
-      if (querySession.value && tab.value.sql === defaultSql) await run();
+      if (
+        tab.value === restored &&
+        querySession.value &&
+        restored.sql === defaultSql
+      )
+        await run();
     }
   } catch (e) {
     handleError(e);
@@ -1481,10 +1441,7 @@ onBeforeUnmount(() => {
                 :disabled="!explorerDatabase"
                 :value="explorerDatabase?.id ?? ''"
                 :title="explorerDatabase?.name"
-                @change="
-                  clearObject();
-                  explorerId = $event.target.value;
-                "
+                @change="explorerId = $event.target.value"
               >
                 <option
                   v-if="!explorerDatabase"
@@ -1520,9 +1477,11 @@ onBeforeUnmount(() => {
                 :states="explorerStates"
                 :database-type="explorerDatabase.type"
                 :search="objectSearch"
-                :selected="selectedObject"
+                :selected="
+                  explorerStates.includes(activeState) ? selectedObject : null
+                "
                 :blocked="explorerBlocked"
-                @select="openObject"
+                @select="openFromExplorer"
                 @retry="refreshObjects"
                 @error="schemaError"
               />
@@ -1563,6 +1522,8 @@ onBeforeUnmount(() => {
         <template #projects>
           <ProjectsPane
             v-model="projectsCollapsed"
+            v-model:projects="projects"
+            :active-project="projectId"
             :groups="connectionGroups"
             :states="databases"
             :connecting="connecting"
@@ -1839,38 +1800,38 @@ onBeforeUnmount(() => {
       </section>
 
       <template v-else>
-        <div class="page-heading workspace-heading">
-          <div>
-            <div class="eyebrow"><span></span>{{ t('editor.eyebrow') }}</div>
-            <h1>
-              {{ selectedObject ? selectedObject.name : t('editor.title')
-              }}<span class="heading-dot">.</span>
-            </h1>
-            <p>{{ objectSubtitle }}</p>
-          </div>
-          <button
-            v-if="!active"
-            class="button secondary"
-            :disabled="!!connecting"
-            @click="
-              sideMode = 'connections';
-              sidebarOpen = true;
-            "
-          >
-            <Icon
-              :name="connecting ? 'LoaderCircle' : 'Plug'"
-              :class="{ spinning: !!connecting }"
-              :size="16"
-            />{{
-              connecting ? t('common.connecting') : t('connections.choose')
-            }}
-          </button>
+        <WorkspaceTabs
+          :projects="projects"
+          :project-id="projectId"
+          :groups="groups"
+          :group="group"
+          :tab="tab"
+          @project="selectProject"
+          @group="selectGroup"
+          @select="selectTab"
+          @close="closeTab"
+          @new="newQuery"
+        />
+        <div
+          v-if="tab.empty"
+          class="result-empty panel"
+        >
+          <Icon
+            name="FolderOpen"
+            :size="28"
+          />
+          <p>{{ t('workspace.empty') }}</p>
         </div>
 
         <section
-          v-if="selectedObject"
+          v-else-if="selectedObject"
+          :key="tab.id"
           class="object-panel panel"
         >
+          <div class="object-title">
+            <h1>{{ selectedObject.name }}<span class="heading-dot">.</span></h1>
+            <span>{{ objectSubtitle }}</span>
+          </div>
           <header class="panel-tabs">
             <button
               :class="{ active: objectView === 'structure' }"
@@ -1925,21 +1886,16 @@ onBeforeUnmount(() => {
               <Icon
                 name="Table2"
                 :size="14"
-              />{{ t('explorer.showData') }}</button
-            ><button
-              class="icon-button"
-              :aria-label="t('explorer.closeObject')"
-              @click="clearObject"
-            >
-              <Icon
-                name="X"
-                :size="15"
-              />
+              />{{ t('explorer.showData') }}
             </button>
           </header>
           <DefinitionSettings
             v-if="objectView === 'definition'"
-            :model-value="objectDetails.pendingOptions ?? definitionSettings"
+            :model-value="
+              objectDetails.pendingOptions ??
+              objectDetails.settings ??
+              definitionSettings
+            "
             :catalog="objectDetails?.oracleCatalog"
             :database-type="active.type"
             :object-type="selectedObject.type"
@@ -2034,78 +1990,6 @@ onBeforeUnmount(() => {
             class="editor-panel panel"
             :style="{ height: editorHeight + 'px' }"
           >
-            <div
-              class="query-tabs"
-              role="tablist"
-              :aria-label="t('editor.tabs')"
-            >
-              <div
-                v-for="item in tabs"
-                :key="item.id"
-                :class="['query-tab', { active: currentTabId === item.id }]"
-              >
-                <button
-                  role="tab"
-                  :aria-selected="currentTabId === item.id"
-                  :title="item.connectionName || t('editor.unassigned')"
-                  @click="selectTab(item.id)"
-                >
-                  <DatabaseIcon
-                    v-if="item.databaseType"
-                    :type="item.databaseType"
-                    aria-hidden="true"
-                  />
-                  <Icon
-                    v-else
-                    name="FileCode2"
-                    :size="14"
-                  />{{ t('editor.tab', { number: item.id }) }}
-                  <small class="query-tab-connection">{{
-                    item.connectionName || t('editor.unassigned')
-                  }}</small>
-                  <Icon
-                    v-if="item.execution"
-                    name="LoaderCircle"
-                    class="spinning"
-                    :size="12"
-                  />
-                  <span
-                    v-if="item.sql"
-                    class="unsaved-dot"
-                    :title="t('editor.savedLocally')"
-                  ></span></button
-                ><button
-                  class="tab-close"
-                  :disabled="!!item.execution"
-                  :aria-label="
-                    t('editor.closeNamed', {
-                      name: t('editor.tab', { number: item.id }),
-                    })
-                  "
-                  @click="closeTab(item.id)"
-                >
-                  <Icon
-                    name="X"
-                    :size="12"
-                  />
-                </button>
-              </div>
-              <button
-                class="icon-button new-tab-button"
-                :aria-label="t('editor.newQuery')"
-                :title="t('editor.newTab')"
-                @click="newTab()"
-              >
-                <Icon
-                  name="Plus"
-                  :size="16"
-                />
-              </button>
-              <div class="spacer"></div>
-              <span class="editor-dialect">{{
-                databaseNames[tab.databaseType] || 'SQL'
-              }}</span>
-            </div>
             <div class="worksheet-binding">
               <template v-if="tab.connectionId">
                 <Icon
@@ -2280,6 +2164,7 @@ onBeforeUnmount(() => {
               :model-value="tab.sql"
               :database-type="tab.databaseType"
               :marks="tab.marks"
+              :viewport="tab.viewport"
               :batch-cursor="tab.batchCursor"
               :disabled="busy"
               @update:model-value="updateSql"

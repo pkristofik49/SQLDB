@@ -1,0 +1,201 @@
+<script setup>
+import { computed, ref, watchPostEffect } from 'vue';
+import { t } from '../preferences';
+import { objectKinds } from '../explorer';
+import { databaseNames } from '../connection-tree';
+import DatabaseIcon from './DatabaseIcon.vue';
+import Icon from './AppIcon.vue';
+
+const props = defineProps({
+  projects: Array,
+  projectId: String,
+  groups: Array,
+  group: Object,
+  tab: Object,
+});
+defineEmits(['project', 'group', 'select', 'close', 'new']);
+const root = ref(null);
+const projectsList = computed(() => [
+  { id: '', name: t('workspace.general') },
+  ...props.projects,
+]);
+function label(doc) {
+  return doc.object?.name ?? t('editor.tab', { number: doc.id });
+}
+function title(doc) {
+  if (!doc.object) return doc.connectionName || t('editor.unassigned');
+  const { schema, name, type } = doc.object;
+  return `${schema}.${name} · ${type}`;
+}
+function closeLabel(doc) {
+  return doc.object && doc === props.tab
+    ? t('explorer.closeObject')
+    : t('editor.closeNamed', { name: label(doc) });
+}
+function navigate(event) {
+  if (!event.target.matches('[role=tab]')) return;
+  const row = event.target.closest('[role=tablist]');
+  const tabs = [...row.querySelectorAll('[role=tab]')];
+  const index = tabs.indexOf(event.target);
+  const target = {
+    ArrowLeft: (index + tabs.length - 1) % tabs.length,
+    ArrowRight: (index + 1) % tabs.length,
+    Home: 0,
+    End: tabs.length - 1,
+  }[event.key];
+  if (target === undefined) return;
+  event.preventDefault();
+  tabs[target].focus();
+  tabs[target].click();
+}
+watchPostEffect(() => {
+  if (!root.value || !props.tab || !props.group) return;
+  for (const el of root.value.querySelectorAll('[aria-selected=true]')) {
+    const row = el.closest('[role=tablist]');
+    const item = el.closest('.query-tab') ?? el;
+    const rect = item.getBoundingClientRect();
+    const bounds = row.getBoundingClientRect();
+    if (rect.left < bounds.left) row.scrollLeft += rect.left - bounds.left;
+    else if (rect.right > bounds.right)
+      row.scrollLeft += rect.right - bounds.right;
+  }
+});
+</script>
+
+<template>
+  <div
+    ref="root"
+    class="workspace-tabs panel"
+    @keydown="navigate"
+  >
+    <div
+      class="project-tabs"
+      role="tablist"
+      :aria-label="t('workspace.projects')"
+    >
+      <button
+        v-for="project in projectsList"
+        :key="project.id"
+        role="tab"
+        :aria-selected="projectId === project.id"
+        :tabindex="projectId === project.id ? 0 : -1"
+        :title="project.name"
+        @click="$emit('project', project.id)"
+      >
+        <Icon
+          :name="project.id ? 'FolderOpen' : 'Layers'"
+          :size="15"
+        />
+        <span>{{ project.name }}</span>
+      </button>
+    </div>
+    <div
+      v-if="groups.length"
+      class="connection-tabs"
+      role="tablist"
+      :aria-label="t('workspace.connections')"
+    >
+      <button
+        v-for="item in groups"
+        :key="item.key"
+        class="connection-tab"
+        role="tab"
+        :aria-selected="group === item"
+        :tabindex="group === item ? 0 : -1"
+        :title="item.name"
+        @click="$emit('group', item)"
+      >
+        <DatabaseIcon
+          v-if="item.type"
+          :type="item.type"
+        />
+        <Icon
+          v-else
+          name="Unplug"
+          :size="14"
+        />
+        <span>{{ item.name }}</span>
+        <i
+          :class="item.connected ? 'live-dot' : 'disconnected-dot'"
+          :title="
+            t(item.connected ? 'common.connected' : 'common.disconnected')
+          "
+        ></i>
+        <Icon
+          v-if="item.documents.some((doc) => doc.execution)"
+          name="LoaderCircle"
+          class="spinning"
+          :size="12"
+        />
+      </button>
+    </div>
+    <div
+      v-if="group"
+      class="document-row"
+    >
+      <div
+        class="query-tabs"
+        role="tablist"
+        :aria-label="t('workspace.documents')"
+      >
+        <div
+          v-for="doc in group.documents"
+          :key="doc.id"
+          :class="['query-tab', { active: tab === doc }]"
+        >
+          <button
+            role="tab"
+            :aria-selected="tab === doc"
+            :tabindex="tab === doc ? 0 : -1"
+            :title="title(doc)"
+            @click="$emit('select', doc)"
+          >
+            <Icon
+              :name="objectKinds[doc.object?.type]?.icon || 'FileCode2'"
+              :size="14"
+            />
+            <span>{{ label(doc) }}</span>
+            <Icon
+              v-if="doc.execution"
+              name="LoaderCircle"
+              class="spinning"
+              :size="12"
+            />
+            <span
+              v-else-if="doc.sql"
+              class="unsaved-dot"
+              :title="t('editor.savedLocally')"
+            ></span>
+          </button>
+          <button
+            class="tab-close"
+            :disabled="!!doc.execution"
+            :aria-label="closeLabel(doc)"
+            :title="closeLabel(doc)"
+            @click="$emit('close', doc)"
+          >
+            <Icon
+              name="X"
+              :size="13"
+            />
+          </button>
+        </div>
+      </div>
+      <button
+        class="icon-button new-tab-button"
+        :aria-label="t('editor.newQuery')"
+        :title="t('editor.newTab')"
+        @click="$emit('new')"
+      >
+        <Icon
+          name="Plus"
+          :size="16"
+        />
+      </button>
+      <div class="spacer"></div>
+      <span class="editor-dialect">{{
+        databaseNames[tab.databaseType] || 'SQL'
+      }}</span>
+    </div>
+  </div>
+</template>

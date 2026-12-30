@@ -14,12 +14,13 @@ const props = defineProps({
   groups: Array,
   states: Map,
   activeId: String,
+  activeProject: String,
   connecting: String,
 });
 const collapsed = defineModel({ type: Boolean, required: true });
 const emit = defineEmits(['connect', 'disconnect', 'notify']);
 const connected = (id) => !!props.states.get(id)?.sessionId;
-const projects = ref([]);
+const projects = defineModel('projects', { type: Array, required: true });
 const expanded = reactive(new Set());
 const draft = ref(null);
 const error = ref('');
@@ -232,11 +233,14 @@ function removed(id) {
             <button
               class="project-account"
               :class="{
-                active: activeId === profile.id && connected(profile.id),
+                active:
+                  activeProject === project.id &&
+                  activeId === profile.id &&
+                  connected(profile.id),
               }"
               :disabled="!!connecting"
               :title="projectAccountLabel(profile)"
-              @click="emit('connect', profile)"
+              @click="emit('connect', profile, { projectId: project.id })"
             >
               <DatabaseIcon :type="profile.type" />
               <span>{{ projectAccountLabel(profile) }}</span>
@@ -251,7 +255,7 @@ function removed(id) {
                 :connected="connected(profile.id)"
                 :pending="connecting === profile.id"
                 :disabled="!!connecting"
-                @connect="emit('connect', profile)"
+                @connect="emit('connect', profile, { projectId: project.id })"
                 @disconnect="emit('disconnect', profile.id)"
               />
             </div>

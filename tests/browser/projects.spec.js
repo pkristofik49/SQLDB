@@ -112,7 +112,13 @@ test('projects share connections and toggle proxies separately', async ({
     const accounts = rows(user);
     const proxies = rows(proxy);
     await expect(pane.locator('.account-connect')).toHaveCount(4);
+    const first = pane.locator('.project-name strong').first();
     await proxies.first().locator('.account-connect').click();
+    const activeProject = page.locator('.project-tabs [aria-selected=true]');
+    await expect(activeProject).toHaveText(await first.innerText());
+    await expect(
+      page.locator('.connection-tab[aria-selected=true]'),
+    ).toContainText('PROJECT_USER[SALES]');
     await expect(proxies.locator('.live-dot')).toHaveCount(2);
     await expect(proxies.first().locator('.live-dot')).toBeVisible();
     await expect(proxies.locator('.account-disconnect')).toHaveCount(2);
@@ -121,6 +127,7 @@ test('projects share connections and toggle proxies separately', async ({
     await expect(proxies.first().locator('.account-disconnect')).toBeEnabled();
     await pane.screenshot({ path: 'test-results/project-connections.png' });
     await tree.locator('.account-connect').click();
+    await expect(activeProject).toHaveText('Bez projektu');
     await expect(accounts.locator('.live-dot')).toHaveCount(2);
     await expect(proxies.locator('.live-dot')).toHaveCount(2);
     await proxies.last().locator('.account-disconnect').click();

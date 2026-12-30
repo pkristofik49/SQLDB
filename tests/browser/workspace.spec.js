@@ -20,7 +20,9 @@ test('database icons match the engine across both themes', async ({ page }) => {
   );
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-  const tab = page.locator('.query-tab.active .database-icon');
+  const tab = page.locator(
+    '.connection-tab[aria-selected=true] .database-icon',
+  );
   await expect(tab).toHaveAttribute('data-type', 'sqlite');
   for (const theme of ['dark', 'light']) {
     if (theme === 'light') await page.locator('.theme-toggle').click();

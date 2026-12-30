@@ -14,11 +14,11 @@ function read(key) {
 }
 
 export function useDefinitionSettings(active, selected) {
-  const key = computed(() =>
-    active.value?.type === 'oracle' && selected.value
-      ? [globalKey, 'oracle', active.value.id, selected.value.type].join(':')
-      : globalKey,
-  );
+  const settingsKey = (profile, object) =>
+    profile?.type === 'oracle' && object
+      ? [globalKey, 'oracle', profile.id, object.type].join(':')
+      : globalKey;
+  const key = computed(() => settingsKey(active.value, selected.value));
   const definitionSettings = ref(null);
   watch(
     key,
@@ -29,10 +29,12 @@ export function useDefinitionSettings(active, selected) {
     { immediate: true, flush: 'sync' },
   );
 
-  function saveDefinitionSettings(value) {
-    definitionSettings.value = normalizeDefinitionOptions(value);
+  function saveDefinitionSettings(value, profile, object) {
+    const name = settingsKey(profile, object);
+    const settings = normalizeDefinitionOptions(value);
+    if (name === key.value) definitionSettings.value = settings;
     try {
-      localStorage.setItem(key.value, JSON.stringify(definitionSettings.value));
+      localStorage.setItem(name, JSON.stringify(settings));
     } catch {}
   }
   function optionsForDefinition(

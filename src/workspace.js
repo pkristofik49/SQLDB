@@ -35,15 +35,18 @@ export function worksheetConnection(tab, databases) {
   return state && connectionTarget(state.profile) === tab.target ? state : null;
 }
 
-export function createWorksheet(id, sql) {
+export function createWorksheet(id, sql, projectId = '') {
   return {
     id,
+    projectId,
     sql: sql.replace(/\r\n?/g, '\n'),
     connectionId: null,
     target: '',
     connectionName: '',
     databaseType: '',
     result: null,
+    resultView: 'results',
+    viewport: {},
     error: '',
     execution: null,
     stopOnError: true,
@@ -57,7 +60,11 @@ export function restoreWorksheets(saved, defaultSql) {
   const tabs = values
     .filter((tab) => typeof tab?.sql === 'string')
     .map((tab, index) => ({
-      ...createWorksheet(index + 1, tab.sql.slice(0, 200000)),
+      ...createWorksheet(
+        index + 1,
+        tab.sql.slice(0, 200000),
+        typeof tab.projectId === 'string' ? tab.projectId.slice(0, 200) : '',
+      ),
       stopOnError: tab.stopOnError !== false,
       connectionId:
         typeof tab.connectionId === 'string'
@@ -76,12 +83,15 @@ export function restoreWorksheets(saved, defaultSql) {
 }
 
 export function saveWorksheets(tabs) {
-  return tabs.map((tab) => ({
-    sql: tab.sql,
-    stopOnError: tab.stopOnError,
-    connectionId: tab.connectionId,
-    target: tab.target,
-    connectionName: tab.connectionName,
-    databaseType: tab.databaseType,
-  }));
+  return tabs
+    .filter((tab) => !tab.object)
+    .map((tab) => ({
+      projectId: tab.projectId,
+      sql: tab.sql,
+      stopOnError: tab.stopOnError,
+      connectionId: tab.connectionId,
+      target: tab.target,
+      connectionName: tab.connectionName,
+      databaseType: tab.databaseType,
+    }));
 }

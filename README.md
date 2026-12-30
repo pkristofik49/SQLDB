@@ -533,9 +533,11 @@ odpojení posledního účtu vybrané databáze se vybere první zbývající.
 
 Průzkumník zobrazuje přímo schémata s objekty ze všech připojených účtů včetně
 proxy. Pokud je schémat více, jsou zpočátku sbalená. Stejný objekt se zobrazí
-jen jednou. Pro jeho detail se použije první spojení v seznamu účtů, přes které
-byl objekt nalezen. **Zobrazit data** otevře SQL záložku svázanou s tímto
-spojením. Hledání a **Obnovit objekty** platí pro všechny účty vybrané databáze.
+jen jednou. V projektu má přednost vybrané spojení, pokud přes něj byl objekt
+nalezen, a potom další spojení projektu. Mimo projekt se použije první spojení,
+přes které byl objekt nalezen. **Zobrazit data** otevře SQL záložku svázanou s
+tímto spojením. Hledání a **Obnovit objekty** platí pro všechny účty vybrané
+databáze.
 
 Ikona obnovení vedle počtu objektů načte z databáze jen vybranou kategorii
 daného schématu. Například u tabulek se aktualizuje jejich seznam a počet.
@@ -618,6 +620,25 @@ PostgreSQL zpracuje proud výsledku s omezenou pamětí a do prohlížeče vrát
 nastavený počet řádků; pro omezení práce databáze používejte také SQL LIMIT /
 FETCH.
 
+## Okna v pracovním prostoru
+
+1. V horním řádku vyberte projekt nebo **Bez projektu**. Připojení otevřené z
+   levého panelu **Projekty** patří do příslušného projektu. Přes panel
+   **Připojení** otevřete účet v části **Bez projektu**.
+2. Ve druhém řádku vyberte konkrétní připojení. Uživatel a jeho proxy schémata
+   mají samostatné záložky. Výběrem odpojeného účtu můžete psát SQL i před
+   přihlášením.
+3. Třetí řádek obsahuje SQL editory a detaily objektů daného spojení. Tlačítko
+   **+** otevře další editor. Kliknutí na objekt v průzkumníku otevře jeho
+   detail nebo vrátí do popředí již otevřený detail. Objekt dostupný pouze přes
+   účet mimo projekt se otevře v části **Bez projektu**.
+
+V každém řádku můžete po zaměření záložky použít šipky doleva a doprava. Při
+přepínání se vrátíte k naposledy použitému oknu. Dva projekty se stejným účtem
+sdílejí živé spojení, ale mají vlastní editory, výsledky a detaily. Odpojení
+zavře detaily daného účtu ve všech projektech. Po odebrání účtu z projektu nebo
+smazání projektu najdete rozepsané SQL pod **Bez projektu**.
+
 ## Více databází současně
 
 Kliknutím na další uložené připojení otevřete další databázi, aniž se předchozí
@@ -625,10 +646,10 @@ odpojí. Zelená tečka označuje všechna živá připojení. Opětovný výbě
 profilu použije jeho existující spojení. Celkový limit serveru je 12 spojení.
 
 Každá SQL záložka je pevně svázaná s jedním profilem a jeho databázovým cílem.
-Jméno připojení je uvedeno v záložce, pod ní je také adresa databáze a stav
-spojení. Výběr jiného profilu otevře jeho vlastní SQL záložku. Přepnutí SQL
-záložky přepne zobrazenou aktivitu a zachová výběr databáze v průzkumníku.
-Výsledky, chyby a běžící dotazy zůstávají u příslušné záložky.
+Jméno připojení je uvedeno ve druhém řádku, pod záložkami je také adresa
+databáze a stav spojení. Přepnutí SQL záložky přepne zobrazenou aktivitu. V
+projektu se pro připojený účet vybere jeho databáze i v průzkumníku. Výsledky,
+chyby a běžící dotazy zůstávají u příslušné záložky.
 
 Ikona zástrčky na řádku odpojené databáze připojí postupně všechny její
 uživatele i proxy schémata. SQLDB si vyžádá chybějící heslo jednou pro daného

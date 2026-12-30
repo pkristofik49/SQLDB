@@ -1,17 +1,101 @@
-.query-tab {
-  min-width: 190px;
-  max-width: 290px;
+.workspace-tabs {
+  flex-shrink: 0;
+  margin-top: 12px;
+  margin-bottom: 8px;
+}
+.workspace-tabs [role='tablist'],
+.document-row {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+.workspace-tabs [role='tablist'] {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.project-tabs,
+.connection-tabs {
+  padding: 0 6px;
+  border-bottom: 1px solid var(--line);
+}
+.project-tabs {
+  background: var(--theme-surface-171d1f, #171d1f);
+  gap: 4px;
+}
+.project-tabs button,
+.connection-tab {
+  flex: none;
+  gap: 8px;
+  padding: 0 12px;
+  height: 36px;
+  max-width: min(360px, 85%);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.project-tabs button {
+  font-weight: 600;
+  border-bottom: 2px solid transparent;
+}
+.workspace-tabs [role='tab']:hover {
+  color: var(--green);
+}
+.project-tabs [aria-selected='true'] {
+  color: var(--green);
+  border-color: var(--green);
+}
+.connection-tabs {
+  padding-block: 4px;
+  gap: 4px;
+}
+.connection-tab {
+  height: 28px;
+  font-size: 0.75rem;
+  border-radius: 5px;
+}
+.connection-tab[aria-selected='true'] {
+  background: color-mix(in srgb, var(--green) 12%, transparent);
+  color: var(--green);
+}
+.document-row,
+.workspace-tabs .query-tabs {
+  background: var(--theme-surface-171d1f, #171d1f);
+  border-bottom: 0;
+  height: 34px;
+}
+.workspace-tabs .query-tab {
+  min-width: 126px;
+  max-width: 260px;
 }
 .query-tab > button:first-child {
   min-width: 0;
+  flex: 1 1 auto;
+  justify-content: flex-start;
 }
-.query-tab-connection {
-  font-size: 0.6875rem;
-  color: var(--muted);
-  max-width: 100px;
+.workspace-tabs [role='tab'] > span:first-of-type,
+.object-title > * {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.workspace-tabs svg,
+.workspace-tabs .tab-close {
+  flex-shrink: 0;
+}
+.object-title {
+  display: flex;
+  align-items: baseline;
+  padding: 10px 14px;
+  gap: 14px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.object-title h1 {
+  font-size: 1rem;
+  letter-spacing: normal;
+  flex-shrink: 0;
+  max-width: 60%;
 }
 .worksheet-binding {
   display: flex;
@@ -81,11 +165,11 @@
   .worksheet-state {
     font-size: 0.625rem;
   }
-  .query-tab {
-    min-width: 170px;
+  .workspace-tabs {
+    margin-top: 6px;
+    margin-bottom: 6px;
   }
-  .query-tab-connection {
-    font-size: 0.625rem;
-    max-width: 85px;
+  .workspace-tabs .editor-dialect {
+    display: none;
   }
 }

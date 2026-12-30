@@ -1,13 +1,21 @@
 <script setup>
 import { t, syntaxTheme, messageText } from '../preferences';
 import { highlightSql } from '../sql-highlight';
-import { computed, ref, watch, nextTick, onMounted } from 'vue';
+import {
+  computed,
+  ref,
+  watch,
+  nextTick,
+  onMounted,
+  onBeforeUnmount,
+} from 'vue';
 const props = defineProps({
   modelValue: String,
   databaseType: String,
   disabled: Boolean,
   marks: Object,
   batchCursor: Number,
+  viewport: Object,
 });
 const emit = defineEmits([
   'update:modelValue',
@@ -66,7 +74,30 @@ function moveToBatchCursor(offset, focus) {
   }
   sync();
 }
-onMounted(() => moveToBatchCursor(props.batchCursor, false));
+onBeforeUnmount(() => {
+  const field = input.value;
+  if (!props.viewport || !field) return;
+  Object.assign(props.viewport, {
+    selection: [
+      field.selectionStart,
+      field.selectionEnd,
+      field.selectionDirection,
+    ],
+    top: field.scrollTop,
+    left: field.scrollLeft,
+    batch: props.batchCursor,
+  });
+});
+onMounted(() => {
+  const saved = props.viewport;
+  if (!saved?.selection || saved.batch !== props.batchCursor)
+    return moveToBatchCursor(props.batchCursor, false);
+  input.value.setSelectionRange(...saved.selection);
+  input.value.scrollTop = saved.top;
+  input.value.scrollLeft = saved.left;
+  cursor();
+  sync();
+});
 watch(
   () => props.batchCursor,
   (offset) => moveToBatchCursor(offset, true),
