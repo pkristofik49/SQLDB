@@ -68,6 +68,7 @@
   opacity: 1;
   cursor: default;
 }
+.query-activity-rows,
 .query-activity-duration {
   font: 0.6875rem var(--mono);
   white-space: nowrap;
@@ -186,7 +187,13 @@
 .activity-history-list th:nth-child(4) {
   width: 54px;
 }
-.activity-run-count {
+.activity-history-list .activity-row-count {
+  width: 76px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.activity-run-count,
+td.activity-row-count {
   font-family: var(--mono);
 }
 .activity-detail-code code {
@@ -312,6 +319,9 @@
   .activity-history-list th:last-child {
     width: 78px;
   }
+  .activity-history-list .activity-row-count {
+    width: 56px;
+  }
   .activity-history-list td,
   .activity-history-list th {
     padding: 5px 4px;
@@ -404,6 +414,7 @@
     font-size: 0.5rem;
     padding: 2px 4px;
   }
+  .query-activity-rows,
   .query-activity-duration {
     font-size: 0.5rem;
   }

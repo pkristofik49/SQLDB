@@ -292,7 +292,7 @@ export function createStore(directory = dataDir) {
         item.sql,
         item.status,
         item.duration,
-        item.rowCount ?? 0,
+        item.rowCount ?? null,
         item.error ?? null,
         item.createdAt,
       );

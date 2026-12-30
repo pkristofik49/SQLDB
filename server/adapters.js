@@ -34,6 +34,18 @@ const normalize = (result) => ({
   rows: result.rows.map((row) => row.map(scalar)),
 });
 
+// SQLite's changes counter survives DDL and transaction commands. A WITH
+// statement without result columns also ends in a write.
+function sqliteChanges(sql, changes) {
+  const command = sql.replace(
+    /^(?:[\s;]|--[^\r\n]*(?:\r?\n|$)|\/\*[\s\S]*?\*\/)+/,
+    '',
+  );
+  return /^(?:INSERT|UPDATE|DELETE|REPLACE|WITH)\b/i.test(command)
+    ? Number(changes)
+    : null;
+}
+
 export async function connectAdapter(profile, password, onActivity) {
   const activity = createQueryObserver(onActivity);
   let db;
@@ -157,7 +169,7 @@ export async function connectAdapter(profile, password, onActivity) {
           return {
             columns: [],
             rows: [],
-            rowCount: Number(result.changes),
+            rowCount: sqliteChanges(sql, result.changes),
             truncated: false,
           };
         },
@@ -209,7 +221,11 @@ export async function connectAdapter(profile, password, onActivity) {
                       type: String(f.dataTypeID),
                     })),
                     rows: rows.slice(0, limit),
-                    rowCount: result.rowCount ?? 0,
+                    rowCount:
+                      result.rowCount ??
+                      (result.fields.length
+                        ? Math.min(rows.length, limit)
+                        : null),
                     truncated: rows.length > limit,
                   }),
                 ),
@@ -283,7 +299,7 @@ export async function connectAdapter(profile, password, onActivity) {
               rows: rows.slice(0, limit),
               rowCount: result.resultSet
                 ? Math.min(rows.length, limit)
-                : result.rowsAffected || 0,
+                : (result.rowsAffected ?? null),
               truncated: rows.length > limit,
             });
           } finally {

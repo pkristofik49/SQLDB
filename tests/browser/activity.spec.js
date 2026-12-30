@@ -1,5 +1,26 @@
 import { test, expect } from './fixtures';
 
+test('activity shows zero, a limited count and no count on error', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const editor = page.locator('.code-input');
+  const bar = page.locator('.query-activity');
+  const count = bar.locator('.query-activity-rows');
+  const run = async (sql) => {
+    await editor.fill(sql);
+    await editor.press('Control+Enter');
+  };
+  await run('SELECT 1 WHERE 0');
+  await expect(count).toHaveText('Řádky 0');
+  await run('SELECT 1 FROM customers a, customers b, customers c');
+  await expect(count).toHaveText('Řádky >1 000');
+  await run('SELECT * FROM missing_table');
+  await expect(bar.locator('.query-activity-label')).toHaveText('Chyba SQL');
+  await expect(count).toHaveCount(0);
+});
+
 test(
   'session window updates live, retains repeated ' +
     'SQL and loads history beyond the first ' +
@@ -130,6 +151,7 @@ test(
       'Internal SQL',
     );
     await expect(field.locator('.query-activity-label')).toHaveText('Last SQL');
+    await expect(field.locator('.query-activity-rows')).toHaveText(/Rows \d+/);
     await page
       .getByRole('button', { name: 'Close object', exact: true })
       .click();

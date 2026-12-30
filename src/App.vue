@@ -1790,7 +1790,7 @@ onBeforeUnmount(() => {
                   new Date(item.createdAt).toLocaleString(locale)
                 }}</span
                 ><span>{{ item.duration }} ms</span
-                ><span v-if="item.status === 'success'"
+                ><span v-if="item.status === 'success' && item.rowCount != null"
                   >{{ item.rowCount }} {{ t('common.rows') }}</span
                 >
               </div>
@@ -2403,12 +2403,16 @@ onBeforeUnmount(() => {
                   <span
                     >{{ item.connectionName
                     }}<span class="dot-separator">·</span
-                    >{{ item.duration }} ms<span class="dot-separator">·</span
-                    >{{
-                      item.error
-                        ? messageText(item.error)
-                        : t('results.rowCount', { count: item.rowCount })
-                    }}</span
+                    >{{ item.duration }} ms<template
+                      v-if="item.error || item.rowCount != null"
+                    >
+                      <span class="dot-separator">·</span
+                      >{{
+                        item.error
+                          ? messageText(item.error)
+                          : t('results.rowCount', { count: item.rowCount })
+                      }}</template
+                    ></span
                   >
                 </div>
                 <button

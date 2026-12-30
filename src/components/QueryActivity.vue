@@ -9,7 +9,11 @@ import {
 } from 'vue';
 import { t, locale, messageText } from '../preferences';
 import { api } from '../api';
-import { matchesActivity, activitySource } from '../activity-utils';
+import {
+  matchesActivity,
+  activitySource,
+  activityRows,
+} from '../activity-utils';
 import Icon from './AppIcon.vue';
 import ActivityRuns from './ActivityRuns.vue';
 import SqlCode from './SqlCode.vue';
@@ -289,6 +293,12 @@ onBeforeUnmount(() => {
         :database-type="databaseType"
       />
     </span>
+    <span
+      v-if="query?.rowCount != null"
+      class="query-activity-rows"
+    >
+      {{ t('activity.rows') }} {{ activityRows(query, locale) }}
+    </span>
     <span class="query-activity-count">{{ summary }}</span>
     <span
       v-if="query && !unavailable"
@@ -369,6 +379,12 @@ onBeforeUnmount(() => {
                 <th>{{ t('activity.started') }}</th>
                 <th>SQL</th>
                 <th>{{ t('activity.runCount') }}</th>
+                <th
+                  class="activity-row-count"
+                  :title="t('activity.latestRows')"
+                >
+                  {{ t('activity.rows') }}
+                </th>
                 <th>{{ t('activity.state') }}</th>
               </tr>
             </thead>
@@ -395,6 +411,12 @@ onBeforeUnmount(() => {
                   </button>
                 </td>
                 <td class="activity-run-count">{{ entry.runCount }}</td>
+                <td
+                  class="activity-row-count"
+                  :title="t('activity.latestRows')"
+                >
+                  {{ activityRows(entry, locale) }}
+                </td>
                 <td :class="entry.state">
                   {{ t(`activity.state.${entry.state}`) }}
                   <small>{{ duration(entry) }}</small>

@@ -33,6 +33,8 @@ export function createActivityGroups(entries) {
       startedAt: latest.startedAt,
       state: latest.state,
       duration: latest.duration,
+      rowCount: latest.rowCount,
+      moreRows: latest.moreRows,
     };
   }
 

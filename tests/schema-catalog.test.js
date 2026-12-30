@@ -34,7 +34,10 @@ test('Postgres catalogs bind owners and retain all rows', async (context) => {
   context.mock.method(pg, 'Client', function () {
     return new Client();
   });
-  const adapter = await connectAdapter({ type: 'postgres' }, '');
+  const events = [];
+  const adapter = await connectAdapter({ type: 'postgres' }, '', (event) =>
+    events.push(event),
+  );
   context.after(() => adapter.close());
   assert.deepEqual(await adapter.schemas(), ['Report & Co']);
   assert.ok(calls[0].text.includes('has_schema_privilege'));
@@ -52,4 +55,8 @@ test('Postgres catalogs bind owners and retain all rows', async (context) => {
   await adapter.objects('Report & Co', 'TABLE');
   assert.deepEqual(calls[3].values, ['Report & Co', 'TABLE']);
   assert.ok(calls[3].text.includes('AND type=$2'));
+  const preview = await adapter.execute('SELECT * FROM objects', 2);
+  assert.equal(preview.rows.length, 2);
+  assert.equal(events.at(-1).rowCount, 10001);
+  assert.equal(events.at(-1).moreRows, undefined);
 });

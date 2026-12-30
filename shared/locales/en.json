@@ -534,6 +534,8 @@
   "activity.summary": "{sql} SQL / {count} runs",
   "activity.mixed": "User and internal SQL",
   "activity.runCount": "Runs",
+  "activity.rows": "Rows",
+  "activity.latestRows": "Rows in the latest run",
   "activity.runsTitle": "Individual executions ({count})",
   "activity.noBinds": "No bind parameters.",
   "activity.loadMoreRuns": "Load older executions",

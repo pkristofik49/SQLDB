@@ -61,9 +61,13 @@ async function oracle(context, { readOnly = true, count = 4001 } = {}) {
       const error = control.failSql?.(sql, binds);
       if (error) throw error;
       if (sql.includes('catalog_row')) {
-        const bounds = sql.includes('owner=:1') ? binds.slice(1) : binds;
-        return result(catalog.slice(bounds[0], bounds[1]));
+        const [start, end] = binds.slice(-2);
+        const rows = sql.includes('object_type=:')
+          ? catalog.filter((row) => row.type === binds.at(-3))
+          : catalog;
+        return result(rows.slice(start, end));
       }
+      if (sql.startsWith('UPDATE ')) return { rowsAffected: 3 };
       if (sql.includes('all_objects')) return result([{ found: 1 }]);
       if (sql.includes('dbms_metadata_transform_params'))
         return result(control.params?.[binds[0]] ?? []);
@@ -147,7 +151,7 @@ async function oracle(context, { readOnly = true, count = 4001 } = {}) {
     (event) => events.push(event),
   );
   context.after(() => adapter.close());
-  return { adapter, calls, events, control };
+  return { adapter, calls, events, control, catalog };
 }
 const sqlCalls = (calls) =>
   calls.filter((call) => call.kind === 'execute' || call.kind === 'rollback');
@@ -160,8 +164,7 @@ const transactions = (calls) =>
 const pair = ['SET TRANSACTION READ ONLY', 'ROLLBACK'];
 const table = { schema: 'APP', name: 'SAMPLE', type: 'TABLE' };
 
-test('Oracle DDL settings pass through HTTP to DBMS_METADATA', async (t) => {
-  const { adapter, calls } = await oracle(t);
+async function serveOracle(t, adapter) {
   const sessions = {
     get: () => ({ profile: { type: 'oracle' } }),
     call: (id, method, ...args) => adapter[method](...args),
@@ -172,7 +175,46 @@ test('Oracle DDL settings pass through HTTP to DBMS_METADATA', async (t) => {
   );
   await new Promise((resolve) => server.once('listening', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
-  const base = 'http://127.0.0.1:' + server.address().port;
+  return 'http://127.0.0.1:' + server.address().port;
+}
+
+test('Oracle view refresh filters ALL_OBJECTS before pagination', async (t) => {
+  const { adapter, calls, events, catalog } = await oracle(t);
+  catalog.at(-1).type = 'VIEW';
+  const base = await serveOracle(t, adapter);
+  const response = await fetch(
+    base + '/api/sessions/test/objects?schema=APP&type=VIEW',
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), [catalog.at(-1)]);
+  const selects = sqlCalls(calls).filter((call) =>
+    call.sql.includes('all_objects'),
+  );
+  assert.equal(selects.length, 1);
+  assert.match(selects[0].sql, /WHERE owner=:1 AND object_type=:2/);
+  assert.deepEqual(selects[0].binds, ['APP', 'VIEW', 0, 2000]);
+  const activity = createActivityState();
+  for (const event of events) activity.update(event);
+  const { last } = activity.snapshot();
+  assert.equal(last.sql, selects[0].sql);
+  assert.deepEqual(last.binds, selects[0].binds);
+  assert.equal(last.rowCount, 1);
+  assert.ok(
+    events
+      .filter((e) => e.phase === 'transaction')
+      .every((e) => e.rowCount == null),
+  );
+});
+
+test('Oracle activity includes affected rows for writes', async (t) => {
+  const { adapter, events } = await oracle(t, { readOnly: false });
+  await adapter.execute('UPDATE sample SET value=1');
+  assert.equal(events.at(-1).rowCount, 3);
+});
+
+test('Oracle DDL settings pass through HTTP to DBMS_METADATA', async (t) => {
+  const { adapter, calls } = await oracle(t);
+  const base = await serveOracle(t, adapter);
   async function generate(transforms) {
     return fetch(base + '/api/sessions/test/details', {
       method: 'POST',
@@ -350,6 +392,11 @@ test(
       .groups()
       .entries.find((entry) => entry.sql.includes('catalog_row'));
     assert.equal(group.runCount, 3);
+    assert.equal(group.rowCount, 1);
+    assert.deepEqual(
+      activity.runs(group.id).entries.map((entry) => entry.rowCount),
+      [1, 2000, 2000],
+    );
     assert.deepEqual(
       activity.runs(group.id).entries.map((entry) => entry.binds),
       [

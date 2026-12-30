@@ -284,8 +284,11 @@ async function exportData() {
       /></span>
       <h3>{{ t('results.executed') }}</h3>
       <p>
-        {{ t('results.affected', { count: result.rowCount }) }}
-        <span class="dot-separator">·</span> {{ result.duration }} ms
+        <template v-if="result.rowCount != null">
+          {{ t('results.affected', { count: result.rowCount }) }}
+          <span class="dot-separator">·</span>
+        </template>
+        {{ result.duration }} ms
       </p>
     </div>
     <div

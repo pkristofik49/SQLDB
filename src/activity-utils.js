@@ -1,3 +1,9 @@
+export function activityRows(entry, locale) {
+  if (entry?.rowCount == null) return '';
+  const count = entry.rowCount.toLocaleString(locale);
+  return entry.moreRows ? '>' + count : count;
+}
+
 export function matchesActivity(entry, search, source) {
   if (source !== 'all' && entry.source !== source) return false;
   const term = search.trim().toLowerCase();

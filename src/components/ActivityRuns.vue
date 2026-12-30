@@ -2,7 +2,11 @@
 import { ref, shallowRef, computed, watch, onBeforeUnmount } from 'vue';
 import { api } from '../api';
 import { t, locale, messageText } from '../preferences';
-import { matchesActivity, activitySource } from '../activity-utils';
+import {
+  matchesActivity,
+  activitySource,
+  activityRows,
+} from '../activity-utils';
 import SqlCode from './SqlCode.vue';
 
 const props = defineProps({
@@ -140,7 +144,15 @@ function duration(entry) {
           {{ t(`activity.state.${entry.state}`) }} · {{ duration(entry) }}
         </span>
       </header>
-      <p class="muted">{{ t(activitySource(entry)) }}</p>
+      <p class="muted">
+        {{ t(activitySource(entry)) }}
+        <span
+          v-if="entry.rowCount != null"
+          class="activity-run-rows"
+        >
+          · {{ t('activity.rows') }} {{ activityRows(entry, locale) }}
+        </span>
+      </p>
       <h4>{{ t('activity.binds') }}</h4>
       <pre class="activity-detail-bindings">{{
         Object.keys(entry.binds ?? {}).length

@@ -36,8 +36,16 @@ export function createQueryObserver(publish = () => {}) {
       send(query);
       try {
         const result = await execute();
+        const counts = {};
+        if (phase === 'execute' && Number.isSafeInteger(result?.rowCount)) {
+          counts.rowCount = result.rowCount;
+          // PostgreSQL can supply the full count even for a limited preview.
+          if (result.truncated && result.rowCount === result.rows?.length)
+            counts.moreRows = true;
+        }
         send({
           ...query,
+          ...counts,
           state: 'success',
           endedAt: Date.now(),
           duration: Date.now() - query.startedAt,

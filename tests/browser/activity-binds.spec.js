@@ -25,8 +25,16 @@ test('a repeated view refresh opens its group beyond page one', async ({
   await expect(bar.locator('code')).toContainText('SELECT 100');
   await refresh.click();
   await expect(bar.locator('code')).toContainText('upper(type)=?');
+  await expect(bar.locator('.query-activity-rows')).toHaveText('Řádky 2');
   await bar.click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('tr.selected .activity-row-count')).toHaveText(
+    '2',
+  );
+  await expect(dialog.locator('.activity-run-rows')).toHaveText([
+    /Řádky 2/,
+    /Řádky 2/,
+  ]);
   await expect(dialog.locator('.activity-detail-code')).toContainText(
     'upper(type)=?',
   );

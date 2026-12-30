@@ -326,6 +326,40 @@ test('writable profile commits DDL and DML, including triggers', async () => {
     sql: "INSERT INTO notes(body) VALUES ('hello')",
   });
   assert.equal(insert.data.rowCount, 1);
+  const run = async (sql, limit) => {
+    const result = await request(`/sessions/${id}/query`, 'POST', {
+      sql,
+      limit,
+    });
+    assert.equal(result.status, 200);
+    const log = await request(`/sessions/${id}/activity/history?limit=1`);
+    const entry = log.data.entries[0];
+    assert.equal(entry.sql, sql);
+    return entry;
+  };
+  const added = await run("INSERT INTO notes(body) VALUES ('a'), ('b')");
+  assert.equal(added.rowCount, 2);
+  const ddl = await run('CREATE INDEX by_body ON notes(body)');
+  assert.equal(ddl.rowCount, undefined);
+  const limited = await run('SELECT * FROM notes', 2);
+  assert.equal(limited.rowCount, 2);
+  assert.equal(limited.moreRows, true);
+  const updated = await run("/* write */ UPDATE notes SET body='x' WHERE id>1");
+  assert.equal(updated.rowCount, 2);
+  const deleted = await run('DELETE FROM notes WHERE id>1');
+  assert.equal(deleted.rowCount, 2);
+  const empty = await run('DELETE FROM notes WHERE id>1');
+  assert.equal(empty.rowCount, 0);
+  const groups = await request(`/sessions/${id}/activity/groups`);
+  const group = groups.data.entries.find((item) => item.sql === empty.sql);
+  assert.equal(group.rowCount, 0);
+  const runs = await request(
+    `/sessions/${id}/activity/groups/${group.id}/runs`,
+  );
+  assert.deepEqual(
+    runs.data.entries.map((item) => item.rowCount),
+    [0, 2],
+  );
   const persisted = await request(`/sessions/${sessionId}/query`, 'POST', {
     sql: 'SELECT body FROM notes',
   });
