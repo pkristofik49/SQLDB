@@ -443,9 +443,14 @@ poměr připojení a DB exploreru.
 
 ## Jazyk a vzhled
 
-Ozubené kolečko nad ikonou instalace v levém panelu otevře **Nastavení**. Vlevo
-je seznam kategorií a vpravo jejich obsah. Ukázkový přepínač v části **Obecné**
-platí jen do zavření dialogu.
+Ozubené kolečko nad ikonou instalace v levém panelu otevře **Nastavení**. Změny
+v tomto dialogu se okamžitě ukládají do tabulky `app_settings` v
+`data/sqldb.sqlite`. Všechna okna SQLDB na stejném serveru načítají tyto volby
+při spuštění. Ukládá se i ukázková volba v části **Obecné**.
+
+V části **SQL editor** můžete vypnout **Zobrazovat čísla řádků** pro všechny SQL
+záložky. Výchozí stav je zapnuto. Barevné značky výsledků příkazů zůstanou
+viditelné i při skrytém číslování.
 
 V horní liště je volba **Čeština / English** a tlačítko se sluncem nebo měsícem
 pro **světlý / tmavý režim**. Změny jsou okamžité a nevyžadují nové databázové
@@ -644,7 +649,7 @@ verze se aktivuje po zavření všech oken aplikace.
 
 ## Uložení a provoz
 
-- `data/sqldb.sqlite`: profily bez hesel a historie SQL.
+- `data/sqldb.sqlite`: profily, historie SQL a volby z dialogu Nastavení.
 - `data/demo.sqlite`: samostatná ukázková databáze.
 - `localStorage` v prohlížeči: rozepsané SQL záložky.
 - `SQLDB_DATA_DIR`: volitelné umístění dat serveru.

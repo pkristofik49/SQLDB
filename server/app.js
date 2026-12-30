@@ -57,6 +57,10 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     res.json({ ok: true, ...(await readVersion()) }),
   );
   app.get('/api/connections', (req, res) => res.json(store.list()));
+  app.get('/api/settings', (req, res) => res.json(store.getSettings()));
+  app.put('/api/settings/:name', (req, res) =>
+    res.json(store.saveSetting(req.params.name, req.body?.value)),
+  );
   registerHierarchy(app, store, sessions);
   app.get('/api/projects', (req, res) => res.json(store.listProjects()));
   app.post('/api/projects/directories', async (req, res) =>

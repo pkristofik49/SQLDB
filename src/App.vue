@@ -63,6 +63,16 @@ const version = computed(() => {
   const { version, commit } = build.value;
   return commit ? `${version} · ${commit}` : version;
 });
+const settings = ref(null);
+const settingsError = ref('');
+async function loadSettings() {
+  settingsError.value = '';
+  try {
+    settings.value = await api('/settings');
+  } catch (e) {
+    settingsError.value = e.message;
+  }
+}
 const connections = ref([]),
   catalog = ref([]),
   folders = ref([]),
@@ -1217,6 +1227,7 @@ function closeAllConnections(event) {
   }
 }
 onMounted(async () => {
+  loadSettings();
   // Keep the embedded build version offline or without a server checkout.
   api('/health')
     .then((health) => {
@@ -2330,6 +2341,7 @@ onBeforeUnmount(() => {
               :model-value="tab.sql"
               :database-type="tab.databaseType"
               :marks="tab.marks"
+              :show-line-numbers="settings?.showLineNumbers ?? true"
               :viewport="tab.viewport"
               :batch-cursor="tab.batchCursor"
               :disabled="busy"
@@ -2562,6 +2574,9 @@ onBeforeUnmount(() => {
     </main>
     <AppSettings
       v-if="settingsOpen"
+      v-model="settings"
+      :load-error="settingsError"
+      @retry="loadSettings"
       @close="settingsOpen = false"
     />
     <ConnectionModal

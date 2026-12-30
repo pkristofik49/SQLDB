@@ -1076,15 +1076,15 @@ h1 {
   position: relative;
   padding-bottom: 27px;
 }
-.line-numbers,
+.editor-gutter,
 .code-highlight,
 .code-input,
 .definition-view pre {
   font: var(--sql-font-size) / 1.5 var(--mono);
 }
-.line-numbers {
+.editor-gutter {
   position: relative;
-  width: 52px;
+  width: 21px;
   min-width: max-content;
   padding: 18px 16px 36px 5px;
   flex-shrink: 0;
@@ -1094,8 +1094,12 @@ h1 {
   user-select: none;
   background: var(--sql-editor-background);
 }
-.line-numbers > div {
+.line-numbers {
+  width: 52px;
+}
+.editor-gutter > div {
   position: relative;
+  height: 1.5em;
 }
 .statement-mark {
   position: absolute;

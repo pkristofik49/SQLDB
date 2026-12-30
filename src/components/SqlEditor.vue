@@ -14,6 +14,7 @@ const props = defineProps({
   databaseType: String,
   disabled: Boolean,
   marks: Object,
+  showLineNumbers: { type: Boolean, default: true },
   batchCursor: Number,
   viewport: Object,
 });
@@ -141,7 +142,7 @@ function keydown(event) {
     });
   }
 }
-watch([() => props.modelValue, syntaxTheme], () =>
+watch([() => props.modelValue, syntaxTheme, () => props.showLineNumbers], () =>
   nextTick(() => {
     if (input.value) {
       sync();
@@ -164,13 +165,18 @@ defineExpose({
   <div class="editor-body">
     <div
       ref="gutter"
-      class="line-numbers"
+      class="editor-gutter"
+      :class="{ 'line-numbers': showLineNumbers }"
     >
       <div
         v-for="n in lines"
         :key="n"
       >
-        <span aria-hidden="true">{{ n }}</span>
+        <span
+          v-if="showLineNumbers"
+          aria-hidden="true"
+          >{{ n }}</span
+        >
         <span
           v-if="marks[n]"
           class="statement-mark"

@@ -7,6 +7,7 @@ import { createCredentialVault, sameCredentialTarget } from './credentials.js';
 import { validTnsAlias } from '../shared/oracle-settings.js';
 import { createDatabaseGroups } from './database-groups.js';
 import { createProjects } from './projects.js';
+import { createSettings } from './settings.js';
 import { createSqliteFile } from './sqlite-file.js';
 import {
   createConnectionHierarchy,
@@ -60,6 +61,7 @@ export function createStore(directory = dataDir) {
   const store = {
     ...groups,
     ...createProjects(db),
+    ...createSettings(db),
     list: () =>
       db.prepare(`${selectProfiles} ORDER BY c.rowid`).all().map(publicProfile),
     get,

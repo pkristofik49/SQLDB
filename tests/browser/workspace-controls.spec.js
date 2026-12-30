@@ -1,25 +1,95 @@
 import { test, expect } from './fixtures';
 
-test('settings use two panes and only affect the example', async ({ page }) => {
-  await page.goto('/');
+test('settings persist in SQLite and apply to every SQL editor', async ({
+  page,
+}) => {
+  const initial = await (await page.request.get('/api/settings')).json();
+  const reset = (key, value) =>
+    page.request.put('/api/settings/' + key, { data: { value } });
   const button = page.locator('.activity-bottom').getByRole('button', {
     name: 'Nastavení',
     exact: true,
   });
-  await button.click();
   const dialog = page.getByRole('dialog', { name: 'Nastavení' });
-  const control = dialog.getByRole('switch', { name: 'Ukázkové nastavení' });
-  await dialog.getByRole('button', { name: 'Obecné' }).click();
-  await expect(control).toBeFocused();
-  await control.check({ force: true });
-  await expect(control).toBeChecked();
-  await dialog.screenshot({ path: 'test-results/settings-example.png' });
-  await page.keyboard.press('Escape');
-  await expect(dialog).not.toBeVisible();
-  await button.click();
-  await expect(control).not.toBeChecked();
-  await dialog.locator('footer button').click();
-  await expect(dialog).not.toBeVisible();
+  const example = dialog.getByRole('switch', { name: 'Ukázkové nastavení' });
+  const editorTab = dialog.getByRole('button', { name: 'SQL editor' });
+  const numbers = dialog.getByRole('switch', {
+    name: 'Zobrazovat čísla řádků',
+  });
+  const gutter = page.locator('.editor-gutter');
+  const field = page.locator('.code-input');
+  const change = async (control) => {
+    await control.click();
+    await expect(control).toBeEnabled();
+  };
+  try {
+    await reset('example', false);
+    await reset('showLineNumbers', true);
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await expect(gutter).toContainText('123');
+    const before = await gutter.boundingBox();
+    await button.click();
+    await dialog.getByRole('button', { name: 'Obecné' }).click();
+    await expect(example).toBeFocused();
+    await change(example);
+    await expect(example).toBeChecked();
+    await editorTab.click();
+    await expect(numbers).toBeChecked();
+    await change(numbers);
+    await expect(numbers).not.toBeChecked();
+    await dialog.screenshot({ path: 'test-results/settings-editor.png' });
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(gutter).toHaveText('');
+    expect((await gutter.boundingBox()).width).toBeLessThan(before.width);
+    await page.locator('.new-tab-button').click();
+    await expect(gutter).toHaveText('');
+    const sql = '\n'.repeat(50) + 'SELECT 1;\nSELECT missing;';
+    await field.fill(sql);
+    await field.press('Control+Home');
+    await field.press('F9');
+    const failed = page.locator('.statement-mark.failed');
+    await expect(failed).toBeInViewport();
+    await expect(page.locator('.statement-mark.succeeded')).toBeInViewport();
+    await expect(gutter).toHaveText('');
+    await page.reload();
+    await expect(field).toHaveValue(sql);
+    await expect(page.locator('.line-numbers')).toHaveCount(0);
+    await button.click();
+    await expect(example).toBeChecked();
+    await editorTab.click();
+    await expect(numbers).not.toBeChecked();
+    await change(numbers);
+    await dialog.locator('footer button').click();
+    await expect(gutter).toContainText('5152');
+    await page.locator('.query-tab').first().getByRole('tab').click();
+    await expect(gutter).toContainText('123');
+  } finally {
+    for (const [key, value] of Object.entries(initial)) await reset(key, value);
+  }
+});
+
+test('failed settings changes restore the saved value', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .locator('.activity-bottom')
+    .getByRole('button', {
+      name: 'Nastavení',
+      exact: true,
+    })
+    .click();
+  const dialog = page.locator('.app-settings');
+  await dialog.getByRole('button', { name: 'SQL editor' }).click();
+  const numbers = dialog.getByRole('switch');
+  await expect(numbers).toBeChecked();
+  await page.route('**/api/settings/showLineNumbers', (route) =>
+    route.fulfill({ status: 400, json: { error: 'Cannot save' } }),
+  );
+  await numbers.click();
+  await expect(dialog.getByRole('alert')).toHaveText('Cannot save');
+  await expect(numbers).toBeChecked();
+  await expect(page.locator('.line-numbers')).toBeVisible();
 });
 
 test('edit locks the engine and confirms both deletions', async ({ page }) => {

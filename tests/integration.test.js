@@ -44,6 +44,27 @@ after(async () => {
   });
 });
 
+test('SQLite settings persist and validate individual switches', async () => {
+  const path = '/settings';
+  const initial = { example: false, showLineNumbers: true };
+  assert.deepEqual((await request(path)).data, initial);
+  const put = (name, value) => request(path + '/' + name, 'PUT', { value });
+  assert.equal((await put('showLineNumbers', false)).status, 200);
+  assert.equal((await put('example', true)).status, 200);
+  for (const value of ['false', null, 0, {}, undefined])
+    assert.equal((await put('showLineNumbers', value)).status, 400);
+  assert.equal((await put('unknown', true)).status, 400);
+  assert.equal((await put('__proto__', true)).status, 400);
+  const saved = { example: true, showLineNumbers: false };
+  assert.deepEqual((await request(path)).data, saved);
+  const second = createStore(directory);
+  try {
+    assert.deepEqual(second.getSettings(), saved);
+  } finally {
+    second.close();
+  }
+});
+
 test('profiles persist, exclude passwords and validate ports', async () => {
   const result = await request('/connections', 'POST', {
     name: 'Postgres test',
