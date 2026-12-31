@@ -499,10 +499,11 @@ motivu platí pro tento prohlížeč (`sqldb-locale`, `sqldb-theme-id`,
 V části **SQL editor → Zvýraznění syntaxe SQL** lze upravit světlou a tmavou
 paletu i **SQL Navigator**. U každé kategorie textu lze zvolit barvu, tučné
 písmo a kurzívu. **Nová varianta** vytvoří vlastní paletu. V horní liště ji
-vyberete nezávisle na motivu. Volba **Podle režimu** přepíná mezi světlou a
-tmavou paletou podle základu motivu. Palety se ukládají do SQLite tabulky
-`syntax_palettes`. V prohlížeči zůstává výběr `sqldb-syntax-theme` a kopie palet
-pro offline použití `sqldb-syntax-cache`.
+vyberete nezávisle na motivu. Při prvním spuštění nebo po přechodu z volby
+**Podle režimu** se vybere paleta podle aktuálního motivu. Pozdější změny motivu
+výběr palety nezmění. Palety se ukládají do SQLite tabulky `syntax_palettes`. V
+prohlížeči zůstává výběr `sqldb-syntax-theme` a kopie palet pro offline použití
+`sqldb-syntax-cache`.
 
 Pozadí editoru, aktivního řádku, výběru a zdrojového kódu se nastavuje pouze v
 části **Zobrazení**. SQLDB upraví málo kontrastní odstíny při vykreslení pro

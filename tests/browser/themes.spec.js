@@ -98,7 +98,7 @@ test('custom theme, syntax, fonts, reload, rename and delete', async ({
     const syntax = page.locator('.syntax-control select');
     await syntax.selectOption('navigator');
     await expect(editor).toHaveCSS('background-color', 'rgb(1, 2, 3)');
-    await syntax.selectOption('auto');
+    await syntax.selectOption('dark');
     await expect(editor).toHaveCSS('background-color', 'rgb(1, 2, 3)');
     await open(page);
     await dialog.getByLabel('Název motivu').fill(name + ' 2');

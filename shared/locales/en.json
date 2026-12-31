@@ -549,7 +549,6 @@
   "app.description": "SQLDB — your database workspace. Oracle, PostgreSQL and SQLite in one app.",
   "settings.language": "Language",
   "settings.syntax": "SQL syntax highlighting",
-  "settings.syntaxAuto": "Match app theme",
   "settings.syntaxLight": "Default light",
   "settings.syntaxDark": "Default dark",
   "settings.syntaxNavigator": "SQL Navigator",

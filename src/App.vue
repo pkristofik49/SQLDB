@@ -1766,7 +1766,6 @@ onBeforeUnmount(() => {
                 v-model="syntaxTheme"
                 :aria-label="t('settings.syntax')"
               >
-                <option value="auto">{{ t('settings.syntaxAuto') }}</option>
                 <option
                   v-for="palette in syntaxPalettes"
                   :key="palette.id"

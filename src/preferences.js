@@ -20,12 +20,14 @@ watch(formatSessionSql, (enabled) => {
     localStorage.setItem(formatKey, String(enabled));
   } catch {}
 });
-export const syntaxTheme = ref(
-  read('sqldb-syntax-theme', 'auto', ['auto', 'light', 'dark', 'navigator']),
-);
+export const syntaxTheme = ref(theme.value);
 try {
   const saved = localStorage.getItem('sqldb-syntax-theme');
-  if (/^[1-9]\d*$/.test(saved)) syntaxTheme.value = saved;
+  if (
+    ['light', 'dark', 'navigator'].includes(saved) ||
+    /^[1-9]\d*$/.test(saved)
+  )
+    syntaxTheme.value = saved;
 } catch {}
 export const t = (key, params) => translate(locale.value, key, params);
 export const messageText = (value) => translateMessage(locale.value, value);

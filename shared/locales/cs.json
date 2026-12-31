@@ -549,7 +549,6 @@
   "app.description": "SQLDB — váš prostor pro databáze. Oracle, PostgreSQL a SQLite v jedné aplikaci.",
   "settings.language": "Jazyk",
   "settings.syntax": "Zvýraznění syntaxe SQL",
-  "settings.syntaxAuto": "Podle režimu",
   "settings.syntaxLight": "Výchozí světlé",
   "settings.syntaxDark": "Výchozí tmavé",
   "settings.syntaxNavigator": "SQL Navigator",

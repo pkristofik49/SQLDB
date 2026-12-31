@@ -40,11 +40,7 @@ function library(path, presets, cache, selected, base, name, valid) {
   );
   function apply(items, id) {
     list.value = items;
-    selected.value =
-      items.some((item) => item.id === id) ||
-      (path === '/palettes' && id === 'auto')
-        ? id
-        : base.value;
+    selected.value = items.some((item) => item.id === id) ? id : base.value;
     error.value = '';
     try {
       localStorage.setItem(cache, JSON.stringify(items));
@@ -197,8 +193,7 @@ watch(
       'data-line-highlight',
       !next['--sql-current-line'].match(/^#\w{6}00$/),
     );
-    root.dataset.syntax =
-      syntaxTheme.value === 'auto' ? appearance.value.base : syntaxTheme.value;
+    root.dataset.syntax = syntaxTheme.value;
     const assign = (key, value) => {
       if (key.startsWith('--')) root.style.setProperty(key, value);
       else root.style[key] = value;

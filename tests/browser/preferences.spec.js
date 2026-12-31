@@ -88,7 +88,7 @@ test('SQL Navigator uses the app background and survives reload', async ({
   await page.locator('.editor-body').screenshot({
     path: 'test-results/navigator-scroll.png',
   });
-  await menu.selectOption('auto');
+  await menu.selectOption('dark');
   await expect(code).toHaveCSS('background-image', 'none');
 });
 
@@ -112,7 +112,8 @@ test('SQL palette is independent of the app theme', async ({ page }) => {
     });
   const sql = 'SELECT 17 AS example;';
   await editor.fill(sql);
-  await expect(menu).toHaveValue('auto');
+  await expect(menu).toHaveValue('dark');
+  await expect(menu.locator('option[value="auto"]')).toHaveCount(0);
   const dark = await palette();
   await menu.selectOption('light');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -146,10 +147,11 @@ test('SQL palette is independent of the app theme', async ({ page }) => {
     page.locator('.query-activity-sql .syntax-keyword').first(),
   ).toHaveCSS('color', sourceColor);
   await page.screenshot({ path: 'test-results/light-with-dark-sql.png' });
-  await menu.selectOption('auto');
+  await menu.selectOption('light');
   await expect(definition).toHaveCSS('color', lightApp.keyword);
   await themeMenu.selectOption('dark');
-  await expect(definition).toHaveCSS('color', dark.keyword);
+  await expect(menu).toHaveValue('light');
+  await expect(definition).toHaveCSS('color', light.keyword);
 });
 
 test('SQL token colors differ in both themes', async ({ page }) => {
@@ -325,6 +327,7 @@ test(
     await context.addInitScript(() => {
       localStorage.setItem('sqldb-locale', 'en');
       localStorage.setItem('sqldb-theme', 'light');
+      localStorage.setItem('sqldb-syntax-theme', 'auto');
     });
     await page.goto('/');
     await expect(page.locator('.result-table tbody tr').first()).toBeVisible();
@@ -356,7 +359,10 @@ test(
       name: 'SQL syntax highlighting',
     });
     await expect(syntax).toBeInViewport();
-    await syntax.selectOption('light');
+    await expect(syntax).toHaveValue('light');
+    expect(
+      await page.evaluate(() => localStorage.getItem('sqldb-syntax-theme')),
+    ).toBe('light');
     await page.locator('.theme-picker select').selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-syntax', 'light');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
