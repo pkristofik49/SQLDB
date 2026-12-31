@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import ThemeSettings from './ThemeSettings.vue';
 import { themeStyles, syntaxLibrary, paletteName } from '../appearance';
 import GridSettings from './GridSettings.vue';
+import DirectoryPicker from './DirectoryPicker.vue';
 import { builtins } from '../../shared/themes';
 import { t, theme, messageText } from '../preferences';
 import { api } from '../api';
@@ -39,6 +40,12 @@ const sections = [
   { title: 'grid.title', icon: 'Table2' },
 ];
 const dialog = ref(null);
+const picking = ref(false);
+const worksheetFolder = computed(
+  () =>
+    settings.value?.worksheetDirectory ||
+    settings.value?.defaultWorksheetDirectory,
+);
 const section = ref(sections[0]);
 const syntax = ref(false);
 const grid = computed(() => section.value.title === 'grid.title');
@@ -79,8 +86,11 @@ async function select(item) {
   await nextTick();
   dialog.value?.querySelector('[role=switch]')?.focus();
 }
-async function save(key, input) {
-  const value = input.checked;
+function chooseFolder(path) {
+  picking.value = false;
+  return save('worksheetDirectory', path);
+}
+async function save(key, value, input) {
   saving.value = true;
   saveError.value = '';
   try {
@@ -89,7 +99,7 @@ async function save(key, input) {
       body: { value },
     });
   } catch (e) {
-    input.checked = settings.value[key];
+    if (input) input.checked = settings.value[key];
     saveError.value = e.message;
   } finally {
     saving.value = false;
@@ -203,7 +213,9 @@ async function save(key, input) {
                   type="checkbox"
                   role="switch"
                   :aria-describedby="option.help"
-                  @change="save(option.key, $event.target)"
+                  @change="
+                    save(option.key, $event.target.checked, $event.target)
+                  "
                 />
                 <span></span>
               </span>
@@ -214,6 +226,42 @@ async function save(key, input) {
             >
               {{ t(option.help) }}
             </p>
+          </div>
+          <div
+            v-if="section.title === 'editor.title'"
+            class="worksheet-folder"
+          >
+            <div class="folder-controls">
+              <label for="worksheet-directory">
+                {{ t('settings.worksheetDirectory') }}
+              </label>
+              <button
+                class="button secondary"
+                :disabled="saving"
+                @click="picking = true"
+              >
+                <Icon
+                  name="FolderOpen"
+                  :size="16"
+                />
+                {{ t('projects.pickDirectory') }}
+              </button>
+              <button
+                class="button secondary"
+                :disabled="saving || !settings.worksheetDirectory"
+                :title="settings.defaultWorksheetDirectory"
+                @click="chooseFolder('')"
+              >
+                {{ t('settings.resetDirectory') }}
+              </button>
+            </div>
+            <input
+              id="worksheet-directory"
+              :value="worksheetFolder"
+              :title="worksheetFolder"
+              readonly
+            />
+            <p>{{ t('settings.worksheetDirectoryHelp') }}</p>
           </div>
           <p
             v-if="saveError"
@@ -243,6 +291,12 @@ async function save(key, input) {
       </button>
     </footer>
   </dialog>
+  <DirectoryPicker
+    v-if="picking"
+    :initial="worksheetFolder"
+    @select="chooseFolder"
+    @close="picking = false"
+  />
 </template>
 
 <style scoped>
@@ -276,6 +330,23 @@ async function save(key, input) {
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 35%;
+}
+.folder-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.folder-controls label {
+  margin-right: auto;
+}
+.worksheet-folder input {
+  width: 100%;
+  font-size: 0.875rem;
+  height: 34px;
+  padding: 6px 9px;
+  text-overflow: ellipsis;
 }
 .settings-body {
   display: grid;

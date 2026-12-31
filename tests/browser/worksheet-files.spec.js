@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 async function open(page) {
   await page.goto('/');
@@ -14,6 +15,65 @@ async function saved(page) {
     /Uloženo v .*\.sql/,
   );
 }
+test('choose a folder for new worksheets and restore the default', async ({
+  page,
+}) => {
+  const initial = await (await page.request.get('/api/settings')).json();
+  const reset = (value) =>
+    page.request.put('/api/settings/worksheetDirectory', { data: { value } });
+  const dialog = page.locator('.app-settings');
+  const folder = dialog.getByLabel('Výchozí složka pro SQL okna');
+  const settings = async () => {
+    await page
+      .locator('.activity-bottom')
+      .getByRole('button', {
+        name: 'Nastavení',
+        exact: true,
+      })
+      .click();
+    await dialog.getByRole('button', { name: 'SQL editor' }).click();
+  };
+  const name = 'SQL test ' + Date.now();
+  const custom = join(initial.defaultWorksheetDirectory, name);
+  try {
+    await reset('');
+    const editor = await open(page);
+    await saved(page);
+    await settings();
+    await expect(folder).toHaveValue(initial.defaultWorksheetDirectory);
+    await dialog.getByRole('button', { name: 'Vybrat složku' }).click();
+    const picker = page.locator('.directory-picker');
+    await picker.getByRole('button', { name: 'Nová složka' }).click();
+    await picker.getByLabel('Název nové složky').fill(name);
+    await picker.getByRole('button', { name: 'Vytvořit' }).click();
+    await picker.getByRole('button', { name: 'Vybrat tuto složku' }).click();
+    await expect(folder).toHaveValue(custom);
+    await page.keyboard.press('Escape');
+    await page.locator('.new-tab-button').click();
+    await editor.fill('SELECT 981;');
+    await saved(page);
+    const [, doc] = await index(page);
+    const path = join(custom, doc.file);
+    expect(await readFile(path, 'utf8')).toBe('SELECT 981;');
+    await page.reload();
+    await expect(editor).toHaveValue('SELECT 981;');
+    await expect(
+      page.locator('.query-tab.active .unsaved-dot'),
+    ).toHaveAttribute('title', 'Uloženo v ' + path);
+    await settings();
+    await expect(folder).toHaveValue(custom);
+    await dialog.screenshot({ path: 'test-results/worksheet-folder.png' });
+    await dialog.getByRole('button', { name: 'Obnovit výchozí' }).click();
+    await expect(folder).toHaveValue(initial.defaultWorksheetDirectory);
+    await page.keyboard.press('Escape');
+    await editor.fill('SELECT 982;');
+    await saved(page);
+    expect(await readFile(path, 'utf8')).toBe('SELECT 982;');
+  } finally {
+    await reset(initial.worksheetDirectory);
+  }
+});
+
 test('file drafts, conflict protection and closing all tab levels', async ({
   page,
 }) => {

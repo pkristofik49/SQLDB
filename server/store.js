@@ -33,6 +33,8 @@ export function createStore(directory = dataDir) {
   }
   const { connectionKey, writeConnection } = hierarchy;
   const groups = createDatabaseGroups(db, hierarchy);
+  const defaultFolder = resolve(directory, 'worksheets');
+  const settings = createSettings(db, defaultFolder);
   const get = (id) => hierarchy.resolve(hierarchy.raw(id));
   function applyProxyChanges(user, changes) {
     if (user.type !== 'oracle') throw hierarchyError('hierarchy.oracleOnly');
@@ -48,10 +50,10 @@ export function createStore(directory = dataDir) {
     }
   }
   const store = {
-    worksheets: worksheetFiles(directory),
+    worksheets: worksheetFiles(db, defaultFolder, settings.getSettings),
     ...groups,
     ...createProjects(db, connectionKey),
-    ...createSettings(db),
+    ...settings,
     ...createThemes(db),
     palettes: createThemes(db, true),
     list: () => hierarchy.allUsers().map(hierarchy.resolve),

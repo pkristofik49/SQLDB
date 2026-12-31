@@ -1,6 +1,12 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import http from 'node:http';
@@ -52,7 +58,11 @@ test('worksheet files are isolated and detect stale saves', async () => {
   assert.equal((await request(url)).status, 404);
   const { revision } = (await put(sql)).data;
   assert.ok(revision);
-  assert.deepEqual((await request(url)).data, { sql, revision });
+  assert.deepEqual((await request(url)).data, {
+    sql,
+    revision,
+    filePath: join(directory, 'worksheets', url.split('/').at(-1)),
+  });
   assert.equal((await put('changed', revision)).status, 200);
   assert.equal((await put('stale', revision)).status, 409);
   assert.equal((await request(url)).data.sql, 'changed');
@@ -70,6 +80,50 @@ test('worksheet files are isolated and detect stale saves', async () => {
       ).status,
       400,
     );
+});
+
+test('only new worksheets use the selected folder', async () => {
+  const set = (value) =>
+    request('/settings/worksheetDirectory', 'PUT', { value });
+  const original = join(directory, 'worksheets');
+  const custom = mkdtempSync(join(directory, 'SQL úlohy-'));
+  const file = (id) => `query-176000000000${id}-abc123abc123abcd.sql`;
+  const save = (id, sql, revision = null) =>
+    request('/worksheet-files/' + file(id), 'PUT', { sql, revision });
+  const first = await save(1, 'old');
+  try {
+    assert.equal((await set(custom)).data.worksheetDirectory, custom);
+    for (const bad of [false, null, '../sql', join(custom, 'missing')])
+      assert.equal((await set(bad)).status, 400);
+    const updated = await save(1, 'still here', first.data.revision);
+    assert.equal(updated.data.filePath, join(original, file(1)));
+    const second = await save(2, 'new');
+    assert.equal(second.data.filePath, join(custom, file(2)));
+    assert.equal(readFileSync(join(custom, file(2)), 'utf8'), 'new');
+    assert.equal(existsSync(join(original, file(2))), false);
+    const reopened = createStore(directory);
+    try {
+      assert.equal(reopened.getSettings().worksheetDirectory, custom);
+      assert.equal(reopened.worksheets.read(file(2)).sql, 'new');
+    } finally {
+      reopened.close();
+    }
+    writeFileSync(join(custom, file(3)), 'unrelated');
+    assert.equal((await save(3, 'collision')).status, 409);
+    assert.equal(readFileSync(join(custom, file(3)), 'utf8'), 'unrelated');
+    assert.equal(store.worksheets.read(file(3)), null);
+    assert.equal((await set('')).data.worksheetDirectory, '');
+    const after = await save(2, 'updated', second.data.revision);
+    assert.equal(after.data.filePath, join(custom, file(2)));
+    assert.equal((await save(2, 'stale', second.data.revision)).status, 409);
+    assert.equal(readFileSync(join(custom, file(2)), 'utf8'), 'updated');
+    assert.equal(
+      (await save(4, 'default')).data.filePath,
+      join(original, file(4)),
+    );
+  } finally {
+    await set('');
+  }
 });
 
 test('themes persist and only accept supported attributes', async () => {
@@ -169,6 +223,8 @@ test('palettes persist separately and reject backgrounds', async () => {
 test('SQLite settings persist and validate individual switches', async () => {
   const path = '/settings';
   const initial = {
+    worksheetDirectory: '',
+    defaultWorksheetDirectory: join(directory, 'worksheets'),
     grid: null,
     example: false,
     showLineNumbers: true,
@@ -193,6 +249,7 @@ test('SQLite settings persist and validate individual switches', async () => {
   assert.equal((await put('unknown', true)).status, 400);
   assert.equal((await put('__proto__', true)).status, 400);
   const saved = {
+    ...initial,
     grid,
     example: true,
     showLineNumbers: false,

@@ -1,14 +1,16 @@
 import { translate } from '../shared/i18n.js';
 import { validGrid } from '../shared/grid.js';
+import { checkWorksheetDirectory } from './worksheet-files.js';
 
 const defaults = {
   example: false,
   showLineNumbers: true,
   autoConnectOnRun: false,
+  worksheetDirectory: '',
   grid: null,
 };
 
-export function createSettings(db) {
+export function createSettings(db, defaultWorksheetDirectory) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS app_settings (
       name TEXT PRIMARY KEY,
@@ -22,7 +24,7 @@ export function createSettings(db) {
   `);
 
   function getSettings() {
-    const settings = { ...defaults };
+    const settings = { ...defaults, defaultWorksheetDirectory };
     for (const { name, value } of select.all()) {
       if (Object.hasOwn(defaults, name)) settings[name] = JSON.parse(value);
     }
@@ -37,6 +39,10 @@ export function createSettings(db) {
         : typeof value !== typeof defaults[name])
     )
       throw new Error(translate('cs', 'settings.invalid'));
+    if (name === 'worksheetDirectory' && value) {
+      value = checkWorksheetDirectory(value);
+      if (value === defaultWorksheetDirectory) value = '';
+    }
     upsert.run(name, JSON.stringify(value));
     return getSettings();
   }

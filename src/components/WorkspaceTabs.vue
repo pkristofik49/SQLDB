@@ -42,7 +42,7 @@ function label(doc) {
 }
 function title(doc) {
   if (doc.file)
-    return [doc.connectionName, 'data/worksheets/' + doc.file]
+    return [doc.connectionName, doc.filePath || doc.file]
       .filter(Boolean)
       .join(' · ');
   if (!doc.object) return doc.connectionName || t('editor.unassigned');
@@ -236,7 +236,7 @@ watchPostEffect(() => {
                     : doc.saving
                       ? t('workspace.saving')
                       : t('workspace.saved', {
-                          file: 'data/worksheets/' + doc.file,
+                          file: doc.filePath || doc.file,
                         })
               "
             ></span>

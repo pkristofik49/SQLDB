@@ -725,8 +725,13 @@ verze se aktivuje po zavření všech oken aplikace.
 
 - `data/sqldb.sqlite`: profily, historie SQL a volby z dialogu Nastavení.
 - `data/demo.sqlite`: samostatná ukázková databáze.
-- `data/worksheets/*.sql` obsahuje texty editorů v UTF-8. Název souboru ukazuje
-  záložka po najetí myší. Soubory zůstávají i po zavření okna. Obsah není
+- **Nastavení → SQL editor → Výchozí složka pro SQL okna** umožňuje vybrat nebo
+  vytvořit místní složku pro nová okna. Volba **Obnovit výchozí** vrátí ukládání
+  do `data/worksheets` (případně `SQLDB_DATA_DIR/worksheets`). Existující okna
+  dál používají původní soubory. Úplnou cestu ukáže záložka po najetí myší. U
+  vlastních složek uchovává SQLDB vazbu souboru na složku v tabulce
+  `worksheet_locations` v SQLite.
+- Soubory `.sql` v UTF-8 zůstávají na disku i po zavření okna. Jejich obsah není
   šifrovaný. Do dotazů nevkládejte hesla.
 - `sqldb-tabs` v prohlížeči drží vazby na soubory, připojení a projekty. Změny
   se zapisují po 650 ms nečinnosti, při nepřetržitém psaní každých 5 sekund a

@@ -98,6 +98,7 @@ export function useWorksheetFiles(worksheets, active, notify) {
         });
         if (!data.revision) throw new Error();
         doc.revision = data.revision;
+        doc.filePath = data.filePath;
         state.forked = false;
         doc.noBackup = false;
         state.saved = sql;
@@ -113,6 +114,7 @@ export function useWorksheetFiles(worksheets, active, notify) {
         if (error.status === 409 && !state.forked) {
           state.forked = true;
           doc.file = newFile();
+          doc.filePath = undefined;
           doc.revision = null;
           state.saved = undefined;
           if (backup(doc)) {

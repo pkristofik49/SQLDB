@@ -78,6 +78,7 @@ export function restoreWorksheets(saved, defaultSql) {
       stopOnError: tab.stopOnError !== false,
       serverOutput: tab.databaseType === 'oracle' && tab.serverOutput === true,
       file: tab.file,
+      filePath: tab.filePath,
       revision: tab.revision,
       pending: tab.pending,
       fileError: tab.fileError,
