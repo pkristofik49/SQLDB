@@ -119,7 +119,9 @@ export function scanSql(text, dialect, visit) {
       let depth = 1;
       i += 2;
       while (i < text.length && depth) {
-        if (text.startsWith('/*', i)) {
+        // Only PostgreSQL nests block comments. In PL/SQL the first
+        // closing delimiter ends the comment even on a line like /**/.
+        if (dialect === 'postgres' && text.startsWith('/*', i)) {
           depth++;
           i += 2;
         } else if (text.startsWith('*/', i)) {

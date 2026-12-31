@@ -299,7 +299,9 @@ DECLARE
   prog_user CONSTANT VARCHAR2(12) := substr(prog_name, 1, 12);
   v_count NUMBER := 42;
 BEGIN
-  -- Keep the original text
+  /* Keep the original text
+  null;
+  /**/
   IF :NEW.id IS NULL THEN
     DBMS_OUTPUT.PUT_LINE(q'[don't SELECT <img src=x onerror=alert(1)>]');
   END IF;
@@ -330,6 +332,9 @@ END;`;
     await expect(page.getByRole('dialog')).not.toBeVisible();
     await page.locator('.code-input').fill(trigger);
     const checkOracleSyntax = async (code) => {
+      await expect(
+        code.locator('.syntax-function').filter({ hasText: 'PUT_LINE' }),
+      ).toHaveText('PUT_LINE');
       await expect(
         code.locator('.syntax-keyword').filter({ hasText: '$$plsql_unit' }),
       ).toHaveText('$$plsql_unit');

@@ -184,6 +184,31 @@ test(
   },
 );
 
+test('PL/SQL highlighting resumes after a block ending with /**/', () => {
+  const comment = '/*\nbegin\n  null;\nend;\n/**/';
+  const sql = comment + '\nreturn o_ret;\nend;\nfunction get_sap_export';
+  for (const dialect of ['oracle', 'sqlite', '']) {
+    const html = highlightSql(sql, dialect);
+    assert.equal(plain(html), sql);
+    assert.ok(
+      html.startsWith(`<span class="syntax-comment">${comment}</span>`),
+    );
+    assert.ok(html.includes('<span class="syntax-keyword">return</span>'));
+    assert.ok(
+      html.endsWith('<span class="syntax-function">get_sap_export</span>'),
+    );
+  }
+});
+
+test('PostgreSQL still highlights nested comments as a single block', () => {
+  const comment = '/* outer /**/ SELECT */';
+  assert.equal(
+    highlightSql(comment + ' SELECT', 'postgres'),
+    `<span class="syntax-comment">${comment}</span> ` +
+      '<span class="syntax-keyword">SELECT</span>',
+  );
+});
+
 test(
   'editor handles unfinished tokens, nested ' +
     'comments, Unicode and PostgreSQL dollar ' +
@@ -200,10 +225,5 @@ test(
     ])
       assert.equal(plain(highlightSql(sql)), sql);
     assert.equal(highlightSql(undefined), '');
-    assert.ok(
-      highlightSql('/* outer /* nested */ SELECT */').startsWith(
-        '<span class="syntax-comment">',
-      ),
-    );
   },
 );
