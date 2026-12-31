@@ -32,6 +32,57 @@ async function mockOracle(page, schemas) {
   };
 }
 
+test('Oracle links, public synonyms and dropped versions', async ({ page }) => {
+  const { base, select } = await mockOracle(page, (route) =>
+    route.fulfill({ json: [] }),
+  );
+  const schema = 'APP';
+  const objects = [
+    { schema, name: 'REMOTE', type: 'DATABASE LINK' },
+    { schema, name: 'ALIAS', type: 'PUBLIC SYNONYM', hint: 'ORDERS' },
+    ...[1, 2].map((id) => ({
+      schema,
+      name: 'BIN$' + id,
+      type: 'RECYCLE BIN',
+      label: 'OLD',
+      hint: 'TABLE · 2026-01-0' + id + ':12:00:00',
+    })),
+  ];
+  await page.route(base + '/objects**', (route) =>
+    route.fulfill({ json: objects }),
+  );
+  await page.route(base + '/details', (route) => {
+    const { name } = route.request().postDataJSON();
+    const json =
+      name === 'ALIAS'
+        ? { definition: 'CREATE PUBLIC SYNONYM ALIAS FOR APP.ORDERS;' }
+        : name === 'REMOTE'
+          ? { properties: { host: 'server.example.test' } }
+          : { properties: { object_name: name } };
+    return route.fulfill({ json });
+  });
+  await select();
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await button('Připojit').click();
+  await button('Databázové odkazy 1').click();
+  await button('REMOTE').dblclick();
+  const properties = page.locator('.object-properties');
+  await expect(properties).toContainText('server.example.test');
+  await button('Veřejná synonyma 1').click();
+  const search = page.locator('.explorer-search input');
+  await search.fill('ORDERS');
+  await button('ALIAS').dblclick();
+  await expect(page.locator('.definition-view pre')).toContainText('ORDERS');
+  await search.clear();
+  await button('Koš 2').click();
+  for (const id of [2, 1]) {
+    await button('OLD')
+      .filter({ hasText: '2026-01-0' + id })
+      .dblclick();
+    await expect(properties).toContainText('BIN$' + id);
+  }
+});
+
 test('other schemas load lazily and preserve cached navigation', async ({
   page,
 }) => {

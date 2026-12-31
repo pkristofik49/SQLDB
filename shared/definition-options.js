@@ -54,6 +54,8 @@ export function definitionCapabilities(dialect, type) {
       : [];
   }
   if (dialect !== 'oracle') return [];
+  if (['DATABASE LINK', 'PUBLIC SYNONYM', 'RECYCLE BIN'].includes(type))
+    return [];
   const keys = ['includeSchema', 'transforms'];
   if (type === 'TABLE') keys.push('includeIndexes', 'includeConstraints');
   if (['TABLE', 'VIEW'].includes(type)) keys.push('includeComments');

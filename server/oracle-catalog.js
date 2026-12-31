@@ -1,19 +1,78 @@
+import { quoteIdentifier } from './definition-sql.js';
+import { translate } from '../shared/i18n.js';
+
+const current = "SYS_CONTEXT('USERENV','CURRENT_SCHEMA')";
+const sessionUser = "SYS_CONTEXT('USERENV','SESSION_USER')";
+const linkName =
+  "CASE WHEN owner='PUBLIC' THEN 'PUBLIC.' || db_link " + 'ELSE db_link END';
+const linkFilter = `(owner=wanted OR (owner='PUBLIC' AND wanted=${current}))`;
+
+// Keep the BIN$ identifier as the identity of each dropped version.
+// Only direct local targets belong to the selected schema.
+const extraSources = new Map([
+  [
+    'DATABASE LINK',
+    `
+    SELECT wanted, ${linkName}, 'DATABASE LINK', NULL, NULL, NULL
+    FROM all_db_links CROSS JOIN target_schema
+    WHERE ${linkFilter}`,
+  ],
+  [
+    'PUBLIC SYNONYM',
+    `
+    SELECT wanted, s.synonym_name, 'PUBLIC SYNONYM', a.status,
+           NULL, s.table_name
+    FROM all_synonyms s CROSS JOIN target_schema
+    LEFT JOIN all_objects a ON a.owner='PUBLIC'
+      AND a.object_type='SYNONYM' AND a.object_name=s.synonym_name
+    WHERE s.owner='PUBLIC' AND s.table_owner=wanted AND s.db_link IS NULL`,
+  ],
+  [
+    'RECYCLE BIN',
+    `
+    SELECT wanted, object_name, 'RECYCLE BIN', NULL, original_name,
+           type || ' · ' || droptime
+    FROM user_recyclebin CROSS JOIN target_schema
+    WHERE wanted=${sessionUser}`,
+  ],
+]);
+
+function catalogSource(owner, type, binds) {
+  const extra = extraSources.get(type);
+  const target = `target_schema AS (SELECT ${owner} AS wanted FROM dual)`;
+  const filter = type && !extra ? ` AND object_type=:${binds.push(type)}` : '';
+  const schema = type ? owner : '(SELECT wanted FROM target_schema)';
+  const regular = `
+    SELECT owner, object_name, object_type, status, NULL, NULL
+    FROM all_objects a
+    WHERE owner=${schema}${filter} AND subobject_name IS NULL
+      AND object_type <> 'DATABASE LINK'
+      AND NOT (a.owner=${sessionUser} AND a.object_name LIKE 'BIN$%'
+        AND EXISTS (SELECT 1 FROM user_recyclebin r
+                    WHERE r.object_name=a.object_name))`;
+  const sources = type
+    ? [extra ?? regular]
+    : [regular, ...extraSources.values()];
+  return `WITH ${type && !extra ? '' : target + ','}
+    catalog(owner, object_name, object_type, status, label, hint) AS (
+      ${sources.join('\n    UNION ALL\n')}
+    )`;
+}
+
 export async function listOracleObjects(records, schema, type) {
   const pageSize = 2000;
   const objects = [];
   const binds = [];
-  const owner =
-    schema == null
-      ? "SYS_CONTEXT('USERENV','CURRENT_SCHEMA')"
-      : `:${binds.push(schema)}`;
-  const filter = type ? ` AND object_type=:${binds.push(type)}` : '';
+  const owner = schema == null ? current : `:${binds.push(schema)}`;
+  const source = catalogSource(owner, type, binds);
   const start = binds.length + 1;
   for (let offset = 0; ; offset += pageSize) {
     // ROW_NUMBER also works with older databases supported by Thick mode.
     // Array binds follow occurrence order, even with numeric placeholders.
     const page = await records(
       [
-        'SELECT "schema", "name", "type",',
+        source,
+        'SELECT "schema", "name", "type", label, hint,',
         '  CASE WHEN "type"=\'INDEX\' THEN',
         '    (SELECT i.status FROM all_indexes i',
         '     WHERE i.owner=o."schema" AND i.index_name=o."name")',
@@ -27,11 +86,10 @@ export async function listOracleObjects(records, schema, type) {
         '     WHERE t.owner=o."schema" AND t.trigger_name=o."name")',
         '  END AS "activation" FROM (',
         '      SELECT owner AS "schema", object_name AS "name", ' +
-          'object_type AS "type", status,',
+          'object_type AS "type", status, label, hint,',
         '        ROW_NUMBER() OVER (ORDER BY object_type, object_name) ' +
           'AS catalog_row',
-        '      FROM all_objects',
-        `      WHERE owner=${owner}${filter} AND subobject_name IS NULL`,
+        '      FROM catalog',
         `  ) o WHERE catalog_row > :${start} AND catalog_row <= :${start + 1}`,
         '    ORDER BY catalog_row',
       ].join('\n'),
@@ -41,6 +99,32 @@ export async function listOracleObjects(records, schema, type) {
     objects.push(...page);
     if (page.length < pageSize) return objects;
   }
+}
+
+export async function oracleExplorerDetail(records, { type, schema, name }) {
+  if (!extraSources.has(type)) return null;
+  const queries = {
+    'PUBLIC SYNONYM': `SELECT table_owner, table_name FROM all_synonyms
+      WHERE owner='PUBLIC' AND table_owner=:1 AND synonym_name=:2
+        AND db_link IS NULL`,
+    'DATABASE LINK': `WITH target_schema AS (SELECT :1 AS wanted FROM dual)
+      SELECT owner, db_link, username, host,
+             TO_CHAR(created, 'YYYY-MM-DD HH24:MI:SS') AS created
+      FROM all_db_links CROSS JOIN target_schema
+      WHERE ${linkFilter} AND ${linkName}=:2`,
+    'RECYCLE BIN': `SELECT original_name, type, droptime, object_name,
+      ts_name, can_undrop, can_purge FROM user_recyclebin
+      WHERE ${sessionUser}=:1 AND object_name=:2`,
+  };
+  const [row] = await records(queries[type], [schema, name], 1);
+  if (!row) throw new Error(translate('cs', 'error.objectGone'));
+  if (type !== 'PUBLIC SYNONYM') return { properties: row };
+  const target = [row.table_owner, row.table_name].map(quoteIdentifier);
+  return {
+    definition:
+      `CREATE PUBLIC SYNONYM ${quoteIdentifier(name)} ` +
+      `FOR ${target.join('.')};`,
+  };
 }
 
 // Read the keys for one owner in a single transaction. A constraint can

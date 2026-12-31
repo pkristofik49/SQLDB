@@ -8,6 +8,7 @@ import {
 } from '../src/explorer.js';
 import {
   listOracleObjects,
+  oracleExplorerDetail,
   oracleObjectExists,
 } from '../server/oracle-catalog.js';
 
@@ -51,7 +52,19 @@ test('refresh replaces only one type, including an empty category', () => {
 test('catalog reports validity, activation and usability', async () => {
   const db = new DatabaseSync(':memory:');
   try {
+    db.function('SYS_CONTEXT', (context, key) => 'APP');
+    db.function('TO_CHAR', (date, format) => date);
     db.exec(`
+      CREATE TABLE dual (dummy);
+      INSERT INTO dual VALUES ('X');
+      CREATE TABLE all_db_links (owner, db_link, username, host, created);
+      CREATE TABLE all_synonyms (
+        owner, synonym_name, table_owner, table_name, db_link
+      );
+      CREATE TABLE user_recyclebin (
+        object_name, original_name, type, droptime, ts_name, can_undrop,
+        can_purge
+      );
       CREATE TABLE all_objects (
         owner, object_name, object_type, status, subobject_name
       );
@@ -87,6 +100,58 @@ test('catalog reports validity, activation and usability', async () => {
     db.exec("UPDATE all_triggers SET status='ENABLED' WHERE owner='APP'");
     const fresh = await listOracleObjects(records, 'APP', 'TRIGGER');
     assert.equal(fresh[0].activation, 'ENABLED');
+    db.exec(`
+      INSERT INTO all_objects VALUES
+        ('APP','REMOTE','DATABASE LINK','VALID',NULL),
+        ('APP','BIN$1','TABLE','VALID',NULL);
+      INSERT INTO all_db_links VALUES
+        ('APP','REMOTE','READER','db1','2026'),
+        ('PUBLIC','REMOTE','READER','db2','2025');
+      INSERT INTO all_synonyms VALUES
+        ('PUBLIC','MY_VIEW','APP','V',NULL),
+        ('PUBLIC','FOREIGN_VIEW','OTHER','V',NULL),
+        ('PUBLIC','V_REMOTE','APP','V','REMOTE'),
+        ('APP','PRIVATE_VIEW','APP','V',NULL);
+      INSERT INTO user_recyclebin VALUES
+        ('BIN$1','OLD','TABLE','2026-01-01','USERS','YES','YES'),
+        ('BIN$2','OLD','TABLE','2026-01-02','USERS','YES','YES');
+    `);
+    const all = await listOracleObjects(records, 'APP');
+    const group = (type) => all.filter((o) => o.type === type);
+    assert.deepEqual(
+      group('TABLE').map((o) => o.name),
+      ['T'],
+    );
+    assert.deepEqual(
+      group('DATABASE LINK').map((o) => o.name),
+      ['PUBLIC.REMOTE', 'REMOTE'],
+    );
+    assert.deepEqual(
+      group('PUBLIC SYNONYM').map((o) => o.name),
+      ['MY_VIEW'],
+    );
+    assert.deepEqual(
+      group('RECYCLE BIN').map((o) => o.label),
+      ['OLD', 'OLD'],
+    );
+    for (const type of ['DATABASE LINK', 'PUBLIC SYNONYM', 'RECYCLE BIN']) {
+      assert.deepEqual(
+        await listOracleObjects(records, 'APP', type),
+        group(type),
+      );
+    }
+    const detail = (type) => oracleExplorerDetail(records, group(type)[0]);
+    assert.equal((await detail('DATABASE LINK')).properties.host, 'db2');
+    assert.equal((await detail('RECYCLE BIN')).properties.object_name, 'BIN$1');
+    assert.equal(
+      (await detail('PUBLIC SYNONYM')).definition,
+      'CREATE PUBLIC SYNONYM "MY_VIEW" FOR "APP"."V";',
+    );
+    const other = await listOracleObjects(records, 'OTHER');
+    assert.deepEqual(
+      other.map((o) => o.name),
+      ['FOREIGN_VIEW'],
+    );
   } finally {
     db.close();
   }
@@ -123,7 +188,7 @@ test('Oracle pages another schema with a bound owner', async () => {
       positions.map((key, i) => [key, values[i]]),
     );
     const valueFor = (pattern) => bound[sql.match(pattern)[1]];
-    assert.equal(valueFor(/owner=:(\d+)/), owner);
+    assert.equal(valueFor(/SELECT :(\d+) AS wanted/), owner);
     const start = valueFor(/catalog_row > :(\d+)/);
     const end = valueFor(/catalog_row <= :(\d+)/);
     assert.equal(typeof start, 'number');
@@ -154,6 +219,9 @@ test(
       'PACKAGE',
       'PACKAGE BODY',
       'SYNONYM',
+      'PUBLIC SYNONYM',
+      'DATABASE LINK',
+      'RECYCLE BIN',
     ]) {
       assert.deepEqual(
         schema.groups.find((group) => group.type === type)?.items,

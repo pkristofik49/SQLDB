@@ -627,6 +627,16 @@ Detail otevřete dvojklikem na název, kliknutím na šipku vpravo nebo kláveso
 Enter či šipkou doprava. Objekty se stavem `INVALID` poznáte podle červené ikony
 přeškrtnuté křížkem. Ostatní objekty mají běžnou ikonu svého typu.
 
+V Oracle jsou dostupné také tyto skupiny.
+
+- **Databázové odkazy** obsahují viditelné odkazy schématu. V aktuálním schématu
+  najdete i veřejné odkazy s předponou `PUBLIC.`. Detail ukazuje vlastnosti
+  odkazu bez připojení ke vzdálené databázi.
+- **Veřejná synonyma** ukazují přímé odkazy na místní objekty vybraného
+  schématu. Hledat lze podle synonyma i podle názvu cílového objektu.
+- **Koš** přihlášeného uživatele zobrazuje původní název, typ a čas smazání.
+  Každá smazaná verze má samostatný detail. Koš je pouze pro čtení.
+
 Ikona obnovení vedle počtu objektů načte z databáze jen vybranou kategorii
 daného schématu. Například u tabulek se aktualizuje jejich seznam a počet.
 Rozbalené větve a vyhledávací filtr zůstanou zachované.

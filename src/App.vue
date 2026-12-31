@@ -210,6 +210,12 @@ const resultView = computed({
   set: (view) => (tab.value.resultView = view),
 });
 const selectedObject = computed(() => tab.value.object);
+const objectName = computed(
+  () => selectedObject.value?.label ?? selectedObject.value?.name,
+);
+const propertiesOnly = computed(() =>
+  ['DATABASE LINK', 'RECYCLE BIN'].includes(selectedObject.value?.type),
+);
 const objectDetails = computed(() => tab.value.details);
 const objectView = computed(() => tab.value.view);
 const loadedObjectViews = computed(() => tab.value.loaded);
@@ -1753,7 +1759,7 @@ onBeforeUnmount(() => {
                   : tab.monitor
                     ? t('monitor.title')
                     : selectedObject
-                      ? selectedObject.name
+                      ? objectName
                       : t('editor.title')
           }}</strong>
         </div>
@@ -2040,11 +2046,12 @@ onBeforeUnmount(() => {
           class="object-panel panel"
         >
           <div class="object-title">
-            <h1>{{ selectedObject.name }}<span class="heading-dot">.</span></h1>
+            <h1>{{ objectName }}<span class="heading-dot">.</span></h1>
             <span>{{ objectSubtitle }}</span>
           </div>
           <header class="panel-tabs">
             <button
+              v-if="!propertiesOnly && selectedObject.type !== 'PUBLIC SYNONYM'"
               :class="{ active: objectView === 'structure' }"
               :disabled="exploring || databaseBusy || !!connecting"
               @click="loadObjectView('structure')"
@@ -2062,9 +2069,13 @@ onBeforeUnmount(() => {
               @click="loadObjectView('definition')"
             >
               <Icon
-                name="Code2"
+                :name="propertiesOnly ? 'Table2' : 'Code2'"
                 :size="15"
-              />{{ t('explorer.definition') }}</button
+              />{{
+                propertiesOnly
+                  ? t('explorer.properties')
+                  : t('explorer.definition')
+              }}</button
             ><template v-if="selectedObject.type === 'TABLE'"
               ><button
                 v-for="view in ['triggers', 'indexes']"
@@ -2141,6 +2152,18 @@ onBeforeUnmount(() => {
               {{ t('common.retry') }}
             </button>
           </div>
+          <dl
+            v-else-if="objectDetails.properties"
+            class="object-properties"
+          >
+            <template
+              v-for="(value, key) in objectDetails.properties"
+              :key="key"
+            >
+              <dt>{{ t(`property.${key}`) }}</dt>
+              <dd>{{ value ?? '—' }}</dd>
+            </template>
+          </dl>
           <TableObjects
             v-else-if="objectView === 'triggers' || objectView === 'indexes'"
             :kind="objectView"

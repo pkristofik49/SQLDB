@@ -5,7 +5,11 @@ import { resolve } from 'node:path';
 import pg from 'pg';
 import oracledb from 'oracledb';
 import { connectOracle } from './oracle.js';
-import { listOracleObjects, oracleObjectExists } from './oracle-catalog.js';
+import {
+  listOracleObjects,
+  oracleExplorerDetail,
+  oracleObjectExists,
+} from './oracle-catalog.js';
 import { createQueryObserver } from './query-activity.js';
 import { oracleStructure, postgresStructure } from './object-metadata.js';
 import { tableTriggers, tableIndexes } from './table-objects.js';
@@ -446,6 +450,10 @@ export async function connectAdapter(profile, password, onActivity) {
   ) {
     if (['triggers', 'indexes'].includes(view) && object.type !== 'TABLE')
       throw new Error(translate('cs', 'error.invalidObjectView'));
+    if (profile.type === 'oracle') {
+      const special = await oracleExplorerDetail(records, object);
+      if (special) return view === 'structure' ? { columns: [] } : special;
+    }
     const exists =
       profile.type === 'oracle'
         ? await oracleObjectExists(records, object)

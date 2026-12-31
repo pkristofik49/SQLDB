@@ -38,6 +38,8 @@ function label(doc) {
   if (doc.tests) return 'utPLSQL';
   if (doc.compare) return t('compare.title');
   if (doc.monitor) return t('monitor.title');
+  if (doc.object?.label)
+    return [doc.object.label, doc.object.hint].filter(Boolean).join(' · ');
   return doc.object?.name ?? t('editor.tab', { number: doc.id });
 }
 function title(doc) {

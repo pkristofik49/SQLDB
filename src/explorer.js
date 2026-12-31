@@ -68,6 +68,7 @@ export const objectKinds = {
   INDEX: { labelKey: 'objects.index', icon: 'KeyRound' },
   SEQUENCE: { labelKey: 'objects.sequence', icon: 'ListTree' },
   SYNONYM: { labelKey: 'objects.synonym', icon: 'ArrowUpRight' },
+  'PUBLIC SYNONYM': { labelKey: 'objects.publicSynonym', icon: 'Globe' },
   PACKAGE: { labelKey: 'objects.package', icon: 'Layers' },
   'PACKAGE BODY': { labelKey: 'objects.package_body', icon: 'Layers' },
   PROCEDURE: { labelKey: 'objects.procedure', icon: 'Code2' },
@@ -83,6 +84,7 @@ export const objectKinds = {
   JOB: { labelKey: 'objects.job', icon: 'Clock3' },
   PROGRAM: { labelKey: 'objects.program', icon: 'Code2' },
   SCHEDULE: { labelKey: 'objects.schedule', icon: 'Clock3' },
+  'RECYCLE BIN': { labelKey: 'objects.recycleBin', icon: 'Trash2' },
 };
 const defaultOracleTypes = [
   'TABLE',
@@ -92,6 +94,9 @@ const defaultOracleTypes = [
   'INDEX',
   'SEQUENCE',
   'SYNONYM',
+  'PUBLIC SYNONYM',
+  'DATABASE LINK',
+  'RECYCLE BIN',
   'PACKAGE',
   'PACKAGE BODY',
   'PROCEDURE',
@@ -147,7 +152,11 @@ export function buildObjectTree(
           ' ' +
           (objectKinds[object.type]
             ? translate(locale, objectKinds[object.type].labelKey)
-            : ''),
+            : '') +
+          ' ' +
+          (object.label ?? '') +
+          ' ' +
+          (object.hint ?? ''),
       )
     ) {
       group(object.schema, object.type).push(object);
@@ -162,7 +171,11 @@ export function buildObjectTree(
       .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
       .map(([type, items]) => ({
         type,
-        items: items.sort((a, b) => a.name.localeCompare(b.name, locale)),
+        items: items.sort(
+          (a, b) =>
+            (a.label ?? a.name).localeCompare(b.label ?? b.name, locale) ||
+            (b.hint ?? '').localeCompare(a.hint ?? ''),
+        ),
       })),
   }));
 }

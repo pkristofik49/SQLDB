@@ -24,6 +24,11 @@ function statusText({ status, activation }) {
   return [status, activation].filter(Boolean).join(' · ');
 }
 const icon = (type) => objectKinds[type]?.icon || 'FileCode2';
+const displayName = (item) => item.label ?? item.name;
+const objectTitle = (item) =>
+  [`${item.schema}.${item.name}`, item.label, item.hint]
+    .filter(Boolean)
+    .join(' · ');
 const label = (type) =>
   objectKinds[type] ? t(objectKinds[type].labelKey) : type;
 const refreshLabel = (type) =>
@@ -124,8 +129,8 @@ function toggleGroup(key) {
       >
         <button
           class="object-name"
-          :title="`${object.schema}.${object.name}`"
-          :aria-label="object.name"
+          :title="objectTitle(object)"
+          :aria-label="displayName(object)"
           :data-object-key="selection.key(object)"
           :aria-pressed="selection.has(object)"
           :aria-description="statusText(object) || undefined"
@@ -152,12 +157,15 @@ function toggleGroup(key) {
               :size="21"
             />
           </span>
-          <span class="object-label">{{ object.name }}</span>
+          <span class="object-label">
+            {{ displayName(object) }}
+            <small v-if="object.hint">{{ object.hint }}</small>
+          </span>
         </button>
         <button
           class="object-arrow"
-          :aria-label="t('explorer.openObject', { name: object.name })"
-          :title="t('explorer.openObject', { name: object.name })"
+          :aria-label="t('explorer.openObject', { name: displayName(object) })"
+          :title="t('explorer.openObject', { name: displayName(object) })"
           :disabled="blocked(sources.get(object))"
           @click="open(object)"
         >
