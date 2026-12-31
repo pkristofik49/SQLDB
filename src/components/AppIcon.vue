@@ -1,5 +1,7 @@
 <script setup>
 import {
+  Files,
+  File,
   GitBranch,
   Hammer,
   ChevronsDownUp,
@@ -137,6 +139,8 @@ const icons = {
   Command,
   Menu,
   BookOpen,
+  Files,
+  File,
 };
 </script>
 <template>

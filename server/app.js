@@ -1,4 +1,5 @@
 import { registerActivityHistory } from './activity-routes.js';
+import { projectFiles } from './project-files.js';
 import {
   cloneRepository,
   testRepository,
@@ -106,6 +107,10 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   app.post('/api/projects/directories/create', async (req, res) =>
     res.status(201).json(await createDirectory(req.body?.path, req.body?.name)),
   );
+  app.post('/api/projects/:id/files', async (req, res) => {
+    const root = store.projectDirectory(req.params.id, req.body?.git === true);
+    res.json(await projectFiles(root, req.body ?? {}));
+  });
   app.post('/api/projects/:id/open-directory', async (req, res) => {
     await openDirectory(
       store.projectDirectory(req.params.id, req.body?.git === true),

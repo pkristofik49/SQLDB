@@ -26,6 +26,7 @@ const emit = defineEmits([
   'disconnect',
   'notify',
   'reopen',
+  'files',
 ]);
 const connected = (id) => !!props.states.get(id)?.sessionId;
 const projects = defineModel('projects', { type: Array, required: true });
@@ -172,6 +173,18 @@ function removed(id) {
               :size="14"
             />
             <strong>{{ project.name }}</strong>
+          </button>
+          <button
+            v-if="project.directory || project.gitDirectory"
+            class="icon-button"
+            :aria-label="t('projects.filesNamed', { name: project.name })"
+            :title="t('projects.files')"
+            @click="emit('files', project.id)"
+          >
+            <Icon
+              name="Files"
+              :size="15"
+            />
           </button>
           <button
             class="icon-button"

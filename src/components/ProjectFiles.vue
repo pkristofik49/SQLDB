@@ -1,0 +1,364 @@
+<script setup>
+import { ref, reactive, computed, watch, nextTick } from 'vue';
+import { t, locale, messageText } from '../preferences';
+import { api } from '../api';
+import Icon from './AppIcon.vue';
+import '../project-files.css';
+
+const props = defineProps({ projects: Array });
+const selected = defineModel({ type: String });
+const emit = defineEmits(['close']);
+const available = computed(() =>
+  props.projects.filter((item) => item.directory || item.gitDirectory),
+);
+const project = computed(
+  () =>
+    available.value.find((item) => item.id === selected.value) ??
+    available.value[0],
+);
+const tree = ref(null);
+const roots = ref([]);
+const active = ref('');
+const dialog = ref(null);
+const preview = ref(null);
+const sort = computed(
+  () =>
+    new Intl.Collator(locale.value, {
+      numeric: true,
+      sensitivity: 'base',
+    }),
+);
+
+function root(path, git) {
+  const name = path.split(/[\\/]/).filter(Boolean).pop() || path;
+  return {
+    name,
+    git,
+    path: '',
+    id: git ? 'git:' : 'local:',
+    folder: true,
+    full: path,
+    level: 1,
+  };
+}
+function entry(parent, item) {
+  const path = parent.path ? parent.path + '/' + item.name : item.name;
+  return {
+    ...item,
+    path,
+    git: parent.git,
+    id: parent.id + '/' + item.name,
+    level: parent.level + 1,
+    parentId: parent.id,
+  };
+}
+function request(node, read = false) {
+  const body = { git: node.git, path: node.path, read };
+  return api('/projects/' + project.value.id + '/files', {
+    method: 'POST',
+    body,
+  });
+}
+async function expand(node, reload = false) {
+  node.open = true;
+  if (node.loading || (node.children && !reload)) return;
+  node.error = '';
+  node.loading = true;
+  try {
+    const { entries } = await request(node);
+    entries.sort(
+      (a, b) =>
+        Number(b.folder) - Number(a.folder) ||
+        sort.value.compare(a.name, b.name),
+    );
+    const open = new Map(
+      node.children
+        ?.filter((item) => item.open)
+        .map((item) => [item.name, item]),
+    );
+    node.children = entries.map(
+      (item) => (item.folder && open.get(item.name)) || entry(node, item),
+    );
+  } catch (error) {
+    node.children = null;
+    node.error = error.message;
+  } finally {
+    node.loading = false;
+  }
+}
+function loadProject() {
+  const current = project.value;
+  roots.value = [];
+  active.value = '';
+  if (!current) return;
+  const { directory, gitDirectory } = current;
+  if (gitDirectory) roots.value.push(root(gitDirectory, true));
+  if (directory && directory !== gitDirectory)
+    roots.value.push(root(directory, false));
+  active.value = roots.value[0].id;
+  for (const item of roots.value) expand(item);
+}
+watch(
+  [
+    () => project.value?.id,
+    () => project.value?.directory,
+    () => project.value?.gitDirectory,
+  ],
+  loadProject,
+  { immediate: true },
+);
+
+const rows = computed(() => {
+  const result = [];
+  function visit(node) {
+    result.push(node);
+    if (node.open) node.children?.forEach(visit);
+  }
+  roots.value.forEach(visit);
+  return result;
+});
+async function refresh() {
+  const folders = rows.value.filter((node) => node.open);
+  if (!folders.length) return loadProject();
+  await Promise.all(folders.map((node) => expand(node, true)));
+  if (!rows.value.some((node) => node.id === active.value))
+    active.value = roots.value[0]?.id ?? '';
+}
+function select(node) {
+  active.value = node.id;
+  if (!node.folder) return;
+  if (node.open) node.open = false;
+  else expand(node);
+}
+function focus(node) {
+  if (!node) return;
+  active.value = node.id;
+  nextTick(() => tree.value?.querySelector('[tabindex="0"]')?.focus());
+}
+function collapse() {
+  roots.value.forEach((node) => {
+    node.open = false;
+    node.children = null;
+  });
+  focus(roots.value[0]);
+}
+function key(event, node, index) {
+  const list = rows.value;
+  switch (event.key) {
+    case 'ArrowDown':
+      focus(list[index + 1]);
+      break;
+    case 'ArrowUp':
+      focus(list[index - 1]);
+      break;
+    case 'Home':
+      focus(list[0]);
+      break;
+    case 'End':
+      focus(list.at(-1));
+      break;
+    case 'ArrowRight':
+      if (node.open) focus(node.children?.[0]);
+      else if (node.folder) expand(node);
+      break;
+    case 'ArrowLeft':
+      if (node.open) node.open = false;
+      else focus(list.find((item) => item.id === node.parentId));
+      break;
+    case 'Enter':
+      if (node.folder) select(node);
+      else show(node);
+      break;
+    default:
+      return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+}
+async function show(node) {
+  if (node.folder) return;
+  const state = reactive({
+    name: node.name,
+    path: node.path,
+    loading: true,
+    text: '',
+    error: '',
+  });
+  preview.value = state;
+  dialog.value.showModal();
+  try {
+    state.text = (await request(node, true)).text;
+  } catch (error) {
+    state.error = error.message;
+  } finally {
+    state.loading = false;
+  }
+}
+function kind(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  if (/^(sql|pks|pkb|pls|plsql|fnc|prc|trg|ddl|dml|pkg)$/.test(ext))
+    return 'sql';
+  if (/^(js|mjs|ts)$/.test(ext)) return 'js';
+  if (/^(xml|html|json|yaml|yml)$/.test(ext)) return 'data';
+  if (/^(vue|css|py|java|sh)$/.test(ext)) return 'code';
+  return 'plain';
+}
+const icons = {
+  sql: 'Database',
+  data: 'Braces',
+  js: 'FileCode2',
+  code: 'Code2',
+  plain: 'File',
+};
+</script>
+
+<template>
+  <section
+    class="project-files"
+    :aria-label="t('projects.files')"
+  >
+    <header>
+      <strong>{{ t('projects.files') }}</strong>
+      <button
+        v-for="action in [
+          ['projects.filesRefresh', 'RefreshCw', refresh],
+          ['projects.filesCollapse', 'ChevronsDownUp', collapse],
+          ['projects.filesBack', 'X', () => emit('close')],
+        ]"
+        :key="action[0]"
+        class="icon-button"
+        :title="t(action[0])"
+        :aria-label="t(action[0])"
+        @click="action[2]()"
+      >
+        <Icon
+          :name="action[1]"
+          :size="15"
+        />
+      </button>
+    </header>
+    <template v-if="project">
+      <select
+        :value="project.id"
+        :aria-label="t('projects.filesProject')"
+        @change="selected = $event.target.value"
+      >
+        <option
+          v-for="item in available"
+          :key="item.id"
+          :value="item.id"
+        >
+          {{ item.name }}
+        </option>
+      </select>
+      <div
+        ref="tree"
+        role="tree"
+        :aria-label="project.name"
+        class="file-tree"
+      >
+        <template
+          v-for="(node, index) in rows"
+          :key="node.id"
+        >
+          <button
+            role="treeitem"
+            :aria-level="node.level"
+            :aria-expanded="node.folder ? !!node.open : undefined"
+            :aria-selected="node.id === active"
+            :tabindex="node.id === active ? 0 : -1"
+            :style="{ '--depth': node.level - 1 }"
+            :title="node.full || node.path"
+            :class="{ root: node.level === 1 }"
+            @keydown="key($event, node, index)"
+            @click="select(node)"
+            @dblclick="show(node)"
+          >
+            <Icon
+              v-if="node.folder"
+              :name="node.open ? 'ChevronDown' : 'ChevronRight'"
+              :size="14"
+            />
+            <Icon
+              v-else
+              :name="icons[kind(node.name)]"
+              :class="kind(node.name)"
+              :size="14"
+            />
+            <span>{{ node.name }}</span>
+            <Icon
+              v-if="node.git && node.level === 1"
+              name="GitBranch"
+              :size="13"
+            />
+            <Icon
+              v-if="node.loading"
+              class="spinning"
+              name="LoaderCircle"
+              :size="13"
+            />
+          </button>
+          <div
+            v-if="node.open && !node.loading && !node.children?.length"
+            class="file-note"
+            :style="{ '--depth': node.level }"
+          >
+            <button
+              v-if="node.error"
+              class="error-text"
+              @click="expand(node)"
+            >
+              {{ messageText(node.error) }} {{ t('common.retry') }}
+            </button>
+            <span v-else>{{ t('projects.filesEmpty') }}</span>
+          </div>
+        </template>
+      </div>
+      <small>{{ t('projects.filesHint') }}</small>
+    </template>
+    <p
+      v-else
+      class="schema-message"
+    >
+      {{ t('projects.filesSetup') }}
+    </p>
+    <dialog
+      ref="dialog"
+      class="modal file-preview"
+      aria-labelledby="file-title"
+      @close="preview = null"
+    >
+      <template v-if="preview">
+        <header class="modal-heading">
+          <h2 id="file-title">{{ preview.name }}</h2>
+          <button
+            class="icon-button"
+            :aria-label="t('common.close')"
+            @click="dialog.close()"
+          >
+            <Icon
+              name="X"
+              :size="17"
+            />
+          </button>
+        </header>
+        <small>{{ preview.path }}</small>
+        <p
+          v-if="preview.error"
+          role="alert"
+        >
+          {{ messageText(preview.error) }}
+        </p>
+        <Icon
+          v-else-if="preview.loading"
+          name="LoaderCircle"
+          class="spinning"
+        />
+        <pre
+          v-else
+          tabindex="0"
+          >{{ preview.text }}</pre>
+      </template>
+    </dialog>
+  </section>
+</template>

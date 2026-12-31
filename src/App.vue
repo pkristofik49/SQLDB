@@ -35,6 +35,7 @@ import WorkspaceSplitter from './components/WorkspaceSplitter.vue';
 import PaneToggle from './components/PaneToggle.vue';
 import SidebarPanes from './components/SidebarPanes.vue';
 import ProjectsPane from './components/ProjectsPane.vue';
+import ProjectFiles from './components/ProjectFiles.vue';
 import { useWorkspaceLayout } from './workspace-layout';
 import {
   accountLogin,
@@ -143,6 +144,13 @@ const modalOpen = ref(false),
   pendingConnection = ref(null),
   passwordError = ref(''),
   rememberPassword = ref(false);
+const fileProject = ref('');
+function browseFiles(id) {
+  fileProject.value = id;
+  sidebarOpen.value = true;
+  sideMode.value = 'files';
+  showHistory.value = false;
+}
 const sidebarOpen = ref(window.innerWidth > 680),
   sideMode = ref('explorer'),
   objectSearch = ref('');
@@ -1398,6 +1406,20 @@ onBeforeUnmount(() => {
         ><button
           :class="[
             'activity-button',
+            { active: sideMode === 'files' && !showHistory },
+          ]"
+          :title="t('projects.files')"
+          :aria-label="t('projects.files')"
+          @click="browseFiles(projectId || fileProject)"
+        >
+          <Icon
+            name="Files"
+            :size="21"
+          />
+        </button>
+        <button
+          :class="[
+            'activity-button',
             { active: sideMode === 'connections' && !showHistory },
           ]"
           :title="t('nav.connections')"
@@ -1492,7 +1514,14 @@ onBeforeUnmount(() => {
           />
         </button>
       </header>
+      <ProjectFiles
+        v-if="sideMode === 'files'"
+        v-model="fileProject"
+        :projects="projects"
+        @close="sideMode = 'explorer'"
+      />
       <SidebarPanes
+        v-show="sideMode !== 'files'"
         v-model="paneOrder"
         :managing="sideMode === 'connections'"
         :split-after="sidebarSplit ? upperPane : undefined"
@@ -1732,6 +1761,7 @@ onBeforeUnmount(() => {
             v-model="projectsCollapsed"
             v-model:projects="projects"
             :active-project="projectId"
+            @files="browseFiles"
             @reopen="reopenProject"
             :groups="connectionGroups"
             :states="databases"

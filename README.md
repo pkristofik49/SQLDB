@@ -141,6 +141,12 @@ nejprve hledá místní a již stažené větve. Pokud žádná neodpovídá, vy
 na serveru. Přepnutí neprovádí pull ani nezahazuje změny. Při konfliktu Git
 přepnutí odmítne.
 
+**Průzkumník souborů** otevřete ikonou dvou listů v levé liště nebo u názvu
+projektu. Zobrazí místní složku a kořen repozitáře. Kliknutím rozbalíte složku,
+šipkami procházíte strom a dvojklikem nebo Enterem otevřete náhled textového
+souboru do 1 MB. Náhled je jen pro čtení. Průzkumník vynechává symbolické odkazy
+a adresáře `.git`.
+
 Použijte HTTPS, HTTP nebo SSH, například `git@example.org:team/app.git`. Do
 adresy nevkládejte hesla ani tokeny. Klonování používá Git na počítači se
 serverem SQLDB. Pro soukromé repozitáře předem nastavte přístup ve správci
