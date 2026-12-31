@@ -935,30 +935,22 @@ h1 {
 .transaction-controls .rollback:enabled {
   color: var(--theme-ink-dfa878, #dfa878);
 }
-.transaction-controls .server-output {
-  margin-left: 5px;
-  white-space: nowrap;
-}
-.server-output[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--green) 14%, var(--panel));
-  color: var(--green);
-  border-color: var(--green);
-}
 @container (max-width: 1080px) {
-  .editor-toolbar:has(.server-output) .run-controls {
-    gap: 6px;
-  }
   .editor-toolbar:has(.server-output)
     :is(kbd, .write-label, .readonly-label, .toolbar-divider) {
     display: none;
   }
 }
-@container (max-width: 790px) {
-  .editor-toolbar .server-output span {
-    display: none;
+@container (max-width: 840px) {
+  .editor-toolbar:has(.server-output) {
+    flex-wrap: wrap;
+    gap: 6px;
   }
-  .editor-toolbar .server-output {
-    padding-inline: 5px;
+  .editor-toolbar:has(.server-output) .run-controls {
+    display: contents;
+  }
+  .editor-toolbar:has(.server-output) .transaction-controls {
+    flex: 1 0 60%;
   }
 }
 .results-panel .panel-tabs:has(.output-tab) {
@@ -969,7 +961,7 @@ h1 {
   flex-shrink: 0;
 }
 .transaction-controls label,
-.stop-on-error {
+.editor-switch {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1037,7 +1029,7 @@ h1 {
   }
 }
 @container (max-width: 390px) {
-  .stop-on-error {
+  .editor-switch {
     white-space: normal;
     gap: 4px;
     font-size: 0.6875rem;

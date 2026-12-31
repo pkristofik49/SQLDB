@@ -668,9 +668,9 @@ omezení oprávnění použijte také databázového uživatele s právem pouze 
 
 ## Oracle Server Output
 
-V SQL editoru Oracle zapněte **Server Output** vedle tlačítek pro potvrzení a
-vrácení transakce. Za logem příkazů se otevře **DBMS Output**. Přepínač si
-pamatuje každé okno zvlášť. Na spojení umožňujícím PL/SQL zkuste spustit pomocí
+V SQL editoru Oracle zapněte **Server Output** vedle přepínače **Zastavit při
+chybě**. Za logem příkazů se otevře **DBMS Output**. Stav přepínače si pamatuje
+každé okno zvlášť. Na spojení umožňujícím PL/SQL zkuste spustit pomocí
 `Ctrl+Enter` následující blok.
 
 ```sql

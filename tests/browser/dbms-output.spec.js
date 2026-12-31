@@ -50,7 +50,7 @@ test('Oracle Server Output follows its worksheet and F9 batch', async ({
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-  const toggle = page.getByRole('button', {
+  const toggle = page.getByRole('switch', {
     name: 'Server Output',
     exact: true,
   });
@@ -62,9 +62,14 @@ test('Oracle Server Output follows its worksheet and F9 batch', async ({
     .locator('.connection-select')
     .filter({ hasText: profile.name })
     .click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle).not.toBeChecked();
   await expect(tab).toHaveCount(0);
-  await toggle.click();
+  await page.setViewportSize({ width: 1100, height: 768 });
+  await expect(toggle).toBeInViewport();
+  await page.getByText('Server Output', { exact: true }).click();
+  await expect(toggle).toBeChecked();
+  await expect(page.locator('.transaction-controls')).toBeInViewport();
+  await page.setViewportSize({ width: 1366, height: 768 });
   await expect(tab).toHaveText('DBMS Output');
   await expect(
     page.locator('.results-panel header > button').nth(1),
@@ -77,6 +82,7 @@ test('Oracle Server Output follows its worksheet and F9 batch', async ({
   expect(sent.map((s) => s.serverOutput)).toEqual([true, true]);
   await page.screenshot({ path: 'test-results/server-output.png' });
   await page.locator('.new-tab-button').click();
+  await expect(toggle).not.toBeChecked();
   await expect(tab).toHaveCount(0);
   await editor.fill('SELECT 42 FROM dual');
   await editor.press('F8');
@@ -85,6 +91,7 @@ test('Oracle Server Output follows its worksheet and F9 batch', async ({
   ).toBeVisible();
   expect(sent[2].serverOutput).toBeUndefined();
   await page.locator('.query-tab [role=tab]').first().click();
+  await expect(toggle).toBeChecked();
   await expect(text).toContainText('<line 2>');
   await editor.fill("BEGIN DBMS_OUTPUT.PUT_LINE('FAIL'); END;");
   await editor.press('Control+Enter');
@@ -100,7 +107,8 @@ test('Oracle Server Output follows its worksheet and F9 batch', async ({
   ).toBeVisible();
   await tab.click();
   await expect(text).toHaveText('  <line 5>\n');
-  await toggle.click();
+  await toggle.press('Space');
+  await expect(toggle).not.toBeChecked();
   await expect(tab).toHaveCount(0);
   await expect(
     page.getByRole('cell', { name: '42', exact: true }),

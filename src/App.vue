@@ -19,6 +19,7 @@ import {
 } from 'vue';
 import Icon from './components/AppIcon.vue';
 import DbmsOutput from './components/DbmsOutput.vue';
+import EditorSwitch from './components/EditorSwitch.vue';
 import { emptyOutput, appendOutput } from '../shared/dbms-output';
 import DatabaseIcon from './components/DatabaseIcon.vue';
 import ConnectionModal from './components/ConnectionModal.vue';
@@ -902,10 +903,10 @@ async function run(mode = 'selection') {
 }
 const runCurrent = () => run('current');
 const runScript = () => run('script');
-function toggleServerOutput() {
+function changeServerOutput(enabled) {
   const doc = tab.value;
-  doc.serverOutput = !doc.serverOutput;
-  if (doc.serverOutput) doc.resultView = 'output';
+  doc.serverOutput = enabled;
+  if (enabled) doc.resultView = 'output';
   else if (doc.resultView === 'output') doc.resultView = 'results';
 }
 function changeAutoCommit(event) {
@@ -1232,7 +1233,7 @@ function globalKey(e) {
       document.activeElement?.tagName,
     ) &&
       !document.activeElement?.closest(
-        '.stop-on-error, .transaction-controls',
+        '.editor-switch, .transaction-controls',
       )) ||
     document.activeElement?.isContentEditable ||
     document.querySelector('dialog[open]')
@@ -2331,23 +2332,23 @@ onBeforeUnmount(() => {
                   <Icon
                     name="Square"
                     :size="12"
-                  />{{ t('editor.cancel') }}</button
-                ><label
+                  />{{ t('editor.cancel') }}
+                </button>
+                <EditorSwitch
+                  v-model="tab.stopOnError"
                   class="stop-on-error"
-                  :title="t('editor.stopOnError')"
-                >
-                  <span class="switch">
-                    <input
-                      v-model="tab.stopOnError"
-                      role="switch"
-                      type="checkbox"
-                      :aria-label="t('editor.stopOnError')"
-                      :disabled="busy"
-                    />
-                    <span></span>
-                  </span>
-                  <span>{{ t('editor.stopOnError') }}</span>
-                </label>
+                  :label="t('editor.stopOnError')"
+                  :disabled="busy"
+                />
+                <EditorSwitch
+                  v-if="tab.databaseType === 'oracle'"
+                  class="server-output"
+                  :model-value="tab.serverOutput"
+                  :label="t('editor.serverOutput')"
+                  :hint="t('editor.outputHint')"
+                  :disabled="busy"
+                  @update:model-value="changeServerOutput"
+                />
                 <div class="transaction-controls">
                   <label>
                     <input
@@ -2381,21 +2382,6 @@ onBeforeUnmount(() => {
                       name="Undo2"
                       :size="17"
                     />
-                  </button>
-                  <button
-                    v-if="tab.databaseType === 'oracle'"
-                    class="button secondary compact server-output"
-                    :aria-pressed="tab.serverOutput"
-                    :aria-label="t('editor.serverOutput')"
-                    :title="t('editor.outputHint')"
-                    :disabled="busy"
-                    @click="toggleServerOutput"
-                  >
-                    <Icon
-                      name="Terminal"
-                      :size="15"
-                    />
-                    <span>{{ t('editor.serverOutput') }}</span>
                   </button>
                 </div>
               </div>
