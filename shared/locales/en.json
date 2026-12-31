@@ -730,6 +730,8 @@
   "connection.saving": "Saving…",
   "connection.connectTitle": "Connect to database",
   "connection.password": "Password",
+  "connection.showPassword": "Show password",
+  "connection.hidePassword": "Hide password",
   "connection.passwordSession": "Your password is used only for this connection and is never saved to disk.",
   "explorer.heading": "DATABASE EXPLORER",
   "explorer.database": "Explorer database",

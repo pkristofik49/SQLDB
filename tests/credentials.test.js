@@ -159,9 +159,8 @@ test(
 );
 
 test(
-  'API uses stored passwords without disclosing ' +
-    'them and saves only after successful ' +
-    'login',
+  'login keeps stored passwords private and saves only on success, ' +
+    'while reveal checks origin and target',
   async () => {
     const dir = mkdtempSync(join(tmpdir(), 'sqldb-credentials-')),
       store = createStore(dir),
@@ -201,6 +200,23 @@ test(
         id = created.data.id;
       assert.equal(created.status, 201);
       assert.equal(created.data.hasSavedPassword, true);
+      const { databaseId } = created.data;
+      const reveal = `/databases/${databaseId}/users/${id}/reveal-password`;
+      const denied = await request(reveal, 'POST', created.data);
+      assert.equal(denied.status, 403);
+      assert.equal(denied.data.password, undefined);
+      const origin = `http://127.0.0.1:${server.address().port}`;
+      const stale = await fetch(origin + '/api' + reveal, {
+        method: 'POST',
+        headers: {
+          origin,
+          'Sec-Fetch-Site': 'same-origin',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ ...created.data, username: 'other' }),
+      });
+      assert.equal(stale.status, 404);
+      assert.equal((await stale.json()).password, undefined);
       let connected = await request(`/connections/${id}/connect`, 'POST', {});
       assert.equal(connected.status, 200);
       assert.equal(attempts.at(-1).password, secret);

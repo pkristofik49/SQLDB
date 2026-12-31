@@ -10,6 +10,7 @@ import {
 } from 'vue';
 import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
+import UserPasswordField from './UserPasswordField.vue';
 import DirectoryPicker from './DirectoryPicker.vue';
 import { databaseNames, parseProxySchemas } from '../connection-tree';
 import OracleTnsSettings from './OracleTnsSettings.vue';
@@ -453,20 +454,13 @@ async function save() {
             />
             {{ t('connection.savePassword') }}
           </label>
-          <label
+          <UserPasswordField
             v-if="savePassword"
-            class="field"
-          >
-            {{ t('connection.password') }}
-            <input
-              v-model="password"
-              type="password"
-              autocomplete="new-password"
-              maxlength="10000"
-              :required="!savedForTarget"
-              :placeholder="savedForTarget ? t('connection.passwordKeep') : ''"
-            />
-          </label>
+            v-model="password"
+            :saved-user="savedForTarget ? profile : null"
+            :saving="saving"
+            @error="error = $event"
+          />
           <p class="field-help">
             {{
               t(

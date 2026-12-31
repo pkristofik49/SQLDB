@@ -1,4 +1,7 @@
-import { validateCredentialOptions } from './credentials.js';
+import {
+  sameCredentialTarget,
+  validateCredentialOptions,
+} from './credentials.js';
 import { hierarchyError } from './connection-hierarchy.js';
 
 export function closeRelated(store, sessions, id) {
@@ -44,6 +47,27 @@ export function registerHierarchy(app, store, sessions) {
       validateCredentialOptions(req.body),
     );
     res.status(201).json({ profile, affectedIds: [] });
+  });
+  app.post('/api/databases/:id/users/:userId/reveal-password', (req, res) => {
+    // The global API guard also checks the exact Origin against Host.
+    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
+    if (
+      !local.includes(req.socket.remoteAddress) ||
+      !req.get('origin') ||
+      req.get('sec-fetch-site') !== 'same-origin'
+    )
+      throw hierarchyError('error.origin', 403);
+    const user = store.get(req.params.userId);
+    if (
+      !user?.hasSavedPassword ||
+      user.parentUserId ||
+      user.databaseId !== req.params.id ||
+      !sameCredentialTarget(user, req.body)
+    )
+      throw hierarchyError('error.savedPasswordUnavailable', 404);
+    const password = store.getPassword(user.id);
+    // Skip Express's automatic ETag. All API routes already use no-store.
+    res.type('json').end(JSON.stringify({ password }));
   });
   app.put('/api/databases/:id/users/:userId', (req, res) => {
     const previous = store.get(req.params.userId);

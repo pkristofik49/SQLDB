@@ -271,11 +271,12 @@ zaškrtnutí se nové heslo neukládá. V přihlašovacím dialogu se heslo ulo�
 úspěšném připojení. Příští připojení s uloženým heslem proběhne bez opětovného
 zadávání; při chybě se otevře dialog pro opravu hesla.
 
-Při úpravě profilu zůstává pole hesla prázdné: ponechání prázdného pole zachová
-původní uložené heslo, vyplnění ho nahradí. Odškrtnutí **Uložit heslo** a
-uložení profilu heslo odstraní. Změna typu databáze, serveru, portu, databáze,
-uživatele nebo nastavení SSL vyžaduje nové zadání hesla pro jeho další uložení.
-SQLite tuto volbu nepotřebuje.
+Editor uživatele zobrazuje uložené heslo jako osm teček bez ohledu na délku.
+Ikonou oka můžete zobrazit a znovu skrýt zadávané i uložené heslo. Samotný
+náhled ani prázdné pole uložené heslo nezmění. Nově zadané heslo ho při uložení
+nahradí. Odškrtnutí **Uložit heslo** a uložení profilu heslo odstraní. Změna
+typu databáze, serveru, portu, databáze, uživatele nebo nastavení SSL vyžaduje
+nové zadání hesla pro jeho další uložení. SQLite tuto volbu nepotřebuje.
 
 Hesla jsou v samostatné tabulce `credentials` v lokální databázi
 `data/sqldb.sqlite`, šifrovaná pomocí AES-256-GCM přes vestavěné
@@ -287,8 +288,11 @@ databázi i tento klíč. Přístup k celé složce dat umožňuje také použit
 klíčem. Složka `data/` není součástí Gitu. Při ztrátě klíče obnovte jeho původní
 soubor nebo zadejte heslo bez uložení.
 
-API vrací pouze příznak `hasSavedPassword`, nikoli uložené heslo či šifrovaný
-obsah. Heslo se neukládá do localStorage ani neposílá do SQL aktivity.
+Seznam připojení vrací pouze příznak `hasSavedPassword`. Až při kliknutí na oko
+si editor vyžádá uložené heslo samostatným lokálním požadavkem POST. Odpověď má
+zakázané ukládání do mezipaměti. Heslo se neukládá do localStorage ani neposílá
+do SQL aktivity. SQLDB nemá vlastní přihlášení. Uložená hesla proto používejte
+jen na počítači, kde důvěřujete všem, kdo mají přístup k místnímu serveru SQLDB.
 
 ## Stav právě prováděného SQL
 

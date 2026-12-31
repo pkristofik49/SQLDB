@@ -730,6 +730,8 @@
   "connection.saving": "Ukládání…",
   "connection.connectTitle": "Připojit k databázi",
   "connection.password": "Heslo",
+  "connection.showPassword": "Zobrazit heslo",
+  "connection.hidePassword": "Skrýt heslo",
   "connection.passwordSession": "Heslo se použije pouze pro toto připojení a neukládá se na disk.",
   "explorer.heading": "PRŮZKUMNÍK DATABÁZE",
   "explorer.database": "Databáze v průzkumníku",

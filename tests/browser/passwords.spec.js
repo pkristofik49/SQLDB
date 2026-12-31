@@ -1,13 +1,20 @@
 import { test, expect, openPostgresUser } from './fixtures';
 
 test(
-  'saved passwords can be kept, replaced and ' +
-    'removed without being returned to the ' +
-    'browser',
+  'the user editor only reveals passwords on request ' +
+    'and never resubmits an unchanged preview',
   async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
     const name = `Password settings test ${Date.now()}`;
+    const dialog = page.getByRole('dialog');
+    const input = dialog.getByLabel('Heslo', { exact: true });
+    const show = dialog.getByRole('button', { name: 'Zobrazit heslo' });
+    const hide = dialog.getByRole('button', { name: 'Skrýt heslo' });
+    let reveals = 0;
+    page.on('request', (request) => {
+      if (request.url().endsWith('/reveal-password')) reveals++;
+    });
     let profile;
     const readProfile = async () => {
       const profiles = await (
@@ -28,10 +35,16 @@ test(
       await page
         .getByRole('checkbox', { name: 'Uložit heslo', exact: true })
         .check();
-      await page
-        .getByRole('dialog')
-        .getByLabel('Heslo', { exact: true })
-        .fill('saved-password-canary');
+      await input.fill('saved-password-canary');
+      await expect(input).toHaveAttribute('type', 'password');
+      await expect(input).toHaveCSS('padding-right', '36px');
+      await expect(show.locator('svg')).toBeVisible();
+      await show.click();
+      await expect(input).toHaveAttribute('type', 'text');
+      await expect(input).toHaveValue('saved-password-canary');
+      await hide.click();
+      await expect(input).toHaveAttribute('type', 'password');
+      await expect(input).toHaveValue('saved-password-canary');
       await page
         .getByRole('button', { name: 'Uložit uživatele', exact: true })
         .click();
@@ -40,28 +53,49 @@ test(
       expect(profile.hasSavedPassword).toBe(true);
       expect(JSON.stringify(profile)).not.toContain('saved-password-canary');
       await edit();
-      await expect(
-        page.getByRole('dialog').getByLabel('Heslo', { exact: true }),
-      ).toHaveValue('');
-      await expect(
-        page.getByRole('dialog').getByLabel('Heslo', { exact: true }),
-      ).toHaveAttribute('placeholder', 'Ponechat uložené heslo');
+      await expect(input).toHaveValue('');
+      await expect(input).toHaveAttribute('placeholder', '••••••••');
+      expect(reveals).toBe(0);
+      const response = page.waitForResponse((res) =>
+        res.url().endsWith('/reveal-password'),
+      );
+      await show.click();
+      const reveal = await response;
+      expect(reveal.ok()).toBe(true);
+      expect(reveal.headers()['cache-control']).toBe('no-store');
+      expect(reveal.headers().etag).toBeUndefined();
+      await expect(input).toHaveValue('saved-password-canary');
+      await expect(input).toHaveAttribute('type', 'text');
+      await hide.click();
+      await expect(input).toHaveAttribute('type', 'password');
+      await expect(input).toHaveValue('');
+      await show.click();
+      await expect(input).toHaveValue('saved-password-canary');
+      const save = page.waitForRequest(
+        (req) =>
+          req.method() === 'PUT' && req.url().endsWith('/users/' + profile.id),
+      );
+      await page
+        .getByRole('button', { name: 'Uložit uživatele', exact: true })
+        .click();
+      expect((await save).postDataJSON().password).toBeUndefined();
+      await expect(page.getByRole('dialog')).not.toBeVisible();
+      expect((await readProfile()).hasSavedPassword).toBe(true);
+      await edit();
+      await expect(input).toHaveAttribute('type', 'password');
+      await expect(input).toHaveValue('');
+      await input.fill('replacement-password-canary');
+      await show.click();
+      await expect(input).toHaveValue('replacement-password-canary');
+      expect(reveals).toBe(2);
       await page
         .getByRole('button', { name: 'Uložit uživatele', exact: true })
         .click();
       await expect(page.getByRole('dialog')).not.toBeVisible();
       expect((await readProfile()).hasSavedPassword).toBe(true);
       await edit();
-      await page
-        .getByRole('dialog')
-        .getByLabel('Heslo', { exact: true })
-        .fill('replacement-password-canary');
-      await page
-        .getByRole('button', { name: 'Uložit uživatele', exact: true })
-        .click();
-      await expect(page.getByRole('dialog')).not.toBeVisible();
-      expect((await readProfile()).hasSavedPassword).toBe(true);
-      await edit();
+      await show.click();
+      await expect(input).toHaveValue('replacement-password-canary');
       await page
         .getByRole('checkbox', { name: 'Uložit heslo', exact: true })
         .uncheck();
