@@ -735,9 +735,7 @@ strong {
 }
 @container (max-width: 670px) {
   .breadcrumbs > svg,
-  .breadcrumbs > span,
-  .topbar-divider,
-  .workspace-label {
+  .breadcrumbs > span {
     display: none;
   }
 }
@@ -750,26 +748,6 @@ strong {
   align-items: center;
   gap: 19px;
   flex-shrink: 0;
-}
-.install-button {
-  font-size: 0.75rem !important;
-  color: var(--theme-ink-9daaa3, #9daaa3) !important;
-}
-.topbar-divider {
-  height: 17px;
-  width: 1px;
-  background: var(--theme-surface-303a34, #303a34);
-}
-.workspace-label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 0.75rem;
-  color: var(--theme-ink-a7b6ac, #a7b6ac);
-}
-.workspace-label .live-dot {
-  width: 5px;
-  height: 5px;
 }
 .page-heading {
   display: flex;
@@ -2273,12 +2251,6 @@ h1 {
   .topbar-right {
     gap: 12px;
   }
-  .workspace-label {
-    display: none;
-  }
-  .topbar-divider {
-    display: none;
-  }
   .readonly-label {
     font-size: 0.625rem;
   }
@@ -2577,14 +2549,6 @@ h1 {
   }
   .topbar .breadcrumbs > button {
     display: inline-flex;
-  }
-  .install-button {
-    font-size: 0 !important;
-    padding: 4px !important;
-    gap: 0 !important;
-  }
-  .install-button svg {
-    width: 17px;
   }
   .topbar-right {
     gap: 5px;

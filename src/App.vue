@@ -1827,17 +1827,6 @@ onBeforeUnmount(() => {
               name="WifiOff"
               :size="13"
             />{{ t('common.offline') }}</span
-          ><button
-            class="button subtle compact install-button"
-            @click="install"
-          >
-            <Icon
-              name="ArrowDownToLine"
-              :size="14"
-            />{{ t('nav.install') }}</button
-          ><span class="topbar-divider"></span
-          ><span class="workspace-label"
-            ><span class="live-dot"></span>{{ t('nav.personal') }}</span
           >
         </div>
       </header>

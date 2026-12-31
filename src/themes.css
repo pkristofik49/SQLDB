@@ -3,8 +3,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-right: 12px;
-  border-right: 1px solid var(--line);
 }
 .language-control,
 .syntax-control {
@@ -112,7 +110,6 @@
   }
   .preference-controls {
     gap: 5px;
-    padding-right: 8px;
   }
   .language-control {
     gap: 4px;
@@ -128,7 +125,6 @@
   }
   .preference-controls {
     gap: 3px;
-    padding-right: 6px;
   }
   .language-control select {
     max-width: 77px;
@@ -205,10 +201,6 @@
 @container (max-width: 860px) {
   .theme-picker select {
     max-width: 105px;
-  }
-  .topbar-right .workspace-label,
-  .topbar-right .topbar-divider {
-    display: none;
   }
 }
 @container (max-width: 600px) {
