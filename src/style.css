@@ -649,6 +649,7 @@ strong {
   color: var(--theme-ink-c3dfca, #c3dfca);
 }
 .object-item.selected {
+  box-shadow: inset 3px 0 var(--green);
   background: var(--theme-surface-273c2e, #273c2e);
   color: var(--theme-ink-bdebc8, #bdebc8);
 }

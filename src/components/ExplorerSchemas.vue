@@ -1,6 +1,7 @@
 <script setup>
 import SlideBranch from './SlideBranch.vue';
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
+import { createExplorerSelection } from '../explorer-selection';
 import Icon from './AppIcon.vue';
 import SchemaObjects from './SchemaObjects.vue';
 import OtherSchemas from './OtherSchemas.vue';
@@ -15,6 +16,8 @@ const props = defineProps({
   blocked: Function,
 });
 const emit = defineEmits(['select', 'retry', 'error']);
+const selection = createExplorerSelection();
+watch(() => props.selected, selection.reset, { immediate: true });
 const errors = computed(() => props.states.filter((s) => s.catalogError));
 const loading = computed(() =>
   props.states.some((s) => !s.loaded && !s.catalogError),
@@ -91,7 +94,7 @@ function toggleSchema(schema) {
         :closed-groups="schema.accounts[0].closedGroups"
         :accounts="schema.accounts"
         :sources="catalog.sources"
-        :selected="selected"
+        :selection="selection"
         :blocked="blocked"
         @error="(error, session) => emit('error', error, session)"
         @select="(object, state) => emit('select', object, state)"
@@ -110,7 +113,7 @@ function toggleSchema(schema) {
     :excluded="catalog.schemas"
     :database-type="databaseType"
     :search="search"
-    :selected="selected"
+    :selection="selection"
     :blocked="blocked"
     @select="(object, state) => emit('select', object, state)"
     @error="(error, session) => emit('error', error, session)"

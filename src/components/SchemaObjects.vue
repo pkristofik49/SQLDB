@@ -9,14 +9,16 @@ const props = defineProps({
   accounts: Array,
   other: Boolean,
   closedGroups: Set,
-  selected: Object,
+  selection: Object,
   sources: Map,
   blocked: Function,
 });
 const emit = defineEmits(['select', 'error']);
 function open(object) {
   const state = props.sources.get(object);
-  if (!props.blocked(state)) emit('select', object, state);
+  if (props.blocked(state)) return;
+  props.selection.reset(object);
+  emit('select', object, state);
 }
 function statusText({ status, activation }) {
   return [status, activation].filter(Boolean).join(' · ');
@@ -122,24 +124,22 @@ function toggleGroup(key) {
       <div
         v-for="object in group.items"
         :key="object.name"
-        :class="[
-          'object-item',
-          {
-            selected:
-              selected?.schema === object.schema &&
-              selected?.name === object.name &&
-              selected?.type === object.type,
-          },
-        ]"
+        class="object-item"
+        :class="{ selected: selection.has(object) }"
       >
         <button
           class="object-name"
           :title="`${object.schema}.${object.name}`"
           :aria-label="object.name"
+          :data-object-key="selection.key(object)"
+          :aria-pressed="selection.has(object)"
           :aria-description="statusText(object) || undefined"
           :disabled="blocked(sources.get(object))"
-          @click="$event.detail === 0 && open(object)"
-          @dblclick="open(object)"
+          @click="
+            $event.detail === 0 ? open(object) : selection.pick($event, object)
+          "
+          @dblclick.exact="open(object)"
+          @keydown.esc="selection.reset()"
           @keydown.right.prevent="open(object)"
         >
           <Icon

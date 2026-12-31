@@ -27,6 +27,7 @@ import DatabaseIcon from './components/DatabaseIcon.vue';
 import ConnectionModal from './components/ConnectionModal.vue';
 import ConnectionTree from './components/ConnectionTree.vue';
 import ExplorerSchemas from './components/ExplorerSchemas.vue';
+import { copyExplorerSelection } from './explorer-selection';
 import ProxyModal from './components/ProxyModal.vue';
 import DatabaseGroupModal from './components/DatabaseGroupModal.vue';
 import WorkspaceSplitter from './components/WorkspaceSplitter.vue';
@@ -1645,6 +1646,7 @@ onBeforeUnmount(() => {
             <div
               :key="explorerDatabase?.id"
               class="database-tree"
+              @copy="copyExplorerSelection($event, notify)"
             >
               <ExplorerSchemas
                 v-if="explorerDatabase"

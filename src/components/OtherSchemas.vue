@@ -11,7 +11,7 @@ const props = defineProps({
   excluded: Map,
   databaseType: String,
   search: String,
-  selected: Object,
+  selection: Object,
   blocked: Function,
 });
 const emit = defineEmits(['select', 'error']);
@@ -228,7 +228,7 @@ const branches = computed(() =>
             other
             :sources="branch.sources"
             :closed-groups="branch.closedGroups"
-            :selected="selected"
+            :selection="selection"
             :blocked="blocked"
             @error="(error, session) => emit('error', error, session)"
             @select="(object, state) => emit('select', object, state)"

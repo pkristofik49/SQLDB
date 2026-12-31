@@ -94,6 +94,16 @@ test('other schemas load lazily and preserve cached navigation', async ({
     .getByRole('button', { name: 'Pohledy 1', exact: true });
   await expect(viewGroup).toHaveAttribute('aria-expanded', 'false');
   await viewGroup.click();
+  await page.getByRole('button', { name: 'Tabulky 1', exact: true }).click();
+  await page.getByRole('button', { name: 'OWN_TABLE', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'REPORT_VIEW', exact: true })
+    .click({ modifiers: ['Shift'] });
+  await expect(page.locator('.object-name[aria-pressed=true]')).toHaveText([
+    'OWN_TABLE',
+    'REPORT_VIEW',
+  ]);
+  expect(detail).toBeUndefined();
   await page
     .getByRole('button', { name: 'REPORT_VIEW', exact: true })
     .dblclick();

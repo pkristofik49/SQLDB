@@ -800,6 +800,7 @@
   "explorer.showData": "Zobrazit data",
   "explorer.closeObject": "Zavřít objekt",
   "explorer.openObject": "Otevřít detail objektu {name}",
+  "explorer.selectionCopied": "Počet zkopírovaných objektů: {count}",
   "explorer.loading": "Načítání struktury…",
   "explorer.column": "Sloupec",
   "explorer.dataType": "Datový typ",
