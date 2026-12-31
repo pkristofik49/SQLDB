@@ -70,7 +70,9 @@ test(
     );
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-    await page.getByRole('button', { name: /Oracle structure Oracle/ }).click();
+    await page
+      .getByRole('button', { name: /Oracle structure Oracle/ })
+      .dblclick();
     await page.getByRole('button', { name: 'Tabulky 1', exact: true }).click();
     await page
       .getByRole('button', { name: 'T_STRUCTURE', exact: true })

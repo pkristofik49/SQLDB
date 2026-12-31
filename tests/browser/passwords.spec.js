@@ -178,7 +178,7 @@ test(
       await page
         .locator('.connection-select')
         .filter({ hasText: name })
-        .click();
+        .dblclick();
       await expect(
         page.getByRole('heading', { name: 'Připojit k databázi', exact: true }),
       ).toBeVisible();
@@ -204,7 +204,7 @@ test(
       await page
         .locator('.connection-select')
         .filter({ hasText: name })
-        .click();
+        .dblclick();
       await expect.poll(() => requests.length).toBe(2);
       expect(requests[1]).toEqual({});
       await expect(page.getByRole('dialog')).not.toBeVisible();

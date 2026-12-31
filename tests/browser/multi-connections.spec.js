@@ -43,7 +43,7 @@ async function connect(page, name, table = name) {
     (item) =>
       item.url().endsWith('/connect') && item.request().method() === 'POST',
   );
-  await page.locator('.connection-select').filter({ hasText: name }).click();
+  await page.locator('.connection-select').filter({ hasText: name }).dblclick();
   const { sessionId } = await (await response).json();
   await expect(page.locator('.worksheet-binding')).toContainText(name);
   await expect(
@@ -503,7 +503,7 @@ test('editing a profile target cannot redirect restored SQL', async ({
     await page
       .locator('.connection-select')
       .filter({ hasText: 'ALPHA' })
-      .click();
+      .dblclick();
     await expect(page.getByRole('textbox', { name: 'SQL editor' })).toHaveValue(
       '',
     );

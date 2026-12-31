@@ -176,7 +176,7 @@ test('explorer merges schemas and keeps object sessions', async ({ page }) => {
     await group.locator('.account-connect').first().click();
     await expect(group.locator('.live-dot')).toHaveCount(1);
     await expect(picker).toHaveValue(demoId);
-    await group.locator('.connection-select').first().click();
+    await group.locator('.connection-select').first().dblclick();
     await expect(picker).toHaveValue(database.id);
     await expect(schemas).toHaveCount(1);
     await group.locator('.database-disconnect').click();

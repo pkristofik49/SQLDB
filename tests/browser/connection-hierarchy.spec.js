@@ -125,10 +125,18 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
       await route.fulfill({ json: { ...connection, profile } });
     });
     for (const schema of ['HR', 'SALES']) {
-      await group
+      const proxy = group
         .locator('.proxy-connections .connection-select')
-        .filter({ hasText: schema })
-        .click();
+        .filter({ hasText: schema });
+      const count = sessions.length;
+      const binding = page.locator('.worksheet-binding');
+      const original = await binding.innerText();
+      await proxy.click();
+      await expect(proxy).toHaveAttribute('aria-pressed', 'true');
+      await expect(binding).toHaveText(original, { useInnerText: true });
+      expect(sessions).toHaveLength(count);
+      await proxy.dblclick();
+      await expect.poll(() => sessions.length).toBe(count + 1);
       await expect(page.locator('.worksheet-binding')).toContainText(
         `GATEWAY[${schema}]`,
       );
@@ -322,7 +330,7 @@ test('user and proxy actions apply to the selected row', async ({ page }) => {
     await group
       .locator('.connection-select')
       .filter({ hasText: 'SALES' })
-      .click();
+      .dblclick();
     for (const account of [user, hr]) {
       await action('Odpojit', account).click();
       await expect(action('Připojit', account)).toBeEnabled();
@@ -535,7 +543,7 @@ test('database edits isolate sessions and SQL bindings', async ({ page }) => {
         await group
           .locator('.connection-select')
           .filter({ hasText: name })
-          .click();
+          .dblclick();
         await expect(page.locator('.worksheet-binding')).toContainText(name);
       }
       await expect(group.locator('.connection-select .live-dot')).toHaveCount(

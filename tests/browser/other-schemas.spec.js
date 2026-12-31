@@ -27,7 +27,7 @@ async function mockOracle(page, schemas, readOnly = true) {
     async select() {
       await page
         .getByRole('button', { name: /Schema browser test Oracle/ })
-        .click();
+        .dblclick();
     },
   };
 }
@@ -261,7 +261,7 @@ test('other schemas load lazily and preserve cached navigation', async ({
       .locator('.other-schemas')
       .getByText('Databáze neobsahuje dostupné objekty.'),
   ).toBeVisible();
-  await page.getByRole('button', { name: /Demo · E-shop SQLite/ }).click();
+  await page.getByRole('button', { name: /Demo · E-shop SQLite/ }).dblclick();
   await expect(other).toHaveCount(0);
   await select();
   await expect(schema).toHaveAttribute('aria-expanded', 'true');

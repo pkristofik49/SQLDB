@@ -25,7 +25,7 @@ test('compare schemas and individual objects across SQLite files', async ({
     await page
       .locator('.connection-select')
       .filter({ hasText: 'CompareTest' })
-      .click();
+      .dblclick();
     await expect(page.locator('.worksheet-binding')).toContainText(
       'CompareTest',
     );
@@ -241,7 +241,7 @@ async function openOracleComparison(page) {
   await page
     .locator('.connection-select')
     .filter({ hasText: 'Reports' })
-    .click();
+    .dblclick();
   await expect(page.locator('.worksheet-binding')).toContainText('Reports');
   await page.locator('.compare-open').click();
 }
@@ -268,7 +268,7 @@ test('compare two accounts without listing schemas', async ({ page }) => {
   await page
     .locator('.connection-select')
     .filter({ hasText: 'Gateway' })
-    .click();
+    .dblclick();
   await expect(page.locator('.worksheet-binding')).toContainText('Gateway');
   await openOracleComparison(page);
   const pane = page.locator('.comparison');
@@ -617,7 +617,7 @@ test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
   await page
     .locator('.connection-select')
     .filter({ hasText: 'Reports' })
-    .click();
+    .dblclick();
   await expect(page.locator('.worksheet-binding')).toContainText('Reports');
   await page.locator('.compare-open').click();
   const pane = page.locator('.comparison');

@@ -190,7 +190,7 @@ test('TNS aliases follow the selected client and propagate to proxies', async ({
         });
       },
     );
-    await group.locator('.proxy-connections .connection-select').click();
+    await group.locator('.proxy-connections .connection-select').dblclick();
     await expect(page.locator('.worksheet-binding')).toContainText(
       'GATEWAY[HR]@TNS: PROD_ALIAS',
     );

@@ -69,7 +69,12 @@ test('create SQLite in a chosen folder and write through its access', async ({
     await expect(create).toHaveCount(0);
     await page.keyboard.press('Escape');
     const group = page.locator('[data-database-id="' + database.id + '"]');
-    await group.locator('.connection-select').click();
+    const account = group.locator('.connection-select');
+    await account.click();
+    await expect(account).toHaveAttribute('aria-pressed', 'true');
+    await expect(group.locator('.account-connect')).toBeEnabled();
+    await expect(page.locator('.worksheet-binding')).not.toContainText(name);
+    await account.dblclick();
     await expect(page.locator('.worksheet-binding')).toContainText(name);
     await expect(page.locator('.write-label')).toHaveText('Ruční potvrzení');
     await expect(autoCommit).not.toBeChecked();

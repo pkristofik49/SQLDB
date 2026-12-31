@@ -122,7 +122,15 @@ test('projects share connections and toggle proxies separately', async ({
     await expect(activeProject).toHaveText('Bez projektu');
     await expect(binding).toContainText('Demo');
     await expect(editor).toHaveValue('SELECT 123;');
-    await proxies.first().locator('.project-account').click();
+    const projectRow = proxies.first().locator('.project-account');
+    await projectRow.click();
+    await expect(projectRow).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      pane.locator('.project-account[aria-pressed=true]'),
+    ).toHaveCount(1);
+    await expect(activeProject).toHaveText('Bez projektu');
+    await expect(editor).toHaveValue('SELECT 123;');
+    await projectRow.dblclick();
     await expect(activeProject).toHaveText(await first.innerText());
     await expect(
       page.locator('.connection-tab[aria-selected=true]'),
@@ -149,7 +157,13 @@ test('projects share connections and toggle proxies separately', async ({
     await expect(binding).toContainText('PROJECT_USER[SALES]');
     await expect(binding).toContainText('Odpojeno');
     await expect(editor).toHaveValue('SELECT 456;');
-    await tree.locator('.connection-select').first().click();
+    const account = tree.locator('.connection-select').first();
+    await account.click();
+    await expect(account).toHaveAttribute('aria-pressed', 'true');
+    await expect(projectRow).toHaveAttribute('aria-pressed', 'false');
+    await expect(editor).toHaveValue('SELECT 456;');
+    await expect(activeProject).toHaveText(await first.innerText());
+    await account.dblclick();
     await expect(activeProject).toHaveText('Bez projektu');
     await expect(binding).toContainText(user.name);
     await tree.locator('.account-disconnect').click();
@@ -242,7 +256,11 @@ test('projects save accounts and open their connections', async ({ page }) => {
     await expect(
       pane.getByRole('button', { name: 'SQLite Demo · E-shop', exact: true }),
     ).toBeVisible();
-    await button(`Oracle ${name} · GATEWAY[SALES]`).click();
+    const proxy = button(`Oracle ${name} · GATEWAY[SALES]`);
+    await proxy.click();
+    await expect(proxy).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog).toHaveCount(0);
+    await proxy.dblclick();
     await expect(dialog.locator('input[type="password"]')).toBeVisible();
     await expect(dialog).toContainText('GATEWAY[SALES]');
     await page.keyboard.press('Escape');

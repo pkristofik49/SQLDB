@@ -316,11 +316,12 @@ přidat i samostatnou akcí **Přidat proxy schémata**.
 
 Databáze i seznam proxy schémat uživatele lze rozbalovat a sbalovat.
 
-Kliknutím na uživatele nebo schéma se otevře samostatné spojení. Oracle používá
-skutečné proxy přihlášení `nadrazeny_uzivatel[schema]`, ne změnu aktuálního
-schématu příkazem ALTER SESSION. V Oracle musí být předem udělené odpovídající
-oprávnění `CONNECT THROUGH`; SQLDB samo oprávnění nepřidává. Viz [proxy
-autentizace node-oracledb][oracle-proxy].
+Kliknutí na uživatele nebo proxy označí řádek. Dvojklik nebo Enter otevře SQL
+editor a podle potřeby naváže spojení. Oracle používá skutečné proxy přihlášení
+`nadrazeny_uzivatel[schema]`, ne změnu aktuálního schématu příkazem ALTER
+SESSION. V Oracle musí být předem udělené odpovídající oprávnění
+`CONNECT THROUGH`; SQLDB samo oprávnění nepřidává. Viz [proxy autentizace
+node-oracledb][oracle-proxy].
 
 [oracle-proxy]:
   https://node-oracledb.readthedocs.io/en/v6.10.0/user_guide/authentication_methods.html#proxy-authentication
@@ -704,7 +705,7 @@ pro čtení připouští SELECT; pro spuštění PL/SQL a zápisů ho v nastaven
 vypněte.
 
 V horní části **Průzkumníku databáze** se každá připojená databáze nabízí
-jednou. Výchozí je první připojená databáze. Kliknutím na název uživatele v
+jednou. Výchozí je první připojená databáze. Dvojklikem na název uživatele v
 panelu **Připojení** otevřete jeho SQL záložku i jeho databázi v průzkumníku.
 Samotná změna databáze v rozbalovací nabídce nemění spojení SQL záložky. Po
 odpojení posledního účtu vybrané databáze se vybere první zbývající.
@@ -1173,7 +1174,7 @@ aktivitě SQL.
 
 ## Více databází současně
 
-Kliknutím na další uložené připojení otevřete další databázi, aniž se předchozí
+Dvojklikem na další uložené připojení otevřete další databázi, aniž se předchozí
 odpojí. Zelená tečka označuje všechna živá připojení. Opětovný výběr stejného
 profilu použije jeho existující spojení. Celkový limit serveru je 12 spojení.
 
@@ -1192,7 +1193,7 @@ dokončení se zobrazí počet připojených účtů.
 Jakmile je připojený alespoň jeden účet, ikona na řádku databáze umožní odpojit
 všechna její spojení v tomto okně SQLDB. Ikona u konkrétního uživatele nebo
 proxy schématu připojí či odpojí jen tento účet. V Připojeních i Projektech
-zůstane při kliknutí na ikonu otevřená aktuální SQL záložka. Kliknutím na jméno
+zůstane při kliknutí na ikonu otevřená aktuální SQL záložka. Dvojklikem na jméno
 účtu otevřete jeho SQL editor. Odpojení zastaví probíhající dotazy na příslušném
 spojení. Záložky s rozepsaným SQL zůstanou otevřené. Ikona tužky otevře
 nastavení přímo z průzkumníku.

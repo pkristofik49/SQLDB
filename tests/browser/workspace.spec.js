@@ -189,7 +189,7 @@ test('PostgreSQL user without a saved password prompts at login', async ({
   try {
     expect(profile.password).toBeUndefined();
     const group = page.locator(`[data-database-id="${profile.databaseId}"]`);
-    await group.getByRole('button', { name: /Reader PostgreSQL/ }).click();
+    await group.getByRole('button', { name: /Reader PostgreSQL/ }).dblclick();
     await expect(
       page.getByRole('heading', { name: 'Připojit k databázi' }),
     ).toBeVisible();
@@ -335,7 +335,7 @@ END;`;
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
     await page
       .getByRole('button', { name: /Oracle catalog UI Oracle/ })
-      .click();
+      .dblclick();
     await page.getByRole('button', { name: 'Připojit', exact: true }).click();
     await expect(page.getByRole('dialog')).not.toBeVisible();
     await page.locator('.code-input').fill(trigger);

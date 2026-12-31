@@ -61,7 +61,7 @@ test('Oracle Server Output follows its worksheet and F9 batch', async ({
   await page
     .locator('.connection-select')
     .filter({ hasText: profile.name })
-    .click();
+    .dblclick();
   await expect(toggle).not.toBeChecked();
   await expect(tab).toHaveCount(0);
   await page.setViewportSize({ width: 1100, height: 768 });

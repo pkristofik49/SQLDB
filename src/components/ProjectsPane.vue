@@ -7,6 +7,7 @@ import { projectAccountLabel } from '../connection-tree';
 import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
 import ConnectionToggle from './ConnectionToggle.vue';
+import AccountButton from './AccountButton.vue';
 import PaneToggle from './PaneToggle.vue';
 import ProjectModal from './ProjectModal.vue';
 import ProjectRepository from './ProjectRepository.vue';
@@ -21,6 +22,7 @@ const props = defineProps({
   connecting: String,
 });
 const collapsed = defineModel({ type: Boolean, required: true });
+const selection = defineModel('selection', { type: Object });
 const emit = defineEmits([
   'activate',
   'connect',
@@ -261,7 +263,10 @@ function removed(id) {
             :key="profile.id"
             class="project-row project-connection"
           >
-            <button
+            <AccountButton
+              v-model="selection"
+              :account-id="profile.id"
+              :project-id="project.id"
               class="project-account"
               :class="{
                 active:
@@ -271,7 +276,7 @@ function removed(id) {
               }"
               :disabled="!!connecting"
               :title="projectAccountLabel(profile)"
-              @click="emit('activate', profile, { projectId: project.id })"
+              @activate="emit('activate', profile, { projectId: project.id })"
             >
               <DatabaseIcon :type="profile.type" />
               <span>{{ projectAccountLabel(profile) }}</span>
@@ -279,7 +284,7 @@ function removed(id) {
                 v-if="connected(profile.id)"
                 class="live-dot"
               ></span>
-            </button>
+            </AccountButton>
             <div class="hierarchy-actions">
               <ConnectionToggle
                 :name="projectAccountLabel(profile)"

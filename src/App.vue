@@ -139,6 +139,7 @@ const modalOpen = ref(false),
   passwordError = ref(''),
   rememberPassword = ref(false);
 const fileProject = ref('');
+const accountSelection = ref(null);
 function browseFiles(id) {
   fileProject.value = id;
   sidebarOpen.value = true;
@@ -1569,6 +1570,7 @@ onBeforeUnmount(() => {
               />
             </div>
             <ConnectionTree
+              v-model:selection="accountSelection"
               :groups="connectionGroups"
               :folders="folders"
               :moving="movingDatabase"
@@ -1733,6 +1735,7 @@ onBeforeUnmount(() => {
         </template>
         <template #projects="{ paneStyle }">
           <ProjectsPane
+            v-model:selection="accountSelection"
             :style="paneStyle"
             v-model="projectsCollapsed"
             v-model:projects="projects"

@@ -100,7 +100,7 @@ async function open(page, readOnly = false) {
   await page
     .locator('.connection-select')
     .filter({ hasText: 'Reports' })
-    .click();
+    .dblclick();
   await page.locator('.tests-open').click();
   const panel = page.locator('.ut-panel');
   await expect(panel.locator('select')).toHaveValue('DEV');

@@ -5,6 +5,7 @@ import { locale, t } from '../preferences';
 import Icon from './AppIcon.vue';
 import DatabaseIcon from './DatabaseIcon.vue';
 import AccountActions from './AccountActions.vue';
+import AccountButton from './AccountButton.vue';
 import ConnectionToggle from './ConnectionToggle.vue';
 import {
   accountLogin,
@@ -44,6 +45,7 @@ const emit = defineEmits([
 const tree = computed(() =>
   databaseFolders(props.folders, props.groups, locale.value),
 );
+const selection = defineModel('selection', { type: Object });
 const collapsed = ref(new Set());
 const draggedId = ref(''),
   dropTarget = ref('');
@@ -334,7 +336,7 @@ function addDatabase(folder) {
               <div
                 class="connection-item"
                 :class="{
-                  selected:
+                  active:
                     activeId === user.id && states.get(user.id)?.sessionId,
                 }"
               >
@@ -356,12 +358,14 @@ function addDatabase(folder) {
                     :size="11"
                   />
                 </button>
-                <button
+                <AccountButton
+                  v-model="selection"
+                  :account-id="user.id"
                   class="connection-select"
                   :disabled="!!connecting"
                   :title="user.name"
                   :aria-label="userDescription(user)"
-                  @click="$emit('activate', user, database.id)"
+                  @activate="$emit('activate', user, database.id)"
                 >
                   <Icon
                     name="KeyRound"
@@ -380,7 +384,7 @@ function addDatabase(folder) {
                     v-else-if="states.get(user.id)?.sessionId"
                     class="live-dot"
                   ></span>
-                </button>
+                </AccountButton>
                 <AccountActions
                   :account="user"
                   :connected="!!states.get(user.id)?.sessionId"
@@ -405,16 +409,18 @@ function addDatabase(folder) {
                   :key="proxy.id"
                   class="connection-item"
                   :class="{
-                    selected:
+                    active:
                       activeId === proxy.id && states.get(proxy.id)?.sessionId,
                   }"
                 >
-                  <button
+                  <AccountButton
+                    v-model="selection"
+                    :account-id="proxy.id"
                     class="connection-select"
                     :disabled="!!connecting"
                     :title="proxy.name"
                     :aria-label="accountLogin(proxy)"
-                    @click="$emit('activate', proxy, database.id)"
+                    @activate="$emit('activate', proxy, database.id)"
                   >
                     <Icon
                       name="Layers"
@@ -435,7 +441,7 @@ function addDatabase(folder) {
                       v-else-if="states.get(proxy.id)?.sessionId"
                       class="live-dot"
                     ></span>
-                  </button>
+                  </AccountButton>
                   <AccountActions
                     :account="proxy"
                     :connected="!!states.get(proxy.id)?.sessionId"

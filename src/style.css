@@ -403,9 +403,19 @@ strong {
   align-items: center;
   min-height: 28px;
 }
-.connection-item.selected {
-  background: var(--theme-surface-213129, #213129);
-  border-color: var(--theme-border-385443, #385443);
+.connection-item.active .connection-label {
+  color: var(--green);
+}
+.connection-select,
+.project-connection .project-account {
+  user-select: none;
+  touch-action: manipulation;
+}
+.connection-item:has(> [aria-pressed='true']),
+.project-connection:has(> [aria-pressed='true']) {
+  background: color-mix(in srgb, var(--green) 22%, transparent);
+  box-shadow: inset 3px 0 var(--green);
+  border-radius: 5px;
 }
 .connection-select {
   width: 100%;

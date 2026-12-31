@@ -150,7 +150,7 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
   });
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-  await page.getByRole('button', { name: /DDL options Oracle/ }).click();
+  await page.getByRole('button', { name: /DDL options Oracle/ }).dblclick();
   await page.getByRole('button', { name: 'Tabulky 1', exact: true }).click();
   await page.getByRole('button', { name: 'T', exact: true }).dblclick();
   await expect(page.locator('.structure-table')).toBeVisible();

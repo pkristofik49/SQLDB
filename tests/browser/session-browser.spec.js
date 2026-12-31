@@ -202,7 +202,7 @@ async function openOracle(page) {
   await page
     .locator('.connection-select')
     .filter({ hasText: 'Reporting' })
-    .click();
+    .dblclick();
   await expect(page.locator('.worksheet-binding')).toContainText('Reporting');
   await page.locator('.monitor-open').click();
   await expect(page.locator('.session-row')).toHaveCount(4);
@@ -298,7 +298,7 @@ test('session columns, selection and SQL ID statistics', async ({ page }) => {
   await page
     .locator('.connection-select')
     .filter({ hasText: 'Reporting' })
-    .click();
+    .dblclick();
   await expect(page.locator('.monitor-open')).toBeEnabled();
   await page.locator('.monitor-open').click();
   await expect(master.locator('th').nth(1)).toHaveText('SID');

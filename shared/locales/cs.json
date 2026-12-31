@@ -788,7 +788,7 @@
   "connections.reconnectShort": "Znovu připojit",
   "connections.all": "Všechny databáze.",
   "connections.oneWorkspace": "Jeden workspace.",
-  "connections.guide": "Uložte si připojení k Oracle, PostgreSQL nebo SQLite a přepínejte mezi nimi jedním kliknutím.",
+  "connections.guide": "Kliknutím označíte uživatele nebo proxy. Dvojklikem otevřete SQL editor a podle potřeby se připojíte.",
   "connections.memoryOnly": "Hesla lze volitelně uložit šifrovaně.",
   "connection.subtitle": "Vaše další databáze. Na jednom místě.",
   "connection.namePlaceholder": "Např. Produkce · PostgreSQL",
