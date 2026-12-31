@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStore } from '../server/store.js';
+import { cloneRepository } from '../server/project-git.js';
 import { projectAccountLabel } from '../src/connection-tree.js';
 import {
   createDirectory,
@@ -97,6 +98,48 @@ test('a project needs only a name and a valid optional URL', (context) => {
   assert.equal(project.patch, '');
 });
 
+test('project Git settings persist and validate remotes', async (t) => {
+  const { store, directory } = fixture(t);
+  const target = join(directory, 'checkout');
+  mkdirSync(target);
+  for (const gitUrl of [
+    '--upload-pack=x',
+    'file:///tmp/project',
+    'ext::command',
+    'https://user:pass@git.test/app',
+    'https://git.test/app?token=value',
+    'ssh://-bad/path',
+    'git@example.org:repo\narg',
+  ])
+    assert.throws(() => store.saveProject({ name: 'A', gitUrl }));
+  const data = { name: 'A', directory, gitDirectory: target };
+  let project = store.saveProject({
+    ...data,
+    gitUrl: 'git@git.test:team/sql.git',
+  });
+  const reopened = createStore(directory);
+  try {
+    assert.deepEqual(reopened.listProjects(), [project]);
+  } finally {
+    reopened.close();
+  }
+  assert.equal(store.projectDirectory(project.id), directory);
+  assert.equal(store.projectDirectory(project.id, true), target);
+  const updated = store.saveProject(
+    {
+      ...data,
+      gitUrl: 'ssh://git@git.test:2222/team/sql.git',
+    },
+    project.id,
+  );
+  await assert.rejects(cloneRepository(updated, project), { status: 409 });
+  const oldClient = store.saveProject({ name: 'Updated' }, project.id);
+  assert.equal(oldClient.gitUrl, updated.gitUrl);
+  assert.equal(oldClient.gitDirectory, target);
+  store.removeProject(project.id);
+  assert.ok(existsSync(target));
+});
+
 test('existing projects migrate without losing their metadata', (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'sqldb-migration-'));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -113,6 +156,8 @@ test('existing projects migrate without losing their metadata', (context) => {
   try {
     const [old] = store.listProjects();
     assert.equal(old.directory, '');
+    assert.equal(old.gitDirectory, '');
+    assert.equal(old.gitUrl, '');
     assert.equal(old.patch, 'patch');
     assert.equal(old.jiraUrl, 'https://jira.test/1');
     assert.equal(old.id, '1');

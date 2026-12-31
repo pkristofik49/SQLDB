@@ -1,5 +1,6 @@
 import { hierarchyError } from './connection-hierarchy.js';
 import { checkDirectory } from './project-directory.js';
+import { checkGitUrl } from './project-git.js';
 
 function field(value = '', max, key) {
   if (typeof value !== 'string' || value.trim().length > max)
@@ -29,14 +30,25 @@ function validate(input) {
 }
 
 export function createProjects(db, connectionKey) {
-  const find = db.prepare('SELECT id,directory FROM projects WHERE id=?');
+  const columns = db.prepare('PRAGMA table_info(projects)').all();
+  for (const key of ['gitUrl', 'gitDirectory'])
+    if (!columns.some((column) => column.name === key))
+      db.exec(
+        `ALTER TABLE projects ADD COLUMN ${key} TEXT NOT NULL DEFAULT ''`,
+      );
+  const find = db.prepare('SELECT * FROM projects WHERE id=?');
   const connection = db.prepare('SELECT id FROM connections WHERE id=?');
   const link = db.prepare('INSERT INTO project_connections VALUES (?, ?)');
+  function projectRepository(id) {
+    const project = find.get(id);
+    if (!project) throw hierarchyError('projects.notFound', 404);
+    return project;
+  }
   return {
-    projectDirectory(id) {
-      const project = find.get(id);
-      if (!project) throw hierarchyError('projects.notFound', 404);
-      return checkDirectory(project.directory);
+    projectRepository,
+    projectDirectory(id, git = false) {
+      const project = projectRepository(id);
+      return checkDirectory(git ? project.gitDirectory : project.directory);
     },
     listProjects() {
       const projects = db
@@ -67,16 +79,33 @@ export function createProjects(db, connectionKey) {
         directory && directory !== previous?.directory
           ? checkDirectory(directory)
           : directory;
+      data.gitUrl = field(
+        input.gitUrl ?? previous?.gitUrl,
+        2048,
+        'projects.invalidGitUrl',
+      );
+      if (data.gitUrl) checkGitUrl(data.gitUrl);
+      const gitDirectory = field(
+        input.gitDirectory ?? previous?.gitDirectory,
+        4096,
+        'projects.invalidDirectory',
+      );
+      data.gitDirectory =
+        gitDirectory && gitDirectory !== previous?.gitDirectory
+          ? checkDirectory(gitDirectory)
+          : gitDirectory;
       db.exec('BEGIN IMMEDIATE');
       try {
         const row = db
           .prepare(
             `
-          INSERT INTO projects (id, name, jiraUrl, patch, directory)
-          VALUES (?, ?, ?, ?, ?)
+          INSERT INTO projects
+            (id, name, jiraUrl, patch, directory, gitUrl, gitDirectory)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(id) DO UPDATE SET name=excluded.name,
             jiraUrl=excluded.jiraUrl, patch=excluded.patch,
-            directory=excluded.directory
+            directory=excluded.directory, gitUrl=excluded.gitUrl,
+            gitDirectory=excluded.gitDirectory
           RETURNING id
         `,
           )
@@ -86,6 +115,8 @@ export function createProjects(db, connectionKey) {
             data.jiraUrl,
             data.patch,
             data.directory,
+            data.gitUrl,
+            data.gitDirectory,
           );
         const id = String(row.id);
         db.prepare('DELETE FROM project_connections WHERE projectId=?').run(id);

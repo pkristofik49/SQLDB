@@ -127,6 +127,19 @@ Po přidání profilů obnovte stránku SQLDB. Službu lze zastavit například 
 
 ## Funkce
 
+V dialogu **Nový projekt** nebo **Upravit projekt** můžete zadat odkaz na Git
+repozitář a nezávisle na složce SQL souborů zvolit **Vybrat cíl**. Cílem je
+přímo kořen pracovní kopie. Prázdnou složku můžete vytvořit ve výběru složek.
+Uložením projektu se nic nestahuje. V rozbaleném projektu klikněte na
+**Klonovat** a potvrďte adresu a umístění. Existující soubory se nepřepisují.
+Odebrání projektu nebo změna cíle ponechá pracovní kopii na disku.
+
+Použijte HTTPS, HTTP nebo SSH, například `git@example.org:team/app.git`. Do
+adresy nevkládejte hesla ani tokeny. Klonování používá Git na počítači se
+serverem SQLDB. Pro soukromé repozitáře předem nastavte přístup ve správci
+přihlašovacích údajů nebo přes SSH včetně ověření hostitele. SQLDB během
+klonování nevyžaduje interaktivní přihlášení.
+
 - V projektu lze vybrat místní složku nebo zadat její úplnou cestu na počítači,
   kde běží SQLDB. Kliknutím na cestu v projektu otevřete správce souborů.
   Odpojení složky ani smazání projektu nemění soubory. Výběr složky probíhá

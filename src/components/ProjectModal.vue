@@ -14,7 +14,15 @@ const name = ref(props.project.name ?? '');
 const jiraUrl = ref(props.project.jiraUrl ?? '');
 const patch = ref(props.project.patch ?? '');
 const directory = ref(props.project.directory ?? '');
-const picking = ref(false);
+const gitUrl = ref(props.project.gitUrl ?? '');
+const gitDirectory = ref(props.project.gitDirectory ?? '');
+const picking = ref('');
+function chooseDirectory(path) {
+  if (picking.value === 'git') gitDirectory.value = path;
+  else directory.value = path;
+  picking.value = '';
+  error.value = '';
+}
 const selected = ref(new Set(props.project.accounts?.map((item) => item.id)));
 const search = ref('');
 const busy = ref(false);
@@ -76,6 +84,8 @@ async function submit(remove = false) {
           jiraUrl: jiraUrl.value,
           patch: patch.value,
           directory: directory.value,
+          gitUrl: gitUrl.value,
+          gitDirectory: gitDirectory.value,
           connectionIds: [...selected.value],
         },
       });
@@ -110,31 +120,42 @@ async function submit(remove = false) {
       </button>
     </header>
     <form @submit.prevent="submit()">
-      <label class="field">
-        {{ t('projects.name') }}
-        <input
-          v-model.trim="name"
-          maxlength="120"
-          required
-          autofocus
-        />
-      </label>
-      <label class="field">
-        {{ t('projects.jira') }}
-        <input
-          v-model.trim="jiraUrl"
-          type="url"
-          maxlength="2048"
-          placeholder="https://jira.example.com/browse/ABC-123"
-        />
-      </label>
-      <label class="field">
-        {{ t('projects.patch') }}
-        <input
-          v-model.trim="patch"
-          maxlength="180"
-        />
-      </label>
+      <div class="project-fields">
+        <label class="field">
+          {{ t('projects.name') }}
+          <input
+            v-model.trim="name"
+            maxlength="120"
+            required
+            autofocus
+          />
+        </label>
+        <label class="field">
+          {{ t('projects.patch') }}
+          <input
+            v-model.trim="patch"
+            maxlength="180"
+          />
+        </label>
+        <label class="field">
+          {{ t('projects.jira') }}
+          <input
+            v-model.trim="jiraUrl"
+            type="url"
+            maxlength="2048"
+            placeholder="https://jira.example.com/browse/ABC-123"
+          />
+        </label>
+        <label class="field">
+          {{ t('projects.gitUrl') }}
+          <input
+            v-model.trim="gitUrl"
+            maxlength="2048"
+            spellcheck="false"
+            placeholder="https://git.example.com/team/repo.git"
+          />
+        </label>
+      </div>
       <div class="field">
         <label for="project-directory">{{ t('projects.directory') }}</label>
         <div class="project-directory-field">
@@ -169,7 +190,7 @@ async function submit(remove = false) {
             type="button"
             class="button secondary"
             :disabled="busy"
-            @click="picking = true"
+            @click="picking = 'project'"
           >
             <Icon
               name="FolderOpen"
@@ -178,6 +199,34 @@ async function submit(remove = false) {
             {{ t('projects.pickDirectory') }}
           </button>
         </div>
+      </div>
+      <div class="field">
+        <label for="git-directory">{{ t('projects.gitDirectory') }}</label>
+        <div class="project-directory-field">
+          <input
+            id="git-directory"
+            v-model="gitDirectory"
+            :title="gitDirectory"
+            :placeholder="t('projects.gitPlaceholder')"
+            :disabled="busy"
+            maxlength="4096"
+            spellcheck="false"
+            @input="error = ''"
+          />
+          <button
+            type="button"
+            class="button secondary"
+            :disabled="busy"
+            @click="picking = 'git'"
+          >
+            <Icon
+              name="FolderOpen"
+              :size="15"
+            />
+            {{ t('projects.pickGit') }}
+          </button>
+        </div>
+        <small v-if="gitUrl">{{ t('projects.gitHelp') }}</small>
       </div>
       <fieldset class="project-picker">
         <legend>
@@ -252,7 +301,7 @@ async function submit(remove = false) {
           class="icon-button project-remove"
           :title="t('projects.remove')"
           :aria-label="t('projects.remove')"
-          :disabled="busy || picking"
+          :disabled="busy || !!picking"
           @click="submit(true)"
         >
           <Icon
@@ -279,12 +328,8 @@ async function submit(remove = false) {
   </dialog>
   <DirectoryPicker
     v-if="picking"
-    :initial="directory"
-    @close="picking = false"
-    @select="
-      directory = $event;
-      error = '';
-      picking = false;
-    "
+    :initial="picking === 'git' ? gitDirectory || directory : directory"
+    @close="picking = ''"
+    @select="chooseDirectory"
   />
 </template>

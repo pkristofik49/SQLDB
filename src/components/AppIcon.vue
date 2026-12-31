@@ -1,5 +1,6 @@
 <script setup>
 import {
+  GitBranch,
   Hammer,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -69,6 +70,7 @@ import {
 } from '@lucide/vue';
 defineProps({ name: String, size: { type: Number, default: 18 } });
 const icons = {
+  GitBranch,
   Hammer,
   ChevronsDownUp,
   ChevronsUpDown,

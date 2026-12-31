@@ -9,6 +9,7 @@ import DatabaseIcon from './DatabaseIcon.vue';
 import ConnectionToggle from './ConnectionToggle.vue';
 import PaneToggle from './PaneToggle.vue';
 import ProjectModal from './ProjectModal.vue';
+import ProjectRepository from './ProjectRepository.vue';
 import '../projects.css';
 
 const props = defineProps({
@@ -75,12 +76,15 @@ function toggleProject(id) {
   if (expanded.has(id)) expanded.delete(id);
   else expanded.add(id);
 }
-async function openDirectory(project) {
+async function openDirectory(project, git = false) {
   if (opening.value) return;
   opening.value = project.id;
   directoryError.value = null;
   try {
-    await api(`/projects/${project.id}/open-directory`, { method: 'POST' });
+    await api(`/projects/${project.id}/open-directory`, {
+      method: 'POST',
+      body: { git },
+    });
   } catch (cause) {
     directoryError.value = { id: project.id, message: cause.message };
   } finally {
@@ -224,6 +228,12 @@ function removed(id) {
               :size="12"
             />
           </button>
+          <ProjectRepository
+            v-if="project.gitUrl || project.gitDirectory"
+            :project="project"
+            :opening="!!opening"
+            @open="openDirectory(project, true)"
+          />
           <div
             v-if="directoryError?.id === project.id"
             class="schema-message"

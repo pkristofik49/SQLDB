@@ -1,4 +1,5 @@
 import { registerActivityHistory } from './activity-routes.js';
+import { cloneRepository } from './project-git.js';
 import { registerHierarchy, closeRelated } from './hierarchy-routes.js';
 import { listOracleTnsAliases } from './oracle-tns.js';
 import {
@@ -98,8 +99,14 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     res.status(201).json(await createDirectory(req.body?.path, req.body?.name)),
   );
   app.post('/api/projects/:id/open-directory', async (req, res) => {
-    await openDirectory(store.projectDirectory(req.params.id));
+    await openDirectory(
+      store.projectDirectory(req.params.id, req.body?.git === true),
+    );
     res.json({ ok: true });
+  });
+  app.post('/api/projects/:id/clone', async (req, res) => {
+    const project = store.projectRepository(req.params.id);
+    res.json(await cloneRepository(project, req.body));
   });
   app.post('/api/projects', (req, res) =>
     res.status(201).json(store.saveProject(req.body)),

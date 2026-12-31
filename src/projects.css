@@ -73,8 +73,18 @@
   white-space: nowrap;
 }
 .modal.project-modal {
-  width: 550px;
-  padding-block: 18px;
+  width: 710px;
+  padding-block: 18px 0;
+}
+.project-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 14px;
+  align-items: end;
+}
+.project-modal .field small {
+  color: var(--muted);
+  line-height: 1.4;
 }
 .project-modal .modal-heading,
 .modal.project-modal h2 {
@@ -148,7 +158,10 @@
   background: var(--theme-surface-223327, #223327);
 }
 .project-modal .modal-footer {
-  padding-top: 14px;
+  position: sticky;
+  bottom: 0;
+  background: var(--theme-surface-18211b, #18211b);
+  padding-block: 14px 18px;
   flex-wrap: wrap;
 }
 .project-remove {
@@ -156,6 +169,9 @@
   color: var(--theme-ink-e3afa0, #e3afa0);
 }
 @media (max-width: 680px) {
+  .project-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .project-options {
     max-height: clamp(104px, 92dvh - 570px, 300px);
   }
@@ -167,7 +183,7 @@
     min-height: 34px;
   }
   .modal.project-modal {
-    padding: 16px;
+    padding: 16px 16px 0;
   }
   .project-modal .button {
     padding: 7px 9px;
