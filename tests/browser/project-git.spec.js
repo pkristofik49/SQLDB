@@ -25,7 +25,7 @@ test('clone a saved project into the chosen empty folder', async ({ page }) => {
     mkdirSync(target);
     const git = (...args) =>
       execFileSync('git', args, { cwd: source, windowsHide: true });
-    git('init', '--quiet');
+    git('init', '--quiet', '-b', 'dev');
     writeFileSync(join(source, 'example.sql'), 'select 1;');
     git('add', 'example.sql');
     git(
@@ -38,6 +38,9 @@ test('clone a saved project into the chosen empty folder', async ({ page }) => {
       '-qm',
       'demo',
     );
+    git('branch', 'feature/ABC-123');
+    git('branch', 'ABC-456');
+    git('branch', 'feature/ABC-456');
     git('update-server-info');
     app.use('/demo.git', express.static(join(source, '.git')));
     const url = 'http://127.0.0.1:' + server.address().port + '/demo.git';
@@ -93,13 +96,65 @@ test('clone a saved project into the chosen empty folder', async ({ page }) => {
     writeFileSync(file, 'local change');
     await page.reload();
     await button(name).click();
-    page.once('dialog', (d) => d.accept());
-    await button('Klonovat').click();
-    await expect(pane.getByRole('alert')).toContainText('není prázdná');
+    await expect(pane.getByText('dev', { exact: true })).toBeVisible();
+    const path = '/api/projects/' + project.id;
+    const repeat = await page.request.post(path + '/clone', { data: project });
+    expect(repeat.status()).toBe(409);
     expect(readFileSync(file, 'utf8')).toBe('local change');
     await button('Upravit projekt ' + name).click();
     await expect(page.getByLabel('Odkaz na Git')).toHaveValue(url);
     await expect(page.locator('#git-directory')).toHaveValue(target);
+    await page.getByLabel('Název patche').fill('ABC-123');
+    await button('Uložit projekt').click();
+    page.once('dialog', (d) => d.accept());
+    await button('Přepnout větev').click();
+    await expect(pane.getByRole('status')).toContainText('aktivní');
+    await expect(pane.getByText('feature/ABC-123')).toBeVisible();
+    await expect(button('Přepnout větev')).toHaveCount(0);
+    expect(readFileSync(file, 'utf8')).toBe('local change');
+    const checkout = join(root, 'second');
+    mkdirSync(checkout);
+    async function apply(patch, action) {
+      const saved = await page.request.put(path, {
+        data: { ...project, patch, gitDirectory: checkout },
+      });
+      expect(saved.ok()).toBeTruthy();
+      return page.request.post(path + '/' + action, {
+        data: await saved.json(),
+      });
+    }
+    expect((await apply('missing', 'clone')).status()).toBe(404);
+    expect(readdirSync(checkout)).toEqual([]);
+    const clone = await apply('ABC-456', 'clone');
+    expect(await clone.json()).toMatchObject({ branch: 'ABC-456' });
+    const switched = await apply('ABC-123', 'git-switch');
+    expect(await switched.json()).toMatchObject({ branch: 'feature/ABC-123' });
+    const back = await apply('ABC-456', 'git-switch');
+    expect(await back.json()).toMatchObject({ branch: 'ABC-456' });
+    git('switch', '-qc', 'feature/late');
+    writeFileSync(join(source, 'example.sql'), 'select 2;');
+    git(
+      '-c',
+      'user.name=SQLDB',
+      '-c',
+      'user.email=test@example.test',
+      'commit',
+      '--no-gpg-sign',
+      '-qam',
+      'change',
+    );
+    git('update-server-info');
+    const localFile = join(checkout, 'example.sql');
+    writeFileSync(localFile, 'local change');
+    const conflict = await apply('late', 'git-switch');
+    expect(conflict.status()).toBe(409);
+    expect(readFileSync(localFile, 'utf8')).toBe('local change');
+    const info = await page.request.get(path + '/git-branch');
+    expect(await info.json()).toMatchObject({ branch: 'ABC-456' });
+    writeFileSync(localFile, 'select 1;');
+    const late = await apply('late', 'git-switch');
+    expect(await late.json()).toMatchObject({ branch: 'feature/late' });
+    expect(readFileSync(localFile, 'utf8')).toBe('select 2;');
   } finally {
     server.close();
     if (project)

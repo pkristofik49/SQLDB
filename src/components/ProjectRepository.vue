@@ -7,36 +7,68 @@ import Icon from './AppIcon.vue';
 const props = defineProps({ project: Object, opening: Boolean });
 defineEmits(['open']);
 const busy = ref(false);
-const cloned = ref(false);
+const repository = ref(false);
+const matches = ref(false);
+const branch = ref('');
+const done = ref('');
+const checking = ref(false);
 const error = ref('');
 const remote = computed(() => props.project.gitUrl);
 const target = computed(() => props.project.gitDirectory);
 const link = computed(() => /^https?:\/\//i.test(remote.value));
-watch([remote, target, () => props.project.gitKey], () => {
-  cloned.value = false;
-  error.value = '';
-});
-async function clone() {
-  const { id, gitUrl, gitDirectory, gitKey } = props.project;
-  if (
-    busy.value ||
-    !confirm(t('projects.gitConfirm', { gitUrl, gitDirectory }))
-  )
+const patch = computed(() => props.project.patch);
+let revision = 0;
+watch(
+  [remote, target, patch, () => props.project.gitKey],
+  async () => {
+    const request = ++revision;
+    done.value = '';
+    error.value = '';
+    repository.value = false;
+    branch.value = '';
+    checking.value = !!(remote.value && target.value);
+    if (!checking.value) return;
+    try {
+      const info = await api('/projects/' + props.project.id + '/git-branch');
+      if (request !== revision) return;
+      repository.value = info.repository;
+      matches.value = info.matches;
+      branch.value = info.branch || '';
+    } catch (cause) {
+      if (request === revision) error.value = messageText(cause.message);
+    } finally {
+      if (request === revision) checking.value = false;
+    }
+  },
+  { immediate: true },
+);
+async function applyGit() {
+  const { id, gitUrl, gitDirectory, gitKey, patch } = props.project;
+  const switching = repository.value;
+  const prompt = switching
+    ? 'projects.gitSwitchConfirm'
+    : patch
+      ? 'projects.gitClonePatch'
+      : 'projects.gitConfirm';
+  if (busy.value || !confirm(t(prompt, { gitUrl, gitDirectory, patch })))
     return;
+  const request = revision;
   busy.value = true;
   error.value = '';
-  const current = () =>
-    gitUrl === remote.value &&
-    gitDirectory === target.value &&
-    gitKey === props.project.gitKey;
+  done.value = '';
   try {
-    await api('/projects/' + id + '/clone', {
+    const action = switching ? 'git-switch' : 'clone';
+    const info = await api('/projects/' + id + '/' + action, {
       method: 'POST',
-      body: { gitUrl, gitDirectory, gitKey },
+      body: { gitUrl, gitDirectory, gitKey, patch },
     });
-    if (current()) cloned.value = true;
+    if (request !== revision) return;
+    repository.value = true;
+    matches.value = true;
+    branch.value = info.branch;
+    done.value = switching ? 'projects.gitSwitched' : 'projects.gitDone';
   } catch (cause) {
-    if (current()) error.value = messageText(cause.message);
+    if (request === revision) error.value = messageText(cause.message);
   } finally {
     busy.value = false;
   }
@@ -64,10 +96,10 @@ async function clone() {
         ><bdi dir="ltr">{{ remote || 'Git' }}</bdi></span
       >
       <button
-        v-if="remote && target && !cloned"
+        v-if="remote && target && !checking && !repository"
         class="button subtle compact"
         :disabled="busy"
-        @click="clone"
+        @click="applyGit"
       >
         <Icon
           :name="busy ? 'LoaderCircle' : 'ArrowDownToLine'"
@@ -75,6 +107,26 @@ async function clone() {
           :size="14"
         />
         {{ t(busy ? 'projects.gitCloning' : 'projects.gitClone') }}
+      </button>
+    </div>
+    <div
+      v-if="repository"
+      class="repo-row"
+    >
+      <Icon
+        name="GitBranch"
+        :size="14"
+      />
+      <span :title="branch"
+        ><bdi dir="ltr">{{ branch || 'HEAD' }}</bdi></span
+      >
+      <button
+        v-if="patch && !matches"
+        class="button subtle compact"
+        :disabled="busy"
+        @click="applyGit"
+      >
+        {{ t(busy ? 'projects.gitSwitching' : 'projects.gitSwitch') }}
       </button>
     </div>
     <button
@@ -101,10 +153,10 @@ async function clone() {
       {{ error }}
     </p>
     <p
-      v-if="cloned"
+      v-if="done"
       role="status"
     >
-      {{ t('projects.gitDone') }}
+      {{ t(done) }}
     </p>
   </div>
 </template>

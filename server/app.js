@@ -1,5 +1,10 @@
 import { registerActivityHistory } from './activity-routes.js';
-import { cloneRepository, testRepository } from './project-git.js';
+import {
+  cloneRepository,
+  testRepository,
+  repositoryBranch,
+  switchRepository,
+} from './project-git.js';
 import { registerHierarchy, closeRelated } from './hierarchy-routes.js';
 import { listOracleTnsAliases } from './oracle-tns.js';
 import {
@@ -106,6 +111,13 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
       store.projectDirectory(req.params.id, req.body?.git === true),
     );
     res.json({ ok: true });
+  });
+  app.get('/api/projects/:id/git-branch', async (req, res) => {
+    res.json(await repositoryBranch(store.projectRepository(req.params.id)));
+  });
+  app.post('/api/projects/:id/git-switch', async (req, res) => {
+    const project = store.projectRepository(req.params.id);
+    res.json(await switchRepository(project, req.body));
   });
   app.post('/api/projects/:id/clone', async (req, res) => {
     const project = store.projectRepository(req.params.id);

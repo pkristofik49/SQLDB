@@ -312,6 +312,7 @@ async function submit(remove = false) {
           </button>
         </div>
         <small v-if="gitUrl">{{ t('projects.gitHelp') }}</small>
+        <small v-if="gitUrl">{{ t('projects.gitBranchHelp') }}</small>
       </div>
       <fieldset class="project-picker">
         <legend>

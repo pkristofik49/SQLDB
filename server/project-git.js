@@ -7,7 +7,7 @@ import { hierarchyError } from './connection-hierarchy.js';
 import { checkDirectory, localPath } from './project-directory.js';
 
 const git = promisify(execFile);
-const cloning = new Set();
+const active = new Set();
 
 export function checkGitUrl(value) {
   if (typeof value !== 'string' || value.length > 2048)
@@ -115,12 +115,9 @@ export function gitFailure(error, testing, putty = false) {
   return testing ? 'projects.gitTestFailed' : 'projects.gitFailed';
 }
 
-async function runGit({ gitUrl, gitKey = '' }, target = '') {
-  const testing = !target;
+async function runGit({ gitUrl, gitKey = '' }, args) {
+  const testing = args[0] === 'ls-remote';
   const key = /^https?:/i.test(gitUrl) ? '' : checkGitKey(gitKey);
-  const args = testing
-    ? ['ls-remote', '--quiet', '--', gitUrl, 'HEAD']
-    : ['clone', '--quiet', '--', gitUrl, target];
   // Git runs this constant command in a shell. Pass the path as data only.
   // OpenSSH only reports signature negotiation failures in verbose mode.
   // Keep diagnostics inside gitFailure and return translated messages only.
@@ -129,7 +126,7 @@ async function runGit({ gitUrl, gitKey = '' }, target = '') {
   const putty = /\.ppk$/i.test(key);
   const plink = '"$SQLDB_PLINK" -ssh -batch -i "$SQLDB_SSH_KEY"';
   try {
-    await git('git', args, {
+    const { stdout } = await git('git', args, {
       windowsHide: true,
       timeout: testing ? 30000 : 600000,
       env: {
@@ -144,34 +141,159 @@ async function runGit({ gitUrl, gitKey = '' }, target = '') {
         SQLDB_SSH_KEY: key,
       },
     });
+    return stdout;
   } catch (error) {
     throw hierarchyError(gitFailure(error, testing, putty));
   }
-  return { ok: true };
 }
 
 export function testRepository(input) {
   checkGitUrl(input?.gitUrl);
-  return runGit(input);
+  const args = ['ls-remote', '--quiet', '--', input.gitUrl, 'HEAD'];
+  return runGit(input, args).then(() => ({ ok: true }));
 }
 
-export async function cloneRepository(project, expected) {
+async function withTarget(project, expected, action) {
   const { gitUrl, gitDirectory } = project;
   if (
     expected?.gitUrl !== gitUrl ||
     expected?.gitDirectory !== gitDirectory ||
-    (expected?.gitKey ?? '') !== (project.gitKey ?? '')
+    (expected?.gitKey ?? '') !== (project.gitKey ?? '') ||
+    (expected?.patch ?? '') !== (project.patch ?? '')
   )
     throw hierarchyError('projects.gitChanged', 409);
   checkGitUrl(gitUrl);
   const target = await realpath(checkDirectory(gitDirectory));
-  if (cloning.has(target)) throw hierarchyError('projects.gitBusy', 409);
-  cloning.add(target);
+  if (active.has(target)) throw hierarchyError('projects.gitBusy', 409);
+  active.add(target);
   try {
+    return await action(target);
+  } finally {
+    active.delete(target);
+  }
+}
+
+async function local(target, args, failure = 'projects.gitWrongRepo') {
+  try {
+    const { stdout } = await git('git', ['-C', target, ...args], {
+      windowsHide: true,
+      timeout: 120000,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    });
+    return stdout.trimEnd();
+  } catch (error) {
+    if (error.code === 'ENOENT') throw hierarchyError('projects.gitMissing');
+    throw hierarchyError(failure, 409);
+  }
+}
+
+async function candidates(patch) {
+  const invalid = 'projects.gitInvalidBranch';
+  if (!patch || patch.startsWith('-') || patch === 'HEAD')
+    throw hierarchyError(invalid);
+  await local(
+    process.cwd(),
+    ['check-ref-format', 'refs/heads/' + patch],
+    invalid,
+  );
+  return patch.startsWith('feature/') ? [patch] : [patch, 'feature/' + patch];
+}
+
+async function remoteBranch(project, names) {
+  const refs = names.map((name) => 'refs/heads/' + name);
+  const output = await runGit(project, [
+    'ls-remote',
+    '--heads',
+    '--',
+    project.gitUrl,
+    ...refs,
+  ]);
+  const found = new Set(
+    output.split(/\r?\n/).map((line) => line.split('\t')[1]),
+  );
+  const branch = names.find((name, i) => found.has(refs[i]));
+  if (!branch) throw hierarchyError('projects.gitBranchMissing', 404);
+  return branch;
+}
+
+async function currentBranch(target) {
+  return local(target, ['branch', '--show-current']);
+}
+
+async function knownBranches(target, names) {
+  const refs = names.flatMap((name) => [
+    'refs/heads/' + name,
+    'refs/remotes/origin/' + name,
+  ]);
+  const output = await local(target, [
+    'for-each-ref',
+    '--format=%(refname)',
+    ...refs,
+  ]);
+  return new Set(output.split(/\r?\n/));
+}
+
+export async function repositoryBranch({ gitDirectory, patch }) {
+  const target = checkDirectory(gitDirectory);
+  if (!statSync(join(target, '.git'), { throwIfNoEntry: false }))
+    return { repository: false };
+  const branch = await currentBranch(target);
+  let matches = branch === patch;
+  if (patch && branch === 'feature/' + patch) {
+    const refs = await knownBranches(target, [patch]);
+    matches =
+      !refs.has('refs/heads/' + patch) &&
+      !refs.has('refs/remotes/origin/' + patch);
+  }
+  return { repository: true, branch, matches };
+}
+
+export function cloneRepository(project, expected) {
+  return withTarget(project, expected, async (target) => {
     if ((await readdir(target)).length)
       throw hierarchyError('projects.gitNotEmpty', 409);
-    return await runGit(project, target);
-  } finally {
-    cloning.delete(target);
-  }
+    const args = ['clone', '--quiet'];
+    if (project.patch) {
+      const names = await candidates(project.patch);
+      args.push('--branch', await remoteBranch(project, names));
+    }
+    await runGit(project, [...args, '--', project.gitUrl, target]);
+    return { ok: true, branch: await currentBranch(target) };
+  });
+}
+
+export function switchRepository(project, expected) {
+  return withTarget(project, expected, async (target) => {
+    const names = await candidates(project.patch);
+    const prefix = await local(target, ['rev-parse', '--show-prefix']);
+    const origin = await local(target, ['remote', 'get-url', 'origin']);
+    if (prefix || origin !== project.gitUrl)
+      throw hierarchyError('projects.gitWrongRepo', 409);
+    const heads = 'refs/heads/';
+    const remote = 'refs/remotes/origin/';
+    const known = await knownBranches(target, names);
+    let branch = names.find(
+      (name) => known.has(heads + name) || known.has(remote + name),
+    );
+    if (!branch) {
+      branch = await remoteBranch(project, names);
+      await runGit(project, [
+        '-C',
+        target,
+        'fetch',
+        '--quiet',
+        '--no-tags',
+        '--no-recurse-submodules',
+        project.gitUrl,
+        heads + branch + ':' + remote + branch,
+      ]);
+    }
+    if ((await currentBranch(target)) !== branch) {
+      const args = ['switch', '--no-overwrite-ignore', '--no-guess'];
+      if (known.has(heads + branch)) args.push('--', branch);
+      else args.push('--track', '-c', branch, remote + branch);
+      await local(target, args, 'projects.gitSwitchFailed');
+    }
+    return { ok: true, branch: await currentBranch(target) };
+  });
 }
