@@ -984,6 +984,7 @@
   "help.startTitle": "Start with a database",
   "help.start": "Connect to the demo shop or add your own Oracle, PostgreSQL or SQLite database. For SQLite you can also create a new file. Click an object to view its structure and definition. Use View data to create a query.",
   "help.sqlTitle": "Write and run SQL",
+  "help.duplicate": "duplicates the selected text or the current line.",
   "help.sql": "runs the selection or the whole editor. Run one statement at a time, including complete PL/SQL blocks. Query drafts are saved in this browser.",
   "help.installTitle": "Install on your desktop",
   "help.install": "In Chrome or Edge, use the install icon in the address bar or the browser menu → Install SQLDB. On iOS, use Share → Add to Home Screen. Run the production build with",

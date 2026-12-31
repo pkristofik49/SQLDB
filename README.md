@@ -97,6 +97,8 @@ prázdným svazkem. Soubor `data/postgres/admin` patří účtu `postgres`.
   rozepsaných dotazů v aktuálním prohlížeči.
 - `Ctrl+Enter` / `Cmd+Enter` spustí označený text, případně celý obsah editoru.
   Jedno spuštění přijímá jeden SQL příkaz nebo celý PL/SQL blok.
+- `Ctrl+D` zduplikuje označený text. Bez výběru vloží kopii aktuálního řádku pod
+  něj a zachová pozici kurzoru ve sloupci.
 - `F8` spustí pouze příkaz pod kurzorem, i když zabírá více řádků. `F9` postupně
   spustí všechny příkazy od **začátku aktuálního řádku** do konce editoru. Obě
   akce mají také tlačítko v liště editoru.

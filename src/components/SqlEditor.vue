@@ -104,7 +104,40 @@ watch(
   (offset) => moveToBatchCursor(offset, true),
   { flush: 'post' },
 );
+function duplicate() {
+  const field = input.value;
+  const { value, selectionStart: start, selectionEnd: end } = field;
+  const direction = field.selectionDirection;
+  let at = end;
+  let copy = value.slice(start, end);
+  if (start === end) {
+    const lineStart = value.slice(0, start).lastIndexOf('\n') + 1;
+    const lineEnd = value.indexOf('\n', start);
+    at = lineEnd < 0 ? value.length : lineEnd;
+    copy = '\n' + value.slice(lineStart, at);
+  }
+  field.setSelectionRange(at, at);
+  // Native insertion keeps the edit in the textarea's undo history.
+  if (!document.execCommand?.('insertText', false, copy)) {
+    field.setRangeText(copy, at, at, 'end');
+    emit('update:modelValue', field.value);
+  }
+  field.setSelectionRange(start + copy.length, end + copy.length, direction);
+  cursor();
+}
 function keydown(event) {
+  if (
+    event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey &&
+    !event.altKey &&
+    event.key.toLowerCase() === 'd'
+  ) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!props.disabled && !event.repeat && !event.isComposing) duplicate();
+    return;
+  }
   const action =
     (event.ctrlKey || event.metaKey) && event.key === 'Enter'
       ? 'run'
@@ -208,7 +241,7 @@ defineExpose({
         :value="modelValue"
         class="code-input"
         :aria-label="t('editor.title')"
-        aria-keyshortcuts="Control+Enter Meta+Enter F8 F9"
+        aria-keyshortcuts="Control+Enter Meta+Enter Control+D F8 F9"
         spellcheck="false"
         autocapitalize="off"
         autocomplete="off"

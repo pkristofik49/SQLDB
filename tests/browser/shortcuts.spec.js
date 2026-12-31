@@ -16,6 +16,38 @@ async function caret(editor, position, end = position) {
   );
 }
 
+test('Ctrl+D duplicates a line at the same column and supports undo', async ({
+  page,
+}) => {
+  const editor = await open(page);
+  const script = 'SELECT\n  42\nFROM dual;';
+  await editor.fill(script);
+  await caret(editor, 10);
+  await editor.press('Control+d');
+  await expect(editor).toHaveValue('SELECT\n  42\n  42\nFROM dual;');
+  await expect(editor).toHaveJSProperty('selectionStart', 15);
+  await expect(editor).toHaveJSProperty('selectionEnd', 15);
+  await editor.press('Control+z');
+  await expect(editor).toHaveValue(script);
+
+  await editor.fill('SELECT 1;\n');
+  await editor.press('Control+d');
+  await expect(editor).toHaveValue('SELECT 1;\n\n');
+});
+
+test('Ctrl+D selects the new copy of a multiline selection', async ({
+  page,
+}) => {
+  const editor = await open(page);
+  const part = 'id,\n  ';
+  await editor.fill('SELECT ' + part + 'name FROM t;');
+  await caret(editor, 7, 7 + part.length);
+  await editor.press('Control+d');
+  await expect(editor).toHaveValue('SELECT ' + part.repeat(2) + 'name FROM t;');
+  await expect(editor).toHaveJSProperty('selectionStart', 7 + part.length);
+  await expect(editor).toHaveJSProperty('selectionEnd', 7 + 2 * part.length);
+});
+
 test(
   'F8 runs only the multiline statement under the ' +
     'cursor and Ctrl+Enter keeps selection ' +
