@@ -6,6 +6,8 @@ import {
   activeTheme,
   loadThemes,
   themeName,
+  themeSwatch,
+  themeOptionName,
   syntaxPalettes,
   paletteName,
 } from './appearance';
@@ -1782,6 +1784,7 @@ onBeforeUnmount(() => {
               />
               <select
                 v-model="selectedTheme"
+                class="theme-menu"
                 :aria-label="t('display.theme')"
                 :title="t('display.theme') + ' – ' + themeName(activeTheme)"
               >
@@ -1789,8 +1792,9 @@ onBeforeUnmount(() => {
                   v-for="item in themes"
                   :key="item.id"
                   :value="item.id"
+                  :style="themeSwatch(item)"
                 >
-                  {{ themeName(item) }}
+                  {{ themeOptionName(item) }}
                 </option>
               </select>
             </label>

@@ -10,6 +10,34 @@ async function open(page) {
   return dialog;
 }
 
+test('theme menus show a distinct swatch before each preset', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('.result-table tbody tr').first()).toBeVisible();
+  async function check(menu, name) {
+    await menu.click();
+    const options = menu.locator('option').first();
+    await expect(options).toBeInViewport({ ratio: 1 });
+    const swatches = await menu
+      .locator('option')
+      .evaluateAll((items) =>
+        items
+          .slice(0, 6)
+          .map((item) => getComputedStyle(item, '::before').backgroundImage),
+      );
+    expect(new Set(swatches).size).toBe(6);
+    await page.screenshot({ path: 'test-results/menu-' + name + '.png' });
+    await page.keyboard.press('Escape');
+  }
+  await check(page.locator('.theme-picker select'), 'top');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await check(page.locator('.theme-picker select'), 'mobile');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const dialog = await open(page);
+  await check(dialog.getByLabel('Upravovaný motiv'), 'settings');
+});
+
 test('six built-in themes keep their mode and independent SQL palette', async ({
   page,
 }) => {
@@ -66,6 +94,10 @@ test('custom theme, syntax, fonts, reload, rename and delete', async ({
     await dialog.getByLabel('Název motivu').fill(name);
     await dialog.getByLabel('Základ motivu').selectOption('dark');
     await dialog.locator('#field-theme-accent-a4e7bd').fill('#5cccff');
+    await expect(dialog.getByLabel('Upravovaný motiv')).toHaveCSS(
+      '--swatch-accent',
+      '#5cccff',
+    );
     await expect(root).toHaveAttribute('data-theme', 'dark');
     await dialog.screenshot({ path: 'test-results/theme-dark.png' });
     await group.selectOption('typography');

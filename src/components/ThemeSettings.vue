@@ -2,7 +2,13 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { api } from '../api';
 import { t, messageText } from '../preferences';
-import { themeLibrary, syntaxLibrary, activeTheme } from '../appearance';
+import {
+  themeLibrary,
+  syntaxLibrary,
+  activeTheme,
+  themeSwatch,
+  themeOptionName,
+} from '../appearance';
 import {
   colorGroups,
   defaultValue,
@@ -203,6 +209,8 @@ async function save(remove = false) {
         <div class="theme-line">
           <select
             :value="draft.id"
+            :class="{ 'theme-menu': !syntax }"
+            :style="syntax ? null : themeSwatch(draft)"
             :aria-label="label('edit')"
             @change="select($event.target)"
           >
@@ -210,8 +218,9 @@ async function save(remove = false) {
               v-for="item in themes"
               :key="item.id"
               :value="item.id"
+              :style="syntax ? null : themeSwatch(item)"
             >
-              {{ themeName(item) }}
+              {{ syntax ? themeName(item) : themeOptionName(item) }}
             </option>
             <option
               v-if="!draft.id"
@@ -259,13 +268,20 @@ async function save(remove = false) {
           </label>
           <label
             >{{ label('base') }}
-            <select v-model="draft.base">
+            <select
+              v-model="draft.base"
+              :class="{ 'theme-menu': !syntax }"
+              :style="
+                syntax ? null : themeSwatch({ base: draft.base, values: {} })
+              "
+            >
               <option
                 v-for="base in library.presets"
                 :key="base.id"
                 :value="base.id"
+                :style="syntax ? null : themeSwatch(base)"
               >
-                {{ themeName(base) }}
+                {{ syntax ? themeName(base) : themeOptionName(base) }}
               </option>
             </select>
           </label>

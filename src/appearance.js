@@ -78,6 +78,25 @@ try {
   selectedTheme.value = localStorage.getItem(choice) || theme.value;
 } catch {}
 export const themeName = (item) => item.name ?? t(`settings.${item.base}`);
+export function themeSwatch({ base, values }) {
+  const color = (key) =>
+    validAttribute(key, values[key]) ? values[key] : defaultValue(base, key);
+  return {
+    '--swatch-bg': color('theme-surface-101416'),
+    '--swatch-accent': color('theme-accent-a4e7bd'),
+  };
+}
+
+export function themeOptionName(item) {
+  const name = themeName(item);
+  if (CSS.supports('appearance', 'base-select')) return name;
+  const icon = item.base.endsWith('Blue')
+    ? '🔵'
+    : item.base.endsWith('Plum')
+      ? '🟣'
+      : '🟢';
+  return icon + ' ' + name;
+}
 export const themeLibrary = library(
   '/themes',
   builtins,
