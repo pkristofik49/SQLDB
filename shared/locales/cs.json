@@ -1,4 +1,5 @@
 {
+  "projects.gitSignatureMismatch": "SSH klient a server se pro tento klíč neshodly na podpisovém algoritmu. Zkuste klíč Ed25519 a jeho veřejnou část zaregistrujte na serveru.",
   "projects.gitKey": "Privátní SSH klíč (volitelné)",
   "projects.gitDefaultKey": "Výchozí nastavení SSH",
   "projects.pickKey": "Vybrat klíč",

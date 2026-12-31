@@ -192,7 +192,24 @@ test('Plink errors use PuTTY instructions', () => {
     assert.equal(gitFailure({ stderr }, true, true), 'projects.' + code);
 });
 
+test('SSH signature mismatch takes precedence over permission denied', () => {
+  const stderr = [
+    'debug1: send_pubkey_test: no mutual signature algorithm',
+    'git@example.test: Permission denied (publickey).',
+  ].join('\n');
+  for (const testing of [true, false])
+    assert.equal(
+      gitFailure({ stderr }, testing),
+      'projects.gitSignatureMismatch',
+    );
+});
+
 test('Git diagnostics distinguish causes without exposing stderr', () => {
+  const debug = 'debug1: Authentications that can continue: publickey\n';
+  assert.equal(
+    gitFailure({ stderr: debug + 'repository not found' }, true),
+    'projects.gitDenied',
+  );
   for (const [stderr, code] of [
     ['Permission denied (publickey).', 'gitKeyDenied'],
     ['Host key verification failed.', 'gitHostUnknown'],

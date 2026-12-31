@@ -1,4 +1,5 @@
 {
+  "projects.gitSignatureMismatch": "The SSH client and server could not agree on a signature algorithm for this key. Try an Ed25519 key and register its public key on the server.",
   "projects.gitKey": "SSH private key (optional)",
   "projects.gitDefaultKey": "Default SSH configuration",
   "projects.pickKey": "Choose key",

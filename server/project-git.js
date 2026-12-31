@@ -65,7 +65,10 @@ export function gitFailure(error, testing, putty = false) {
   if (error.code === 'ENOENT') return 'projects.gitMissing';
   if (error.killed)
     return testing ? 'projects.gitTestTimeout' : 'projects.gitTimeout';
-  const detail = error.stderr ?? '';
+  const stderr = error.stderr ?? '';
+  if (/send_pubkey_test: no mutual signature algorithm/i.test(stderr))
+    return 'projects.gitSignatureMismatch';
+  const detail = stderr.replace(/^debug\d+:.*$/gm, '');
   if (
     /REMOTE HOST IDENTIFICATION HAS CHANGED|does not match the key/i.test(
       detail,
@@ -119,7 +122,9 @@ async function runGit({ gitUrl, gitKey = '' }, target = '') {
     ? ['ls-remote', '--quiet', '--', gitUrl, 'HEAD']
     : ['clone', '--quiet', '--', gitUrl, target];
   // Git runs this constant command in a shell. Pass the path as data only.
-  const ssh = 'ssh -o BatchMode=yes -o StrictHostKeyChecking=yes';
+  // OpenSSH only reports signature negotiation failures in verbose mode.
+  // Keep diagnostics inside gitFailure and return translated messages only.
+  const ssh = 'ssh -v -o BatchMode=yes -o StrictHostKeyChecking=yes';
   const identity = ' -o IdentitiesOnly=yes -i "$SQLDB_SSH_KEY"';
   const putty = /\.ppk$/i.test(key);
   const plink = '"$SQLDB_PLINK" -ssh -batch -i "$SQLDB_SSH_KEY"';
