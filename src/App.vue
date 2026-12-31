@@ -1755,20 +1755,6 @@ onBeforeUnmount(() => {
         <div class="topbar-right">
           <div class="preference-controls">
             <label
-              class="language-control"
-              :title="t('settings.language')"
-              ><Icon
-                name="Globe"
-                :size="17"
-              /><select
-                v-model="locale"
-                :aria-label="t('settings.language')"
-              >
-                <option value="cs">{{ t('settings.czechName') }}</option>
-                <option value="en">{{ t('settings.englishName') }}</option>
-              </select>
-            </label>
-            <label
               class="syntax-control"
               :title="t('settings.syntax')"
             >
@@ -1807,6 +1793,20 @@ onBeforeUnmount(() => {
                 >
                   {{ themeName(item) }}
                 </option>
+              </select>
+            </label>
+            <label
+              class="language-control"
+              :title="t('settings.language')"
+              ><Icon
+                name="Globe"
+                :size="17"
+              /><select
+                v-model="locale"
+                :aria-label="t('settings.language')"
+              >
+                <option value="cs">{{ t('settings.czechName') }}</option>
+                <option value="en">{{ t('settings.englishName') }}</option>
               </select>
             </label>
           </div>

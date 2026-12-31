@@ -6,8 +6,13 @@ test('each preference icon opens its own dropdown', async ({ page }) => {
   await expect(controls.locator('svg')).toHaveCount(3);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
-    for (const menu of await controls.getByRole('combobox').all()) {
+    let previousX = -1;
+    for (const name of ['Zvýraznění syntaxe SQL', 'Motiv rozhraní', 'Jazyk']) {
+      const menu = controls.getByRole('combobox', { name, exact: true });
       await expect(menu).toBeInViewport({ ratio: 1 });
+      const { x } = await menu.boundingBox();
+      expect(x).toBeGreaterThan(previousX);
+      previousX = x;
       await expect(menu).toHaveCSS('opacity', '0');
       const value = await menu.inputValue();
       await menu.click();
