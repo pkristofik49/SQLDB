@@ -43,12 +43,7 @@ test('activity highlights SQL safely in the footer, list and detail', async ({
   const token = detail.locator('.syntax-keyword').first();
   const dark = await token.evaluate((node) => getComputedStyle(node).color);
   await dialog.getByRole('button', { name: 'Zavřít', exact: true }).click();
-  await page
-    .getByRole('button', {
-      name: 'Světlý režim',
-      exact: true,
-    })
-    .click();
+  await page.locator('.theme-picker select').selectOption('light');
   await field.click();
   await expect(detail).toHaveText(sql);
   expect(await token.evaluate((node) => getComputedStyle(node).color)).not.toBe(

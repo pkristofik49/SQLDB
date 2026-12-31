@@ -137,7 +137,7 @@ test(
     await expect(
       page.getByRole('heading', { name: 'Table / view comment', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Light mode', exact: true }).click();
+    await page.locator('.theme-picker select').selectOption('light');
     await page.screenshot({
       path: 'test-results/structure-comments-desktop.png',
       fullPage: true,

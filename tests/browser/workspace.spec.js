@@ -74,7 +74,8 @@ test('database icons match the engine across both themes', async ({ page }) => {
   );
   await expect(tab).toHaveAttribute('data-type', 'sqlite');
   for (const theme of ['dark', 'light']) {
-    if (theme === 'light') await page.locator('.theme-toggle').click();
+    if (theme === 'light')
+      await page.locator('.theme-picker select').selectOption('light');
     const colors = new Set();
     for (const { id, type, name } of catalog) {
       const group = page.locator(`[data-database-id="${id}"]`);
@@ -378,9 +379,7 @@ END;`;
       .locator('.syntax-keyword')
       .first()
       .evaluate((element) => getComputedStyle(element).color);
-    await page
-      .getByRole('button', { name: 'Světlý režim', exact: true })
-      .click();
+    await page.locator('.theme-picker select').selectOption('light');
     expect(
       await definition
         .locator('.syntax-keyword')

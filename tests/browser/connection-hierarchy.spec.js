@@ -450,7 +450,8 @@ test('database toggle connects all users and proxies in place', async ({
     const plain = rows.filter({ hasText: 'WRITER' });
     await expect(plain.locator('.account-readonly')).toHaveCount(0);
     for (const theme of ['dark', 'light']) {
-      if (theme === 'light') await page.locator('.theme-toggle').click();
+      if (theme === 'light')
+        await page.locator('.theme-picker select').selectOption('light');
       const color = await shields
         .first()
         .evaluate((el) => getComputedStyle(el).color);

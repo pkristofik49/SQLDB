@@ -174,7 +174,7 @@ test(
     await page
       .getByRole('button', { name: 'Hide sidebar', exact: true })
       .click();
-    await page.getByRole('button', { name: 'Light mode', exact: true }).click();
+    await page.locator('.theme-picker select').selectOption('light');
     await expect(field).toBeVisible();
     expect(
       await page.evaluate(

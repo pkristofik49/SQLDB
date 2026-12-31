@@ -786,7 +786,7 @@ test('compare Oracle schemas, filters, errors and side-by-side DDL', async ({
   release();
   await expect(pane.getByRole('alert')).toContainText('zastaveno');
   expect(requests).toBe(before + 1);
-  await page.locator('.theme-toggle').click();
+  await page.locator('.theme-picker select').selectOption('light');
   await page.getByRole('combobox', { name: 'Jazyk' }).selectOption('en');
   await pane.getByText('Compare objects', { exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });

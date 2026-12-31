@@ -1,5 +1,23 @@
 import { test, expect } from './fixtures';
 
+test('each preference icon opens its own dropdown', async ({ page }) => {
+  await page.goto('/');
+  const controls = page.locator('.preference-controls');
+  await expect(controls.locator('svg')).toHaveCount(3);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const menu of await controls.getByRole('combobox').all()) {
+      await expect(menu).toBeInViewport({ ratio: 1 });
+      await expect(menu).toHaveCSS('opacity', '0');
+      const value = await menu.inputValue();
+      await menu.click();
+      await expect(controls.locator('select:open')).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveValue(value);
+    }
+  }
+});
+
 test('SQL Navigator uses the app background and survives reload', async ({
   page,
 }) => {
@@ -43,7 +61,7 @@ test('SQL Navigator uses the app background and survives reload', async ({
   await page.locator('.editor-body').screenshot({
     path: 'test-results/navigator.png',
   });
-  await page.locator('.theme-toggle').click();
+  await page.locator('.theme-picker select').selectOption('dark');
   await expect(page.locator('html')).toHaveAttribute(
     'data-syntax',
     'navigator',
@@ -73,7 +91,7 @@ test('SQL palette is independent of the app theme', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
   const menu = page.getByRole('combobox', { name: 'Zvýraznění syntaxe SQL' });
-  const toggle = page.locator('.theme-toggle');
+  const themeMenu = page.locator('.theme-picker select');
   const editor = page.locator('.code-input');
   const palette = () =>
     page.evaluate(() => {
@@ -98,7 +116,7 @@ test('SQL palette is independent of the app theme', async ({ page }) => {
   expect(light.background).toBe(dark.background);
   expect(light.caret).toBe(dark.caret);
   expect(light.gutter).toBe(dark.gutter);
-  await toggle.click();
+  await themeMenu.selectOption('light');
   const lightApp = await palette();
   expect(lightApp.background).not.toBe(light.background);
   await menu.selectOption('dark');
@@ -125,7 +143,7 @@ test('SQL palette is independent of the app theme', async ({ page }) => {
   await page.screenshot({ path: 'test-results/light-with-dark-sql.png' });
   await menu.selectOption('auto');
   await expect(definition).toHaveCSS('color', lightApp.keyword);
-  await toggle.click();
+  await themeMenu.selectOption('dark');
   await expect(definition).toHaveCSS('color', dark.keyword);
 });
 
@@ -144,7 +162,8 @@ test('SQL token colors differ in both themes', async ({ page }) => {
   await editor.fill(sql);
   await expect(code.locator('.syntax-function').first()).toHaveText('REMOVE');
   for (const theme of ['dark', 'light']) {
-    if (theme === 'light') await page.locator('.theme-toggle').click();
+    if (theme === 'light')
+      await page.locator('.theme-picker select').selectOption('light');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await page.evaluate(() => document.fonts.ready);
     const palette = await code.evaluate((el) => {
@@ -203,7 +222,7 @@ test(
     await expect(
       page.getByRole('textbox', { name: 'SQL editor', exact: true }),
     ).toHaveValue(original);
-    await page.getByRole('button', { name: 'Light mode', exact: true }).click();
+    await page.locator('.theme-picker select').selectOption('light');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     expect(connects).toBe(initialConnects);
@@ -242,7 +261,7 @@ test(
     ).toHaveValue('en');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await expect(page).toHaveTitle('SQLDB — Database workspace');
-    await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
+    await page.locator('.theme-picker select').selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page
       .getByRole('combobox', { name: 'Language', exact: true })
@@ -333,7 +352,7 @@ test(
     });
     await expect(syntax).toBeInViewport();
     await syntax.selectOption('light');
-    await page.getByRole('button', { name: 'Dark mode', exact: true }).click();
+    await page.locator('.theme-picker select').selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-syntax', 'light');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page

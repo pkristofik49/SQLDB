@@ -491,10 +491,10 @@ volí samostatně. Můžete vybrat normální nebo tučné písmo, kurzívu či 
 kurzívu. Paleta syntaxe může ke zvolenému řezu SQL přidat tučné písmo nebo
 kurzívu pro jednotlivé části kódu.
 
-V horní liště je volba **Čeština / English** a rozbalovací nabídka motivů.
-Slunce a měsíc rychle přepínají vestavěné motivy. Volba jazyka a motivu platí
-pro tento prohlížeč (`sqldb-locale`, `sqldb-theme-id`, `sqldb-theme`). Kopie
-motivů v `sqldb-theme-cache` umožňuje přepínání i offline.
+V horní liště otevřete klepnutím na glóbus nabídku jazyků, na paletu nabídku
+zvýraznění SQL a na slunce nebo měsíc nabídku motivů aplikace. Volba jazyka a
+motivu platí pro tento prohlížeč (`sqldb-locale`, `sqldb-theme-id`,
+`sqldb-theme`). Kopie motivů v `sqldb-theme-cache` umožňuje přepínání i offline.
 
 V části **SQL editor → Zvýraznění syntaxe SQL** lze upravit světlou a tmavou
 paletu i **SQL Navigator**. U každé kategorie textu lze zvolit barvu, tučné

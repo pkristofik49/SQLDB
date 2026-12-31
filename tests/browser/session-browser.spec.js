@@ -470,7 +470,7 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
   await expect(
     page.getByRole('tab', { name: 'Session Browser' }),
   ).toBeVisible();
-  await page.locator('.theme-toggle').click();
+  await page.locator('.theme-picker select').selectOption('light');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Hide sidebar' }).click();
   await expect(page.locator('.monitor-open')).toBeInViewport({ ratio: 1 });

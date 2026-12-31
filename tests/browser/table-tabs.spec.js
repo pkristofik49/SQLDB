@@ -119,7 +119,7 @@ test(
     await expect(
       panel.getByText('Automatic index', { exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Light mode', exact: true }).click();
+    await page.locator('.theme-picker select').selectOption('light');
     await page.screenshot({
       path: 'test-results/table-tabs-desktop.png',
       fullPage: true,

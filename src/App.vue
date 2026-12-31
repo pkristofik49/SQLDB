@@ -1754,10 +1754,12 @@ onBeforeUnmount(() => {
         </div>
         <div class="topbar-right">
           <div class="preference-controls">
-            <label class="language-control"
+            <label
+              class="language-control"
+              :title="t('settings.language')"
               ><Icon
                 name="Globe"
-                :size="14"
+                :size="17"
               /><select
                 v-model="locale"
                 :aria-label="t('settings.language')"
@@ -1788,27 +1790,15 @@ onBeforeUnmount(() => {
                 </option>
               </select>
             </label>
-            <div class="theme-picker">
-              <button
-                class="icon-button theme-toggle"
-                :aria-label="
-                  t(theme === 'dark' ? 'settings.light' : 'settings.dark')
-                "
-                :title="
-                  t(theme === 'dark' ? 'settings.light' : 'settings.dark')
-                "
-                :aria-pressed="theme === 'light'"
-                @click="selectedTheme = theme === 'dark' ? 'light' : 'dark'"
-              >
-                <Icon
-                  :name="theme === 'dark' ? 'Sun' : 'Moon'"
-                  :size="17"
-                />
-              </button>
+            <label class="theme-picker">
+              <Icon
+                :name="theme === 'dark' ? 'Moon' : 'Sun'"
+                :size="17"
+              />
               <select
                 v-model="selectedTheme"
                 :aria-label="t('display.theme')"
-                :title="themeName(activeTheme)"
+                :title="t('display.theme') + ' – ' + themeName(activeTheme)"
               >
                 <option
                   v-for="item in themes"
@@ -1818,7 +1808,7 @@ onBeforeUnmount(() => {
                   {{ themeName(item) }}
                 </option>
               </select>
-            </div>
+            </label>
           </div>
           <span
             v-if="!online"
