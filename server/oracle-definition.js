@@ -119,8 +119,9 @@ export async function oracleDefinition(db, activity, object, options) {
     } finally {
       if (typeof lob !== 'string') lob?.destroy();
     }
-    if (!text)
+    const ddl = text?.trimStart();
+    if (!ddl)
       throw new Error(translate('cs', 'error.definitionMetadataUnavailable'));
-    return text;
+    return ddl;
   });
 }

@@ -143,7 +143,7 @@ async function oracle(
         return { outBinds: { ddl: 'CREATE TABLE sample(id NUMBER);' } };
       if (sql.includes('DBMS_METADATA'))
         return result([
-          { definition: 'CREATE TABLE sample(title VARCHAR2(100 CHAR));' },
+          { definition: '\n  CREATE TABLE sample(title VARCHAR2(100 CHAR));' },
         ]);
       if (sql.includes('all_source'))
         return result([{ text: 'PROCEDURE sample AS BEGIN NULL; END;' }]);
@@ -420,6 +420,15 @@ test('Oracle DDL settings pass through HTTP to DBMS_METADATA', async (t) => {
   calls.length = 0;
   assert.equal((await generate({ PRETTY: 'false' })).status, 400);
   assert.ok(!sqlCalls(calls).some((c) => c.sql.includes('DBMS_METADATA.OPEN')));
+});
+
+test('Oracle GET_DDL starts at the first SQL token', async (context) => {
+  const { adapter } = await oracle(context);
+  const result = await adapter.details(table, 'definition');
+  assert.equal(
+    result.definition,
+    'CREATE TABLE sample(title VARCHAR2(100 CHAR));',
+  );
 });
 
 test('configured DDL shares a read-only operation', async (context) => {

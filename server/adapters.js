@@ -626,7 +626,7 @@ export async function connectAdapter(profile, password, onActivity) {
                 'dual',
               [metadataType(object.type), object.name, object.schema],
             )
-          )[0]?.definition || '';
+          )[0]?.definition?.trimStart() || '';
       } catch {
         definition =
           (

@@ -48,7 +48,7 @@ test('Oracle DDL flags and LOB cleanup', async () => {
         outBinds: {
           ddl: {
             async getData() {
-              return 'CREATE TABLE "T" (id NUMBER);';
+              return '\r\n\t  CREATE TABLE "T" (\n  id NUMBER\n);\n';
             },
             destroy() {
               destroyed = true;
@@ -69,7 +69,7 @@ test('Oracle DDL flags and LOB cleanup', async () => {
       includeStorage: false,
     },
   );
-  assert.match(ddl, /CREATE TABLE/);
+  assert.equal(ddl, 'CREATE TABLE "T" (\n  id NUMBER\n);\n');
   assert.equal(destroyed, true);
   const { binds } = calls[0];
   assert.deepEqual(
