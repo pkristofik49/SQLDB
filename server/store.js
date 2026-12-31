@@ -6,6 +6,7 @@ import { prepareStore } from './store-schema.js';
 import { createCredentialVault, sameCredentialTarget } from './credentials.js';
 import { validTnsAlias } from '../shared/oracle-settings.js';
 import { createDatabaseGroups } from './database-groups.js';
+import { createDatabaseCategories } from './database-categories.js';
 import { createProjects } from './projects.js';
 import { createSettings } from './settings.js';
 import { worksheetFiles } from './worksheet-files.js';
@@ -33,8 +34,9 @@ export function createStore(directory = dataDir) {
   }
   const { connectionKey, writeConnection } = hierarchy;
   const groups = createDatabaseGroups(db, hierarchy);
+  const categories = createDatabaseCategories(db);
   const defaultFolder = resolve(directory, 'worksheets');
-  const settings = createSettings(db, defaultFolder);
+  const settings = createSettings(db, defaultFolder, categories.list);
   const get = (id) => hierarchy.resolve(hierarchy.raw(id));
   function applyProxyChanges(user, changes) {
     if (user.type !== 'oracle') throw hierarchyError('hierarchy.oracleOnly');
@@ -52,6 +54,8 @@ export function createStore(directory = dataDir) {
   const store = {
     worksheets: worksheetFiles(db, defaultFolder, settings.getSettings),
     ...groups,
+    saveCategory: categories.saveCategory,
+    removeCategory: categories.removeCategory,
     ...createProjects(db, connectionKey),
     ...settings,
     ...createThemes(db),
@@ -178,17 +182,22 @@ export function createStore(directory = dataDir) {
         name: profile.name,
         ...endpoint(profile),
         color: profile.color,
+        categoryId: categories.validateCategoryId(
+          input.categoryId === undefined
+            ? previous?.categoryId
+            : input.categoryId,
+        ),
         groupId: groups.validateGroupId(
           input.groupId === undefined ? previous?.groupId : input.groupId,
         ),
       };
-      const onlyGroupChanged =
+      const metadataOnly =
         previous &&
         previous.name === database.name &&
         previous.color === database.color &&
         JSON.stringify(endpoint(previous)) ===
           JSON.stringify(endpoint(database));
-      const affectedIds = onlyGroupChanged ? [] : ids;
+      const affectedIds = metadataOnly ? [] : ids;
       let undoFile;
       db.exec('BEGIN');
       try {

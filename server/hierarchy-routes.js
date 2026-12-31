@@ -10,6 +10,16 @@ export function closeRelated(store, sessions, id) {
   return ids;
 }
 export function registerHierarchy(app, store, sessions) {
+  const categories = '/api/settings/database-categories';
+  app.post(categories, (req, res) =>
+    res.status(201).json(store.saveCategory(req.body)),
+  );
+  app.put(categories + '/:id', (req, res) =>
+    res.json(store.saveCategory(req.body, req.params.id)),
+  );
+  app.delete(categories + '/:id', (req, res) =>
+    res.json(store.removeCategory(req.params.id)),
+  );
   app.get('/api/database-groups', (req, res) => res.json(store.listGroups()));
   app.post('/api/database-groups', (req, res) =>
     res.status(201).json(store.saveGroup(req.body)),

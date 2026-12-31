@@ -184,6 +184,13 @@ V záhlaví **Připojení** klikněte na ikonu složky s plusem a zadejte název
 složky. Samostatné `+` v záhlaví otevře dialog **Nová databáze**. Tlačítko `+`
 přímo u složky předvybere tuto složku pro novou databázi.
 
+V poli **Kategorie databáze** můžete při vytvoření nebo úpravě databáze vybrat
+prostředí. Výchozí kategorie jsou **DEV**, **ACC** a **PROD**. Bez výběru
+zůstane databáze bez kategorie. V **Nastavení → Kategorie databází** lze
+kategorie přidávat, přejmenovat nebo smazat. Přejmenování zachová všechna
+přiřazení. Před smazáním kategorie ji odeberte ze všech databází. Změna
+kategorie nemění složku ani neukončuje připojení.
+
 Ve **Správě připojení** vyberte složku pomocí ikony složky u názvu databáze.
 Složku lze vybrat také při vytváření nebo úpravě databáze. Databázi můžete
 přetáhnout za název do jiné složky, i sbalené, nebo do části **Bez složky**. Cíl

@@ -312,6 +312,11 @@ test('SQLite settings persist and validate individual switches', async () => {
   const path = '/settings';
   const initial = {
     worksheetDirectory: '',
+    databaseCategories: [
+      { id: '1', name: 'DEV' },
+      { id: '2', name: 'ACC' },
+      { id: '3', name: 'PROD' },
+    ],
     defaultWorksheetDirectory: join(directory, 'worksheets'),
     grid: null,
     example: false,
@@ -352,6 +357,52 @@ test('SQLite settings persist and validate individual switches', async () => {
     assert.deepEqual(second.getSettings(), saved);
   } finally {
     second.close();
+  }
+});
+
+test('database category references survive renames and reopens', async () => {
+  const url = '/settings/database-categories';
+  const add = (name) => request(url, 'POST', { name });
+  assert.equal((await add(' dev ')).status, 409);
+  assert.equal((await add(' ')).status, 400);
+  const created = await add(' QA ');
+  assert.equal(created.status, 201);
+  const category = created.data.at(-1);
+  assert.equal(category.name, 'QA');
+  const path = url + '/' + category.id;
+  const profile = {
+    name: 'Category test',
+    type: 'postgres',
+    host: 'localhost',
+    port: 5432,
+    database: 'example',
+    categoryId: category.id,
+  };
+  const post = (data) => request('/databases', 'POST', data);
+  assert.equal((await post({ ...profile, categoryId: '999' })).status, 404);
+  const { database } = (await post(profile)).data;
+  const dbPath = '/databases/' + database.id;
+  try {
+    store.saveUser(database.id, { name: 'Reader', username: 'reader' });
+    assert.equal((await request(path, 'DELETE')).status, 409);
+    assert.equal((await request(path, 'PUT', { name: 'TEST' })).status, 200);
+    const second = createStore(directory);
+    try {
+      const saved = second.listDatabases().find((d) => d.id === database.id);
+      assert.equal(saved.categoryId, category.id);
+      assert.equal(second.getSettings().databaseCategories.at(-1).name, 'TEST');
+    } finally {
+      second.close();
+    }
+    const changed = await request(dbPath, 'PUT', {
+      ...profile,
+      categoryId: null,
+    });
+    assert.deepEqual(changed.data.affectedIds, []);
+    assert.equal(changed.data.database.categoryId, null);
+    assert.equal((await request(path, 'DELETE')).status, 200);
+  } finally {
+    await request(dbPath, 'DELETE');
   }
 });
 

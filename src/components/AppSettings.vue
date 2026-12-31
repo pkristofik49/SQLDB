@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import ThemeSettings from './ThemeSettings.vue';
 import { themeStyles, syntaxLibrary, paletteName } from '../appearance';
 import GridSettings from './GridSettings.vue';
+import CategorySettings from './CategorySettings.vue';
 import DirectoryPicker from './DirectoryPicker.vue';
 import { builtins } from '../../shared/themes';
 import { t, theme, messageText } from '../preferences';
@@ -25,6 +26,7 @@ const sections = [
     ],
   },
   { title: 'display.title', icon: 'Palette' },
+  { title: 'categories.title', icon: 'Layers' },
   {
     title: 'editor.title',
     icon: 'FileCode2',
@@ -194,6 +196,11 @@ async function save(key, value, input) {
           {{ t('activity.loading') }}
         </p>
         <template v-else>
+          <CategorySettings
+            v-if="section.title === 'categories.title'"
+            v-model="settings.databaseCategories"
+            v-model:saving="saving"
+          />
           <button
             v-if="section.title === 'editor.title'"
             class="syntax-settings"
@@ -291,7 +298,15 @@ async function save(key, value, input) {
         v-if="settings && !saveError"
         role="status"
       >
-        {{ t(saving ? 'connection.saving' : 'settings.autoSave') }}
+        {{
+          t(
+            saving
+              ? 'connection.saving'
+              : section.title === 'categories.title'
+                ? 'categories.help'
+                : 'settings.autoSave',
+          )
+        }}
       </p>
       <button
         class="button secondary"

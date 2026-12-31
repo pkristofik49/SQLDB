@@ -95,6 +95,7 @@ test('integer migration preserves relations and never reuses IDs', (t) => {
       const sequences = db.prepare('SELECT name FROM sqlite_sequence').all();
       assert.deepEqual(sequences.map((row) => row.name).sort(), [
         'connections',
+        'database_categories',
         'database_groups',
         'databases',
         'display_themes',

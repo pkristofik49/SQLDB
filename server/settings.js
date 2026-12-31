@@ -11,7 +11,7 @@ const defaults = {
   grid: null,
 };
 
-export function createSettings(db, defaultWorksheetDirectory) {
+export function createSettings(db, defaultWorksheetDirectory, listCategories) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS app_settings (
       name TEXT PRIMARY KEY,
@@ -25,7 +25,11 @@ export function createSettings(db, defaultWorksheetDirectory) {
   `);
 
   function getSettings() {
-    const settings = { ...defaults, defaultWorksheetDirectory };
+    const settings = {
+      ...defaults,
+      defaultWorksheetDirectory,
+      databaseCategories: listCategories(),
+    };
     for (const { name, value } of select.all()) {
       if (Object.hasOwn(defaults, name)) settings[name] = JSON.parse(value);
     }

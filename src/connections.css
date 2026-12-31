@@ -344,12 +344,20 @@
 @media (max-width: 740px) {
   .modal.connection-settings {
     --row-gap: 7px;
-    --database-height: 608px;
+    --database-height: 668px;
     max-width: calc(100vw - 16px);
     padding: 12px;
   }
   .connection-settings form {
     grid-template-columns: minmax(0, 1fr);
+  }
+  [data-mode='database'] .connection-identity {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--row-gap);
+  }
+  [data-mode='database'] .connection-identity > :first-child {
+    grid-column: 1 / -1;
   }
   .transaction-options {
     gap: 8px;

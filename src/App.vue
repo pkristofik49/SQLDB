@@ -2730,6 +2730,7 @@ onBeforeUnmount(() => {
       :profile="editProfile"
       :database="editDatabase"
       :mode="hierarchyMode"
+      :categories="settings?.databaseCategories"
       :folders="folders"
       :default-group-id="newDatabaseGroupId"
       :delete-entry="deleteEntry"

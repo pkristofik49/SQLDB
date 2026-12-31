@@ -23,6 +23,7 @@ const props = defineProps({
   mode: { type: String, required: true },
   deleteEntry: { type: Function, required: true },
   folders: { type: Array, default: () => [] },
+  categories: { type: Array, default: () => [] },
   defaultGroupId: { type: String, default: null },
 });
 const emit = defineEmits(['close', 'saved']);
@@ -71,6 +72,7 @@ const form = ref({
   oracleTnsAlias: '',
   oracleConfigDir: '',
   groupId: props.defaultGroupId,
+  categoryId: null,
   ...props.database,
   ...(props.mode === 'user' ? { name: '', username: '' } : {}),
   ...props.profile,
@@ -250,6 +252,25 @@ async function save() {
               :value="folder.id"
             >
               {{ folder.name }}
+            </option>
+          </select>
+        </label>
+        <label
+          v-if="mode === 'database'"
+          class="field"
+        >
+          {{ t('categories.field') }}
+          <select
+            v-model="form.categoryId"
+            :aria-label="t('categories.field')"
+          >
+            <option :value="null">{{ t('categories.none') }}</option>
+            <option
+              v-for="item in categories"
+              :key="item.id"
+              :value="item.id"
+            >
+              {{ item.name }}
             </option>
           </select>
         </label>
