@@ -158,6 +158,56 @@ test('touch and keyboard resizing fit a small viewport', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('both dividers resize adjacent panes with projects in the middle', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const projects = page.locator('.projects-pane');
+  const connections = page.locator('.connections-pane');
+  const explorer = page.locator('.explorer-pane');
+  const heights = async () =>
+    Promise.all(
+      [connections, projects, explorer].map(
+        async (pane) => (await size(pane)).height,
+      ),
+    );
+  const divider = (name) => page.getByRole('separator', { name, exact: true });
+  const first = divider('Poměr připojení a projektů');
+  const second = divider('Poměr projektů a DB exploreru');
+  await projects.locator('.sidebar-section-heading').press('ArrowUp');
+  await projects.getByRole('button', { name: 'Rozbalit projekty' }).click();
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  await expect(page.locator('.sidebar-panes .moving-pane')).toHaveCount(0);
+  const [c, p, e] = await heights();
+  await drag(page, second, 0, 60);
+  const [c1, p1, e1] = await heights();
+  expect(c1).toBeCloseTo(c, 0);
+  expect(p1).toBeCloseTo(p + 60, 0);
+  expect(e1).toBeCloseTo(e - 60, 0);
+  await touchDrag(page, first, 0, 35);
+  const [c2, p2, e2] = await heights();
+  expect(c2).toBeCloseTo(c + 35, 0);
+  expect(p2).toBeCloseTo(p1 - 35, 0);
+  expect(e2).toBeCloseTo(e1, 0);
+  await page.reload();
+  await expect(second).toBeVisible();
+  await expect.poll(heights).toEqual([c2, p2, e2]);
+  await second.press('ArrowUp');
+  expect((await size(projects)).height).toBeCloseTo(p2 - 10, 0);
+  await page.locator('.sidebar').screenshot({
+    path: 'test-results/projects-middle.png',
+  });
+  await projects.getByRole('button', { name: 'Sbalit projekty' }).click();
+  await expect(page.locator('.connections-splitter')).toHaveCount(1);
+  await projects.getByRole('button', { name: 'Rozbalit projekty' }).click();
+  await expect
+    .poll(async () => (await size(projects)).height)
+    .toBeCloseTo(p2 - 10, 0);
+});
+
 test('sidebar split persists and preserves navigation', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');

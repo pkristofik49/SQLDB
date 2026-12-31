@@ -658,6 +658,8 @@
   "error.invalidSchema": "Neplatný název schématu.",
   "layout.editorResize": "Poměr SQL editoru a výsledků",
   "layout.connectionsResize": "Poměr připojení a DB exploreru",
+  "layout.connectionsProjectsResize": "Poměr připojení a projektů",
+  "layout.projectsExplorerResize": "Poměr projektů a DB exploreru",
   "layout.collapseConnections": "Sbalit připojení",
   "layout.expandConnections": "Rozbalit připojení",
   "layout.collapseExplorer": "Sbalit průzkumník databáze",

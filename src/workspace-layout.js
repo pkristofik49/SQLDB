@@ -18,12 +18,13 @@ export function useWorkspaceLayout() {
       ? clamp(saved.editorRatio, 0.1, 0.9)
       : 0.5,
   );
-  const preferredConnections = ref(
-    Number.isFinite(saved?.connectionsRatio)
-      ? clamp(saved.connectionsRatio, 0.1, 0.9)
-      : 0.5,
-  );
-  const sidebarHeight = ref(600);
+  const ratio = Number.isFinite(saved?.connectionsRatio)
+    ? clamp(saved.connectionsRatio, 0.1, 0.9)
+    : 0.5;
+  const paneSizes = ref({
+    'connections-explorer': { connections: ratio, explorer: 1 - ratio },
+    ...saved?.paneSizes,
+  });
   const order = saved?.paneOrder;
   const paneOrder = ref(
     Array.isArray(order) &&
@@ -32,55 +33,12 @@ export function useWorkspaceLayout() {
       ? order
       : [...defaultPanes],
   );
-  const upperPane = computed(() =>
-    paneOrder.value.find((name) => name !== 'projects'),
-  );
   const connectionsCollapsed = ref(saved?.connectionsCollapsed === true);
   const explorerCollapsed = ref(saved?.explorerCollapsed === true);
   const projectsCollapsed = ref(saved?.projectsCollapsed !== false);
   watch(
     [connectionsCollapsed, explorerCollapsed, projectsCollapsed, paneOrder],
     saveLayout,
-  );
-  const sidebarUsable = computed(() => Math.max(1, sidebarHeight.value - 10));
-  const connectionsMin = computed(
-    () =>
-      (Math.min(210, sidebarUsable.value * 0.5) / sidebarUsable.value) * 100,
-  );
-  const connectionsMax = computed(
-    () =>
-      (1 - Math.min(160, sidebarUsable.value * 0.5) / sidebarUsable.value) *
-      100,
-  );
-  const connectionsPercent = computed({
-    get: () =>
-      clamp(
-        preferredConnections.value * 100,
-        connectionsMin.value,
-        connectionsMax.value,
-      ),
-    set: (value) => {
-      preferredConnections.value = value / 100;
-    },
-  });
-  const connectionsHeight = computed(() =>
-    Math.round((sidebarUsable.value * connectionsPercent.value) / 100),
-  );
-  const reversed = computed(() => upperPane.value === 'explorer');
-  const upperPercent = computed({
-    get: () =>
-      reversed.value
-        ? 100 - connectionsPercent.value
-        : connectionsPercent.value,
-    set: (value) => {
-      connectionsPercent.value = reversed.value ? 100 - value : value;
-    },
-  });
-  const upperMin = computed(() =>
-    reversed.value ? 100 - connectionsMax.value : connectionsMin.value,
-  );
-  const upperMax = computed(() =>
-    reversed.value ? 100 - connectionsMin.value : connectionsMax.value,
   );
   const sidebarDefault = computed(() =>
     width.value <= 680
@@ -138,7 +96,7 @@ export function useWorkspaceLayout() {
         JSON.stringify({
           sidebarWidth: preferredWidth.value,
           editorRatio: preferredRatio.value,
-          connectionsRatio: preferredConnections.value,
+          paneSizes: paneSizes.value,
           connectionsCollapsed: connectionsCollapsed.value,
           explorerCollapsed: explorerCollapsed.value,
           projectsCollapsed: projectsCollapsed.value,
@@ -179,17 +137,11 @@ export function useWorkspaceLayout() {
     sidebarMin,
     sidebarMax,
     sidebarDefault,
-    sidebarHeight,
+    paneSizes,
     paneOrder,
-    upperPane,
-    sidebarUsable,
     connectionsCollapsed,
     explorerCollapsed,
     projectsCollapsed,
-    upperPercent,
-    upperMin,
-    upperMax,
-    connectionsHeight,
     editorPercent,
     editorMin,
     editorMax,

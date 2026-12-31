@@ -658,6 +658,8 @@
   "error.invalidSchema": "Invalid schema name.",
   "layout.editorResize": "SQL editor and results split",
   "layout.connectionsResize": "Connections and database explorer split",
+  "layout.connectionsProjectsResize": "Connections and projects split",
+  "layout.projectsExplorerResize": "Projects and database explorer split",
   "layout.collapseConnections": "Collapse connections",
   "layout.expandConnections": "Expand connections",
   "layout.collapseExplorer": "Collapse database explorer",

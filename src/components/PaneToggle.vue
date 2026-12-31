@@ -14,13 +14,7 @@ async function toggle(event) {
     collapsed.value = !collapsed.value;
     return;
   }
-  const panels = pane.classList.contains('projects-pane')
-    ? [pane]
-    : [
-        ...pane.parentElement.querySelectorAll(
-          ':scope > .connections-pane, :scope > .explorer-pane',
-        ),
-      ];
+  const panels = [...pane.parentElement.querySelectorAll(':scope > section')];
   const before = panels.map((el) => el.offsetHeight);
   for (const el of panels) {
     el.getAnimations().forEach((animation) => animation.cancel());

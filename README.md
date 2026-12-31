@@ -562,7 +562,9 @@ editoru a výsledků upravíte tažením vodorovného oddělovače mezi nimi. Od
 podporují také dotykové ovládání a šipky na klávesnici po zaměření tabulátorem.
 Dvojklik obnoví výchozí rozměr. Nastavení se pamatuje v tomto prohlížeči v
 `localStorage` pod klíčem `sqldb-layout`. Stejně lze v postranním panelu upravit
-poměr připojení a DB exploreru.
+výšky připojení, projektů a DB exploreru. Každý oddělovač mění jen výšky dvou
+sousedních rozbalených panelů. Jejich velikosti se pamatují i po změně pořadí
+nebo dočasném sbalení panelu.
 
 ## Jazyk a vzhled
 

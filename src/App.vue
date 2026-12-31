@@ -102,17 +102,11 @@ const {
   sidebarMin,
   sidebarMax,
   sidebarDefault,
-  sidebarHeight,
+  paneSizes,
   paneOrder,
-  upperPane,
-  sidebarUsable,
   connectionsCollapsed,
   explorerCollapsed,
   projectsCollapsed,
-  upperPercent,
-  upperMin,
-  upperMax,
-  connectionsHeight,
   editorPercent,
   editorMin,
   editorMax,
@@ -154,12 +148,6 @@ function browseFiles(id) {
 const sidebarOpen = ref(window.innerWidth > 680),
   sideMode = ref('explorer'),
   objectSearch = ref('');
-const sidebarSplit = computed(
-  () =>
-    sideMode.value === 'explorer' &&
-    !connectionsCollapsed.value &&
-    !explorerCollapsed.value,
-);
 const historySearch = ref(''),
   showHistory = ref(false);
 const editor = ref(null),
@@ -1524,21 +1512,22 @@ onBeforeUnmount(() => {
         v-show="sideMode !== 'files'"
         v-model="paneOrder"
         :managing="sideMode === 'connections'"
-        :split-after="sidebarSplit ? upperPane : undefined"
-        @height="sidebarHeight = $event"
+        v-model:sizes="paneSizes"
+        :collapsed="{
+          connections: connectionsCollapsed,
+          explorer: explorerCollapsed,
+          projects: projectsCollapsed,
+        }"
+        @change="saveLayout"
       >
-        <template #connections>
+        <template #connections="{ paneStyle }">
           <section
             class="connections-pane"
             :class="{
               collapsed: sideMode === 'explorer' && connectionsCollapsed,
               managing: sideMode === 'connections',
             }"
-            :style="
-              sidebarSplit
-                ? { height: connectionsHeight + 'px', flex: '0 0 auto' }
-                : null
-            "
+            :style="paneStyle"
           >
             <div
               class="sidebar-section-heading"
@@ -1609,24 +1598,10 @@ onBeforeUnmount(() => {
             />
           </section>
         </template>
-        <template #splitter>
-          <WorkspaceSplitter
-            v-model="upperPercent"
-            class="connections-splitter"
-            orientation="horizontal"
-            :label="t('layout.connectionsResize')"
-            unit="%"
-            :step="2"
-            :min="upperMin"
-            :max="upperMax"
-            :reset-value="50"
-            :pixels-per-unit="sidebarUsable / 100"
-            @change="saveLayout"
-          />
-        </template>
-        <template #explorer>
+        <template #explorer="{ paneStyle }">
           <section
             class="explorer-pane"
+            :style="paneStyle"
             :class="{ collapsed: explorerCollapsed }"
           >
             <div
@@ -1756,8 +1731,9 @@ onBeforeUnmount(() => {
             >
           </div>
         </template>
-        <template #projects>
+        <template #projects="{ paneStyle }">
           <ProjectsPane
+            :style="paneStyle"
             v-model="projectsCollapsed"
             v-model:projects="projects"
             :active-project="projectId"

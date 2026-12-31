@@ -12,6 +12,7 @@ import ProjectModal from './ProjectModal.vue';
 import ProjectRepository from './ProjectRepository.vue';
 import '../projects.css';
 
+defineOptions({ inheritAttrs: false });
 const props = defineProps({
   groups: Array,
   states: Map,
@@ -114,6 +115,7 @@ function removed(id) {
 
 <template>
   <section
+    v-bind="$attrs"
     class="projects-pane"
     :class="{ collapsed }"
     aria-labelledby="projects-heading"
