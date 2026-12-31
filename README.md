@@ -147,6 +147,13 @@ Při prvním připojení ověřte otisk serveru se správcem a potvrďte ho v te
 SSH. **Otestovat přístup** ověří čtení repozitáře pomocí `git ls-remote` ještě
 před uložením projektu a bez klonování.
 
+Pro privátní klíče PuTTY s příponou `.ppk` používá SQLDB automaticky Plink. Na
+Windows hledá `.tools/putty/plink.exe`, instalaci PuTTY v Program Files a potom
+`plink` v PATH. Plink není součástí repozitáře. Klíč chráněný heslem odemkněte v
+Pageantu. Pro první spojení ověřte otisk hostitele se správcem a uložte ho v
+PuTTY nebo Plinku pro stejný server a port. PuTTY používá vlastní seznam známých
+serverů.
+
 - V projektu lze vybrat místní složku nebo zadat její úplnou cestu na počítači,
   kde běží SQLDB. Kliknutím na cestu v projektu otevřete správce souborů.
   Odpojení složky ani smazání projektu nemění soubory. Výběr složky probíhá

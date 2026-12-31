@@ -26,8 +26,15 @@ const errorEntries = Object.keys(cs)
   .sort((a, b) => b.source.length - a.source.length);
 // History may contain app messages in either language.
 // Database errors stay verbatim.
+const projectMessages = new Map(
+  Object.keys(cs)
+    .filter((key) => key.startsWith('projects.'))
+    .flatMap((key) => [cs[key], en[key]].map((text) => [text, key])),
+);
 export function translateMessage(locale, message) {
   let text = String(message ?? '');
+  const projectKey = projectMessages.get(text);
+  if (projectKey) return translate(locale, projectKey);
   for (const { key, source } of errorEntries)
     if (source && text.includes(source))
       text = text.replaceAll(source, translate(locale, key));

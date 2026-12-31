@@ -181,6 +181,17 @@ test('SSH projects store paths and reject stale keys', async (t) => {
   assert.equal(changed.gitKey, '');
 });
 
+test('Plink errors use PuTTY instructions', () => {
+  for (const [stderr, code] of [
+    ['The host key is not cached for this server', 'gitPuttyHost'],
+    ['Cannot answer interactive prompts in batch mode', 'gitPuttyDenied'],
+    ['Unable to use key file "private.ppk"', 'gitPuttyFormat'],
+    ['plink: command not found', 'gitPlinkMissing'],
+    ['does not match the key PuTTY has cached', 'gitHostChanged'],
+  ])
+    assert.equal(gitFailure({ stderr }, true, true), 'projects.' + code);
+});
+
 test('Git diagnostics distinguish causes without exposing stderr', () => {
   for (const [stderr, code] of [
     ['Permission denied (publickey).', 'gitKeyDenied'],

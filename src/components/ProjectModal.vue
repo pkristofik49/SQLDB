@@ -230,6 +230,9 @@ async function submit(remove = false) {
             {{ t(testing ? 'projects.gitTesting' : 'projects.gitTest') }}
           </button>
         </div>
+        <small v-if="ssh && /\.ppk$/i.test(gitKey)">
+          {{ t('projects.gitPuttyHelp') }}
+        </small>
         <span
           v-if="result"
           :role="passed ? 'status' : 'alert'"

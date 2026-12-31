@@ -57,10 +57,12 @@ test('clone a saved project into the chosen empty folder', async ({ page }) => {
     await button('test_key').click();
     const key = page.locator('#git-key');
     await expect(key).toHaveValue(join(root, 'test_key'));
-    await key.fill(join(root, 'missing'));
+    await key.fill(join(root, 'missing.PPK'));
+    await expect(page.getByText(/PuTTY.*Plink/)).toBeVisible();
     await button('Otestovat přístup').click();
     const modal = page.locator('.project-modal');
-    await expect(modal.getByRole('alert')).toContainText('OpenSSH');
+    await expect(modal.getByRole('alert')).toContainText('oprávnění ke čtení');
+    await expect(modal.getByRole('alert')).not.toContainText('.pub');
     await remote.fill(url);
     await expect(key).toHaveCount(0);
     await button('Otestovat přístup').click();

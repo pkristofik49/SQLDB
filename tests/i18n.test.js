@@ -13,6 +13,13 @@ import {
   validAttribute,
 } from '../shared/themes.js';
 
+test('project Git errors follow the interface language', () => {
+  for (const key of ['projects.gitPuttyHost', 'projects.gitKeyUnreadable']) {
+    assert.equal(translateMessage('en', messages.cs[key]), messages.en[key]);
+    assert.equal(translateMessage('cs', messages.en[key]), messages.cs[key]);
+  }
+});
+
 test('all theme colors are editable, valid and translated', () => {
   for (const key of [
     ...Object.keys(colorGroups),
