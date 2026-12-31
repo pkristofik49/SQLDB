@@ -83,12 +83,12 @@ prázdným svazkem. Soubor `data/postgres/admin` patří účtu `postgres`.
 ## Funkce
 
 - V projektu lze vybrat místní složku nebo zadat její úplnou cestu na počítači,
-  kde běží SQLDB. Kliknutím na cestu v projektu otevřete správce souborů. SQLDB
-  ukládá jen cestu. Odpojení složky ani smazání projektu nemění soubory. Výběr
-  složky probíhá přímo v SQLDB. Vždy načte jen seznam podsložek otevřeného
-  adresáře. Na jiný disk přejdete zadáním cesty do pole nahoře. Tlačítkem **Nová
-  složka** můžete v otevřeném adresáři vytvořit podsložku. Po potvrzení vznikne
-  na disku a zůstane tam i při zrušení výběru.
+  kde běží SQLDB. Kliknutím na cestu v projektu otevřete správce souborů.
+  Odpojení složky ani smazání projektu nemění soubory. Výběr složky probíhá
+  přímo v SQLDB. Vždy načte jen seznam podsložek otevřeného adresáře. Na jiný
+  disk přejdete zadáním cesty do pole nahoře. Tlačítkem **Nová složka** můžete v
+  otevřeném adresáři vytvořit podsložku. Po potvrzení vznikne na disku a zůstane
+  tam i při zrušení výběru.
 - Vytváření, úpravy a odstranění uložených připojení. Volitelné šifrované
   uložení hesla a automatické použití při dalším připojení.
 - PostgreSQL, Oracle v režimech Thin / Thick a SQLite přes vestavěný
@@ -727,10 +727,16 @@ verze se aktivuje po zavření všech oken aplikace.
 - `data/demo.sqlite`: samostatná ukázková databáze.
 - **Nastavení → SQL editor → Výchozí složka pro SQL okna** umožňuje vybrat nebo
   vytvořit místní složku pro nová okna. Volba **Obnovit výchozí** vrátí ukládání
-  do `data/worksheets` (případně `SQLDB_DATA_DIR/worksheets`). Existující okna
-  dál používají původní soubory. Úplnou cestu ukáže záložka po najetí myší. U
-  vlastních složek uchovává SQLDB vazbu souboru na složku v tabulce
-  `worksheet_locations` v SQLite.
+  do `data/worksheets` (případně `SQLDB_DATA_DIR/worksheets`).
+- Okna bez projektu se ukládají přímo do výchozí složky. Pro projekt bez vlastní
+  složky SQLDB při prvním uložení vytvoří podsložku s názvem projektu, například
+  `data/worksheets/Měsíční uzávěrka/`. Má-li projekt vlastní místní složku,
+  SQLDB ukládá nové soubory přímo do ní.
+- U dříve otevřených projektových oken se při první úpravě uloží aktuální verze
+  do složky projektu. Původní soubor zůstane na disku. Po přejmenování projektu
+  nebo změně nastavení už přiřazené soubory zůstávají na svém místě. Úplnou
+  cestu ukáže záložka po najetí myší. Vazbu souboru na složku si SQLDB pamatuje
+  v tabulce `worksheet_locations` v SQLite.
 - Nové soubory mají název
   `databáze_uživatel_sqleditor_YYYYMMDD_HHMMSS_pořadí.sql`. Čas je místní,
   pořadí vychází z čísla editoru. Při shodě názvu se použije další volné číslo.

@@ -149,6 +149,48 @@ test('file drafts, conflict protection and closing all tab levels', async ({
   await page.locator('.result-empty .button').click();
   await expect(editor).toBeVisible();
 });
+test('project worksheets use their project folder after reload', async ({
+  page,
+}) => {
+  const settings = await (await page.request.get('/api/settings')).json();
+  const root =
+    settings.worksheetDirectory || settings.defaultWorksheetDirectory;
+  const name = 'Příprava SQL ' + Date.now();
+  const response = await page.request.post('/api/projects', {
+    data: { name, connectionIds: ['demo-sqlite'] },
+  });
+  expect(response.ok()).toBe(true);
+  const project = await response.json();
+  const startup = Promise.withResolvers();
+  try {
+    const editor = await open(page);
+    await page.getByRole('tab', { name, exact: true }).click();
+    await editor.fill('SELECT 921;');
+    await saved(page);
+    const doc = (await index(page)).find((d) => d.projectId === project.id);
+    const path = join(root, name, doc.file);
+    expect(await readFile(path, 'utf8')).toBe('SELECT 921;');
+    await page.route('**/api/connections', async (route) => {
+      await startup.promise;
+      await route.continue();
+    });
+    await page.reload();
+    await expect(editor).toHaveValue('SELECT 921;');
+    await expect(
+      page.locator('.query-tab.active .unsaved-dot'),
+    ).toHaveAttribute('title', 'Uloženo v ' + path);
+    await editor.fill('SELECT 922;');
+    await expect.poll(() => readFile(path, 'utf8')).toBe('SELECT 922;');
+    startup.resolve();
+    await saved(page);
+    await page.reload();
+    await expect(editor).toHaveValue('SELECT 922;');
+  } finally {
+    startup.resolve();
+    await page.request.delete('/api/projects/' + project.id, { data: {} });
+  }
+});
+
 test('closing a project keeps other windows and files', async ({ page }) => {
   await page.route('**/api/projects', (route) =>
     route.fulfill({

@@ -71,8 +71,13 @@ export function useWorkspaceTabs({
   const worksheets = computed(() =>
     tabs.value.filter((doc) => typeof doc.sql === 'string'),
   );
-  // The initial editor may be bound to the demo during startup.
-  const ready = computed(() => (initializing.value ? [] : worksheets.value));
+  // Watch restored files immediately so edits during startup are not
+  // mistaken for their saved contents. Only new files need a profile first.
+  const ready = computed(() =>
+    initializing.value
+      ? worksheets.value.filter((doc) => doc.file)
+      : worksheets.value,
+  );
   const flush = useWorksheetFiles(ready, tab, notify, connections);
 
   function projectFor(profile) {

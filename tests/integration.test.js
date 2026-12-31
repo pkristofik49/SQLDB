@@ -144,6 +144,69 @@ test('only new worksheets use the selected folder', async () => {
   }
 });
 
+test('project files use a named subfolder or the assigned folder', async () => {
+  const root = mkdtempSync(join(directory, 'Drafts-'));
+  const custom = mkdtempSync(join(directory, 'Project-'));
+  const project = store.saveProject({ name: 'Úpravy skladu' });
+  const own = store.saveProject({ name: 'Other', directory: custom });
+  const file = 'Test_USER_sqleditor_20261231_070809_1.sql';
+  const save = (projectId, sql, revision = null, name = file) =>
+    request('/worksheet-files/' + name, 'PUT', { sql, revision, projectId });
+  try {
+    store.saveSetting('worksheetDirectory', root);
+    const first = (await save(project.id, 'first')).data;
+    assert.equal(first.filePath, join(root, project.name, file));
+    const second = (await save(own.id, 'other')).data;
+    assert.notEqual(second.file, first.file);
+    assert.equal(second.filePath, join(custom, second.file));
+    assert.equal(readFileSync(second.filePath, 'utf8'), 'other');
+    const plain = (await save('', 'plain')).data;
+    assert.equal(plain.filePath, join(root, plain.file));
+    store.saveSetting('worksheetDirectory', '');
+    store.saveProject({ name: 'New name' }, project.id);
+    const update = await save(project.id, 'updated', first.revision);
+    assert.equal(update.data.filePath, first.filePath);
+    assert.equal(readFileSync(first.filePath, 'utf8'), 'updated');
+    const renamed = (await save(project.id, 'renamed')).data;
+    assert.equal(
+      renamed.filePath,
+      join(directory, 'worksheets', 'New name', renamed.file),
+    );
+    const reopened = createStore(directory);
+    try {
+      assert.equal(reopened.worksheets.read(file).sql, 'updated');
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    store.saveSetting('worksheetDirectory', '');
+    store.removeProject(project.id);
+    store.removeProject(own.id);
+  }
+});
+
+test('an older draft joins its project only after a valid edit', () => {
+  const project = store.saveProject({ name: '../Test: A\\B' });
+  const file = 'query-1760000000099-abc123abc123abcd.sql';
+  const save = (sql, revision, projectId) =>
+    store.worksheets.save(file, { sql, revision, projectId });
+  try {
+    const old = save('original', null);
+    assert.throws(() => save('bad', 'stale', project.id), { status: 409 });
+    const draft = save('changed', old.revision, project.id);
+    assert.equal(
+      draft.filePath,
+      join(directory, 'worksheets', '.._Test_ A_B', file),
+    );
+    assert.equal(readFileSync(old.filePath, 'utf8'), 'original');
+    assert.equal(readFileSync(draft.filePath, 'utf8'), 'changed');
+    assert.equal(store.worksheets.read(file).filePath, draft.filePath);
+  } finally {
+    store.removeProject(project.id);
+  }
+  assert.equal(store.worksheets.read(file).sql, 'changed');
+});
+
 test('themes persist and only accept supported attributes', async () => {
   const url = '/themes';
   const list = async () => (await request(url)).data;

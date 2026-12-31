@@ -117,7 +117,7 @@ export function useWorksheetFiles(worksheets, active, notify, connections) {
       try {
         const data = await api(path(file), {
           method: 'PUT',
-          body: { sql, revision: doc.revision },
+          body: { sql, revision: doc.revision, projectId: doc.projectId },
           signal: AbortSignal.timeout(10000),
         });
         if (!data.revision) throw new Error();
