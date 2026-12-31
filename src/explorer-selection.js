@@ -5,15 +5,50 @@ function visibleRows(tree) {
   return Array.from(tree.querySelectorAll('.object-name:not([inert] *)'));
 }
 
-export function copyExplorerSelection(event, notify) {
+async function writeNames(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Older browsers and insecure origins may lack the Clipboard API.
+    const focused = document.activeElement;
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.readOnly = true;
+    field.style.cssText = 'position:fixed;top:0;left:-10000px';
+    document.body.append(field);
+    try {
+      field.select();
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      field.remove();
+      focused?.focus({ preventScroll: true });
+    }
+  }
+}
+
+export async function copyExplorerSelection(event, notify) {
+  if (event.defaultPrevented) return;
+  if (
+    event.type === 'keydown' &&
+    (!(event.ctrlKey || event.metaKey) ||
+      event.altKey ||
+      event.shiftKey ||
+      event.isComposing ||
+      event.key.toLowerCase() !== 'c')
+  )
+    return;
   const rows = visibleRows(event.currentTarget).filter(
     (row) => row.getAttribute('aria-pressed') === 'true',
   );
-  if (!rows.length || !event.clipboardData) return;
-  const names = rows.map((row) => row.getAttribute('aria-label'));
-  event.clipboardData.setData('text/plain', names.join('\n'));
+  if (!rows.length) return;
   event.preventDefault();
-  notify('explorer.selectionCopied', { count: names.length });
+  const text = rows.map((row) => row.getAttribute('aria-label')).join('\n');
+  if (event.clipboardData) event.clipboardData.setData('text/plain', text);
+  else if (!(await writeNames(text))) return notify('explorer.copyUnavailable');
+  notify('explorer.selectionCopied', { count: rows.length });
 }
 
 export function createExplorerSelection() {

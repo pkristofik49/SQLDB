@@ -653,6 +653,16 @@ strong {
   background: var(--theme-surface-273c2e, #273c2e);
   color: var(--theme-ink-bdebc8, #bdebc8);
 }
+:root[data-theme='light'] .object-item.selected {
+  background: color-mix(in srgb, var(--green) 28%, var(--theme-surface-273c2e));
+  box-shadow:
+    inset 4px 0 var(--green),
+    inset 0 0 0 1px color-mix(in srgb, var(--green) 55%, transparent);
+  color: color-mix(in srgb, var(--theme-ink-bdebc8) 70%, black);
+}
+:root[data-theme='light'] .object-item.selected .object-name > span {
+  font-weight: 700;
+}
 .object-status {
   margin-left: auto;
   display: grid;

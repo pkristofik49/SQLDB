@@ -1646,6 +1646,7 @@ onBeforeUnmount(() => {
             <div
               :key="explorerDatabase?.id"
               class="database-tree"
+              @keydown="copyExplorerSelection($event, notify)"
               @copy="copyExplorerSelection($event, notify)"
             >
               <ExplorerSchemas
@@ -2938,6 +2939,7 @@ onBeforeUnmount(() => {
         <Icon
           :name="
             toast.key === 'hierarchy.connectFailure' ||
+            toast.key === 'explorer.copyUnavailable' ||
             toast.key === 'monitor.formatError'
               ? 'CircleAlert'
               : 'CircleCheck'
