@@ -624,10 +624,8 @@ viditelných vybraných objektů v pořadí stromu, každý na samostatný řád
 názvu schématu. **Esc** na objektu výběr zruší.
 
 Detail otevřete dvojklikem na název, kliknutím na šipku vpravo nebo klávesou
-Enter či šipkou doprava. V Oracle se u pohledů a programových objektů zobrazuje
-platnost, u triggerů také stav zapnutí a u indexů použitelnost. PostgreSQL uvádí
-platnost indexů, režim triggerů a stav naplnění materializovaných pohledů.
-SQLite tyto údaje v katalogu neuvádí.
+Enter či šipkou doprava. Objekty se stavem `INVALID` poznáte podle červené ikony
+přeškrtnuté křížkem. Ostatní objekty mají běžnou ikonu svého typu.
 
 Ikona obnovení vedle počtu objektů načte z databáze jen vybranou kategorii
 daného schématu. Například u tabulek se aktualizuje jejich seznam a počet.

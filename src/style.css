@@ -635,10 +635,27 @@ strong {
   padding: 0;
   user-select: none;
 }
-.object-name > svg {
+.object-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
   color: var(--theme-ink-6e8b7b, #6e8b7b);
 }
-.object-name > span {
+.object-icon.invalid {
+  color: #ff6262;
+}
+:root[data-theme='light'] .object-icon.invalid {
+  color: #bf151f;
+}
+.object-icon.invalid > svg:first-child {
+  opacity: 0.65;
+}
+.object-cross {
+  position: absolute;
+  stroke-width: 3;
+}
+.object-label {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -660,19 +677,8 @@ strong {
     inset 0 0 0 1px color-mix(in srgb, var(--green) 55%, transparent);
   color: color-mix(in srgb, var(--theme-ink-bdebc8) 70%, black);
 }
-:root[data-theme='light'] .object-item.selected .object-name > span {
+:root[data-theme='light'] .object-item.selected .object-label {
   font-weight: 700;
-}
-.object-status {
-  margin-left: auto;
-  display: grid;
-  text-align: right;
-  line-height: 1.2;
-  font-size: 0.625rem;
-  max-width: 9ch;
-}
-.object-status .warning {
-  color: var(--theme-ink-dfa878);
 }
 .object-arrow {
   width: 30px;

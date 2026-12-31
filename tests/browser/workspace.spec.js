@@ -368,11 +368,14 @@ END;`;
       page.getByRole('button', { name: 'V_CUSTOMERS', exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Triggery 1', exact: true }).click();
-    await expect(page.locator('.object-status span')).toHaveText([
-      'VALID',
-      'INVALID',
-      'DISABLED',
-    ]);
+    const view = page.locator('.object-name[title="APP.V_CUSTOMERS"]');
+    const invalid = page.locator('.object-name[title="APP.TRG_CUSTOMERS"]');
+    await expect(view).toHaveText('V_CUSTOMERS');
+    await expect(view.locator('.object-cross')).toHaveCount(0);
+    await expect(invalid).toHaveText('TRG_CUSTOMERS');
+    const cross = invalid.locator('.object-cross');
+    await expect(cross).toBeVisible();
+    await expect(cross).toHaveCSS('color', 'rgb(255, 98, 98)');
     await page.locator('.explorer-pane').screenshot({
       path: 'test-results/explorer-status.png',
     });
@@ -401,6 +404,7 @@ END;`;
       .first()
       .evaluate((element) => getComputedStyle(element).color);
     await page.locator('.theme-picker select').selectOption('light');
+    await expect(cross).toHaveCSS('color', 'rgb(191, 21, 31)');
     expect(
       await definition
         .locator('.syntax-keyword')

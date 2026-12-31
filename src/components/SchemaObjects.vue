@@ -23,11 +23,6 @@ function open(object) {
 function statusText({ status, activation }) {
   return [status, activation].filter(Boolean).join(' · ');
 }
-function statusClass(status) {
-  if (['INVALID', 'UNUSABLE'].includes(status)) return 'error-text';
-  if (['DISABLED', 'NOT POPULATED'].includes(status)) return 'warning';
-  if (['VALID', 'ENABLED', 'POPULATED'].includes(status)) return 'success';
-}
 const icon = (type) => objectKinds[type]?.icon || 'FileCode2';
 const label = (type) =>
   objectKinds[type] ? t(objectKinds[type].labelKey) : type;
@@ -142,28 +137,22 @@ function toggleGroup(key) {
           @keydown.esc="selection.reset()"
           @keydown.right.prevent="open(object)"
         >
-          <Icon
-            :name="icon(object.type)"
-            :size="13"
-          />
-          <span>{{ object.name }}</span>
-          <small
-            v-if="object.status || object.activation"
-            class="object-status"
+          <span
+            class="object-icon"
+            :class="{ invalid: object.status === 'INVALID' }"
           >
-            <span
-              v-if="object.status"
-              :class="statusClass(object.status)"
-            >
-              {{ object.status }}
-            </span>
-            <span
-              v-if="object.activation"
-              :class="statusClass(object.activation)"
-            >
-              {{ object.activation }}
-            </span>
-          </small>
+            <Icon
+              :name="icon(object.type)"
+              :size="13"
+            />
+            <Icon
+              v-if="object.status === 'INVALID'"
+              class="object-cross"
+              name="X"
+              :size="21"
+            />
+          </span>
+          <span class="object-label">{{ object.name }}</span>
         </button>
         <button
           class="object-arrow"
