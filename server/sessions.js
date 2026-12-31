@@ -77,6 +77,7 @@ export function createSessions({ timeout = 30000 } = {}) {
           error,
           type,
           activity,
+          dbmsOutput,
           transactionActive,
         }) => {
           if (type === 'activity') {
@@ -89,7 +90,10 @@ export function createSessions({ timeout = 30000 } = {}) {
           clearTimeout(pending.timer);
           if (error)
             pending.reject(
-              Object.assign(new Error(error), { transactionActive }),
+              Object.assign(new Error(error), {
+                transactionActive,
+                dbmsOutput,
+              }),
             );
           else pending.resolve(result);
         },

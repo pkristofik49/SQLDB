@@ -14,6 +14,7 @@ import { comparisonBatch } from './comparison.js';
 import { unitTests } from './utplsql.js';
 import { generateDefinition } from './definition-generator.js';
 import { exportKey } from './export-key.js';
+import { withServerOutput } from './dbms-output.js';
 import {
   oracleDefinition,
   createOracleCatalog,
@@ -633,6 +634,10 @@ export async function connectAdapter(profile, password, onActivity) {
   }
   return {
     execute,
+    executeWithOutput: (sql, limit) =>
+      oracleReadOnly(() =>
+        withServerOutput(db, activity, () => execute(sql, limit)),
+      ),
     inTransaction,
     exportKey: (table) =>
       oracleReadOnly(() => exportKey(records, profile.type, table)),

@@ -660,6 +660,25 @@ Režim čtení využívá SQLite read-only otevření a `query_only`, PostgreSQL
 read-only transakce a Oracle SELECT kontrolu s read-only transakcí. Pro skutečné
 omezení oprávnění použijte také databázového uživatele s právem pouze SELECT.
 
+## Oracle Server Output
+
+V SQL editoru Oracle zapněte **Server Output** vedle tlačítek pro potvrzení a
+vrácení transakce. Za logem příkazů se otevře **DBMS Output**. Přepínač si
+pamatuje každé okno zvlášť. Na spojení umožňujícím PL/SQL zkuste spustit pomocí
+`Ctrl+Enter` následující blok.
+
+```sql
+BEGIN
+  DBMS_OUTPUT.PUT_LINE('Ahoj z Oracle');
+END;
+```
+
+SQLDB načítá řádky po dokončení každého příkazu na jeho vlastním spojení. Při
+`F9` se řádky všech příkazů spojí. Další spuštění nahradí předchozí výstup.
+Obsah lze kopírovat a vymazat. Do souboru editoru ani historie se výstup
+neukládá. Zobrazí se nejvýše 20 000 řádků nebo 2 miliony znaků. Režim pouze pro
+čtení stále dovoluje jen SELECT.
+
 ## Spouštění sady příkazů
 
 Při `F9` se hranice příkazů určují podle středníků mimo řetězce, komentáře a

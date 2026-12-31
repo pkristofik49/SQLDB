@@ -21,8 +21,18 @@ export async function connectWorksheets(profile, password, activity) {
 
   return {
     ...main,
-    async execute(sql, limit, id, autoCommit = profile.autoCommit) {
-      if (profile.readOnly || id === undefined) return main.execute(sql, limit);
+    async execute(
+      sql,
+      limit,
+      id,
+      autoCommit = profile.autoCommit,
+      serverOutput,
+    ) {
+      const run = (adapter) =>
+        profile.type === 'oracle' && serverOutput
+          ? adapter.executeWithOutput(sql, limit)
+          : adapter.execute(sql, limit);
+      if (profile.readOnly || id === undefined) return run(main);
       const { adapter, settings } = await getWindow(id);
       try {
         if (
@@ -32,7 +42,7 @@ export async function connectWorksheets(profile, password, activity) {
         )
           throw new Error(translate('cs', 'editor.pendingTransaction'));
         settings.autoCommit = autoCommit;
-        const result = await adapter.execute(sql, limit);
+        const result = await run(adapter);
         return { ...result, transactionActive: adapter.inTransaction() };
       } catch (error) {
         error.transactionActive = adapter.inTransaction();

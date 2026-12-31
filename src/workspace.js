@@ -1,4 +1,5 @@
 import { oracleTnsIdentity } from '../shared/oracle-settings.js';
+import { emptyOutput } from '../shared/dbms-output.js';
 
 export function connectionTarget(profile) {
   return JSON.stringify([
@@ -50,6 +51,8 @@ export function createWorksheet(id, sql, projectId = '') {
     error: '',
     execution: null,
     stopOnError: true,
+    serverOutput: false,
+    dbmsOutput: emptyOutput(),
     autoCommit: null,
     transactionActive: false,
     marks: {},
@@ -73,6 +76,7 @@ export function restoreWorksheets(saved, defaultSql) {
         typeof tab.projectId === 'string' ? tab.projectId.slice(0, 200) : '',
       ),
       stopOnError: tab.stopOnError !== false,
+      serverOutput: tab.databaseType === 'oracle' && tab.serverOutput === true,
       file: tab.file,
       revision: tab.revision,
       pending: tab.pending,
@@ -103,6 +107,7 @@ export function saveWorksheets(tabs) {
         ? { file: tab.file, revision: tab.revision }
         : { sql: tab.sql }),
       stopOnError: tab.stopOnError,
+      serverOutput: tab.serverOutput,
       connectionId: tab.connectionId,
       target: tab.target,
       connectionName: tab.connectionName,

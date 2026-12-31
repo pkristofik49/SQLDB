@@ -1,4 +1,10 @@
 {
+  "editor.serverOutput": "Server Output",
+  "editor.outputHint": "Server Output · Zachytávat DBMS_OUTPUT v tomto SQL okně",
+  "results.dbmsOutput": "DBMS Output",
+  "results.outputEmpty": "Zde se po dokončení příkazu zobrazí řádky z DBMS_OUTPUT.PUT_LINE.",
+  "results.outputLimit": "Zobrazená část výstupu dosáhla limitu 20 000 řádků nebo 2 milionů znaků.",
+  "results.clearOutput": "Vymazat výstup",
   "grid.showNull": "Zobrazovat NULL místo prázdné buňky",
   "grid.showLob": "Zobrazovat náhled BLOB a CLOB",
   "grid.lobLength": "Délka náhledu BLOB/CLOB (znaky)",

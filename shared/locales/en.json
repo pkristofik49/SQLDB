@@ -1,4 +1,10 @@
 {
+  "editor.serverOutput": "Server Output",
+  "editor.outputHint": "Server Output · Capture DBMS_OUTPUT in this worksheet",
+  "results.dbmsOutput": "DBMS Output",
+  "results.outputEmpty": "Messages from DBMS_OUTPUT.PUT_LINE will appear here after the statement finishes.",
+  "results.outputLimit": "Output limited to 20,000 lines or 2 million characters.",
+  "results.clearOutput": "Clear output",
   "grid.showNull": "Display NULL instead of a blank cell",
   "grid.showLob": "Show BLOB and CLOB previews",
   "grid.lobLength": "BLOB/CLOB preview length (characters)",

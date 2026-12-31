@@ -19,6 +19,7 @@ process.once('message', async ({ profile, password }) => {
           process.send({
             id,
             error: error.message,
+            dbmsOutput: error.dbmsOutput,
             transactionActive: error.transactionActive,
           });
         }

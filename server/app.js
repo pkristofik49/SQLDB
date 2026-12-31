@@ -328,7 +328,9 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   });
   async function runQuery(req, res, exportAll = false) {
     const { sql, limit = 1000, worksheetId, autoCommit } = req.body;
+    const { serverOutput } = req.body;
     if (
+      (serverOutput !== undefined && typeof serverOutput !== 'boolean') ||
       (worksheetId !== undefined && !validWorksheet(worksheetId)) ||
       (autoCommit !== undefined &&
         (typeof autoCommit !== 'boolean' || worksheetId === undefined))
@@ -354,6 +356,7 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
             limit,
             worksheetId,
             autoCommit,
+            serverOutput,
           );
       const duration = Math.round((performance.now() - start) * 10) / 10;
       const log = store.log({
@@ -380,6 +383,7 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
         .json({
           error: error.message,
           log,
+          dbmsOutput: error.dbmsOutput,
           transactionActive: error.transactionActive,
         });
     }

@@ -18,6 +18,8 @@ import {
   nextTick,
 } from 'vue';
 import Icon from './components/AppIcon.vue';
+import DbmsOutput from './components/DbmsOutput.vue';
+import { emptyOutput, appendOutput } from '../shared/dbms-output';
 import DatabaseIcon from './components/DatabaseIcon.vue';
 import ConnectionModal from './components/ConnectionModal.vue';
 import ConnectionTree from './components/ConnectionTree.vue';
@@ -900,6 +902,12 @@ async function run(mode = 'selection') {
 }
 const runCurrent = () => run('current');
 const runScript = () => run('script');
+function toggleServerOutput() {
+  const doc = tab.value;
+  doc.serverOutput = !doc.serverOutput;
+  if (doc.serverOutput) doc.resultView = 'output';
+  else if (doc.resultView === 'output') doc.resultView = 'results';
+}
 function changeAutoCommit(event) {
   const input = event.target;
   if (input.checked && tab.value.transactionActive) {
@@ -927,6 +935,8 @@ async function executeStatements(
     id: ++executionId,
     sessionId: state.sessionId,
     autoCommit: autoCommit.value,
+    serverOutput:
+      !control && target.databaseType === 'oracle' && target.serverOutput,
     cancelled: false,
     progress: isScript ? { current: 1, total: statements.length } : null,
   };
@@ -942,6 +952,7 @@ async function executeStatements(
     failures = 0;
   if (!control) {
     for (const { line } of statements) delete target.marks[line];
+    target.dbmsOutput = emptyOutput();
     target.result = null;
     resultView.value = 'results';
   }
@@ -966,10 +977,13 @@ async function executeStatements(
             limit,
             worksheetId: target.id,
             autoCommit: execution.autoCommit,
+            ...(execution.serverOutput ? { serverOutput: true } : {}),
           },
         });
       } catch (e) {
         if (!current()) return;
+        if (execution.serverOutput)
+          appendOutput(target.dbmsOutput, e.dbmsOutput);
         if (e.transactionActive !== undefined)
           target.transactionActive = e.transactionActive;
         if (!control) target.marks[line] = { error: e.message };
@@ -986,6 +1000,8 @@ async function executeStatements(
       }
       if (!current()) return;
       target.transactionActive = !!result.transactionActive;
+      if (execution.serverOutput)
+        appendOutput(target.dbmsOutput, result.dbmsOutput);
       if (control) {
         notify('editor.transactionDone', { sql });
         continue;
@@ -1011,6 +1027,14 @@ async function executeStatements(
     }
   } finally {
     if (target.execution?.id === execution.id) {
+      if (
+        execution.serverOutput &&
+        !target.error &&
+        !target.result?.columns?.length &&
+        (target.dbmsOutput.lines.length || target.dbmsOutput.error) &&
+        target.resultView === 'results'
+      )
+        target.resultView = 'output';
       target.execution = null;
       if (isScript && lastSuccess !== null) target.batchCursor = lastSuccess;
     }
@@ -2358,6 +2382,21 @@ onBeforeUnmount(() => {
                       :size="17"
                     />
                   </button>
+                  <button
+                    v-if="tab.databaseType === 'oracle'"
+                    class="button secondary compact server-output"
+                    :aria-pressed="tab.serverOutput"
+                    :aria-label="t('editor.serverOutput')"
+                    :title="t('editor.outputHint')"
+                    :disabled="busy"
+                    @click="toggleServerOutput"
+                  >
+                    <Icon
+                      name="Terminal"
+                      :size="15"
+                    />
+                    <span>{{ t('editor.serverOutput') }}</span>
+                  </button>
                 </div>
               </div>
               <div class="editor-toolbar-right">
@@ -2456,6 +2495,21 @@ onBeforeUnmount(() => {
                   class="error-indicator"
                 ></span>
               </button>
+              <button
+                v-if="tab.serverOutput"
+                class="output-tab"
+                :class="{ active: resultView === 'output' }"
+                @click="resultView = 'output'"
+              >
+                {{ t('results.dbmsOutput') }}
+                <span v-if="tab.dbmsOutput.lines.length">{{
+                  tab.dbmsOutput.lines.length
+                }}</span>
+                <span
+                  v-if="tab.dbmsOutput.error || tab.dbmsOutput.truncated"
+                  class="error-indicator"
+                ></span>
+              </button>
               <div class="spacer"></div>
               <span
                 v-if="tab.result && !busy && !tab.error"
@@ -2511,6 +2565,13 @@ onBeforeUnmount(() => {
               :load-all="loadExportRows"
               :export-blocked="databaseBusy || exploring"
               :loading="busy || initializing"
+            />
+            <DbmsOutput
+              v-else-if="resultView === 'output'"
+              :output="tab.dbmsOutput"
+              :busy="busy"
+              @clear="tab.dbmsOutput = emptyOutput()"
+              @notify="notify"
             />
             <div
               v-else-if="resultView === 'log'"

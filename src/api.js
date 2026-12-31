@@ -18,6 +18,7 @@ export async function api(path, options = {}) {
     );
     error.status = response.status;
     error.transactionActive = data.transactionActive;
+    error.dbmsOutput = data.dbmsOutput;
     throw error;
   }
   return data;
