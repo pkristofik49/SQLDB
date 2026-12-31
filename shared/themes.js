@@ -1,8 +1,8 @@
 import colors from './theme-colors.json' with { type: 'json' };
 import { fontStyles } from './font-styles.js';
 
-export const colorGroups = colors;
-export const colorFields = Object.assign({}, ...Object.values(colors));
+export const colorGroups = structuredClone(colors);
+export const colorFields = Object.assign({}, ...Object.values(colorGroups));
 export const fonts = {
   uiFont: ['DM Sans', 'Segoe UI', 'Arial', 'Verdana', 'Tahoma', 'system-ui'],
   codeFont: ['IBM Plex Mono', 'Consolas', 'Courier New', 'monospace'],
@@ -27,12 +27,78 @@ export const defaults = {
   codeSize: 14,
   lineHeight: 1.5,
 };
-export const builtins = ['dark', 'light'].map((base) => ({
-  id: base,
-  base,
-  name: null,
-  values: {},
-}));
+function preset(base) {
+  return { id: base, base, name: null, values: {} };
+}
+
+// The original green themes keep their IDs and the first two columns.
+const themeIds = [
+  'dark',
+  'light',
+  'darkBlue',
+  'lightBlue',
+  'darkPlum',
+  'lightPlum',
+];
+export const builtins = themeIds.map(preset);
+export const themeMode = (base) =>
+  base.startsWith('light') ? 'light' : 'dark';
+
+// Keep status, database and diff colors independent of the UI accent.
+for (const [group, fields] of Object.entries(colorGroups)) {
+  for (const [key, pair] of Object.entries(fields)) {
+    const [dark, light] = pair;
+    const fixed =
+      ['differences', 'notices', 'states'].includes(group) ||
+      /^(icon-|mark-|readonly-)/.test(key) ||
+      [
+        '#20332e',
+        '#a9dfbf',
+        '#3a5549',
+        '#1d3043',
+        '#92bdeb',
+        '#354f66',
+        '#95c7a2',
+        '#7fa98a',
+      ].includes(dark);
+    if (key === 'theme-accent-a4e7bd') {
+      pair.push('#85caff', '#165cb6', '#e3adff', '#84389a');
+    } else if (fixed || isWarm(dark)) {
+      pair.push(dark, light, dark, light);
+    } else {
+      for (const tint of [
+        [-0.65, 0.1, 1],
+        [0.55, -0.3, 0.9],
+      ]) {
+        pair.push(tinted(dark, tint), tinted(light, tint));
+      }
+    }
+  }
+}
+
+function channels(hex) {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+}
+
+function isWarm(hex) {
+  const [r, g, b] = channels(hex);
+  return r > g + 4 || (r > b + 15 && g < r + 5);
+}
+
+// Preserve brightness and transparency, with stronger tint on active controls.
+function tinted(hex, tint) {
+  const rgb = channels(hex);
+  const [r, g, b] = rgb;
+  const level = 0.213 * r + 0.715 * g + 0.072 * b;
+  const spread = Math.max(...rgb) - Math.min(...rgb);
+  const strength = Math.min(255 - level, level, 4 + spread * 0.85);
+  const result = tint.map((weight) =>
+    Math.round(level + weight * strength)
+      .toString(16)
+      .padStart(2, '0'),
+  );
+  return '#' + result.join('') + hex.slice(7);
+}
 
 // Each column is one preset. Backgrounds belong to the interface theme.
 export const syntaxFields = {
@@ -45,10 +111,7 @@ export const syntaxFields = {
   'sql-comment': ['#91a69f', '#52695e', '#008000'],
   'sql-operator': ['#e3eaf2', '#222b38', '#ff0000'],
 };
-export const palettes = [
-  ...builtins,
-  { id: 'navigator', base: 'navigator', name: null, values: {} },
-];
+export const palettes = ['dark', 'light', 'navigator'].map(preset);
 export const paletteLabels = {
   dark: 'settings.syntaxDark',
   light: 'settings.syntaxLight',
@@ -81,7 +144,7 @@ export function defaultValue(base, key) {
     );
   if (key.endsWith('-italic'))
     return base !== 'navigator' && key === 'sql-comment-italic';
-  return defaults[key] ?? colorFields[key][base === 'light' ? 1 : 0];
+  return defaults[key] ?? colorFields[key][themeIds.indexOf(base)];
 }
 
 export function validAttribute(key, value) {

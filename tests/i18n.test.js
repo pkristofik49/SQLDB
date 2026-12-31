@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { messages, translate, translateMessage } from '../shared/i18n.js';
 import { objectKinds, buildObjectTree } from '../src/explorer.js';
 import {
+  builtins,
   colorFields,
   colorGroups,
   syntaxFields,
@@ -23,7 +24,7 @@ test('all theme colors are editable, valid and translated', () => {
     assert.ok(messages.en['display.' + key], key);
   }
   for (const [key, values] of Object.entries(colorFields)) {
-    assert.equal(values.length, 2);
+    assert.equal(values.length, builtins.length);
     for (const value of values) assert.ok(validAttribute(key, value), key);
   }
   for (const file of readdirSync('src', { recursive: true })) {

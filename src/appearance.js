@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue';
 import { fontFace } from '../shared/font-styles';
 import {
   builtins,
+  themeMode,
   palettes,
   paletteLabels,
   syntaxFields,
@@ -22,7 +23,6 @@ function library(path, presets, cache, selected, base, name, valid) {
     const previous = JSON.parse(localStorage.getItem(cache));
     if (
       Array.isArray(previous) &&
-      presets.every((p) => previous.some((i) => i.id === p.id)) &&
       previous.every(
         (item) =>
           typeof item.id === 'string' &&
@@ -30,7 +30,10 @@ function library(path, presets, cache, selected, base, name, valid) {
           presets.some((p) => p.base === item.base),
       )
     )
-      list.value = previous;
+      list.value = [
+        ...presets.map((p) => previous.find((i) => i.id === p.id) ?? p),
+        ...previous.filter((i) => i.name !== null),
+      ];
   } catch {}
   const active = computed(
     () =>
@@ -94,7 +97,7 @@ export const syntaxLibrary = library(
   palettes,
   'sqldb-syntax-cache',
   syntaxTheme,
-  computed(() => appearance.value.base),
+  theme,
   paletteName,
   validSyntax,
 );
@@ -149,7 +152,10 @@ function ensureContrast(styles) {
 
 export function themeStyles(item) {
   const { base, values } = item;
-  const styles = { '--sql-scheme': base, ...fontFace(values.uiStyle) };
+  const styles = {
+    '--sql-scheme': themeMode(base),
+    ...fontFace(values.uiStyle),
+  };
   // Keep the original label weights unless the whole UI is bold.
   styles['--ui-bold'] = styles.fontWeight === 700 ? 700 : 'initial';
   for (const key of Object.keys(colorFields)) {
@@ -176,7 +182,7 @@ export function themeStyles(item) {
 watch(
   activeTheme,
   (item) => {
-    theme.value = item.base;
+    theme.value = themeMode(item.base);
     try {
       localStorage.setItem(choice, item.id);
     } catch {}
@@ -188,7 +194,7 @@ watch(
   () => themeStyles(appearance.value),
   (next, previous = {}) => {
     const root = document.documentElement;
-    root.dataset.theme = appearance.value.base;
+    root.dataset.theme = themeMode(appearance.value.base);
     root.toggleAttribute(
       'data-line-highlight',
       !next['--sql-current-line'].match(/^#\w{6}00$/),

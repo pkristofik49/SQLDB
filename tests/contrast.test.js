@@ -5,6 +5,40 @@ import assert from 'node:assert/strict';
 import { composite, readableColor } from '../src/contrast.js';
 import { validSyntax, validAttribute } from '../shared/themes.js';
 
+test('new theme bases preserve old edits, IDs and the sequence', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(`
+      CREATE TABLE display_themes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT,
+        base TEXT NOT NULL CHECK (base IN ('dark','light')),
+        attributes TEXT NOT NULL
+      );
+      INSERT INTO display_themes VALUES
+        (1,NULL,'dark','{"uiSize":17}'), (2,NULL,'light','{}'),
+        (7,'Mine','light','{"codeSize":19}'), (20,'Old','dark','{}');
+      DELETE FROM display_themes WHERE id=20;
+    `);
+    const store = createThemes(db);
+    const list = store.themes();
+    assert.equal(list.length, 7);
+    assert.equal(list[0].values.uiSize, 17);
+    assert.deepEqual(list.at(-1), {
+      id: '7',
+      name: 'Mine',
+      base: 'light',
+      values: { codeSize: 19 },
+    });
+    const copy = { name: 'Evening', base: 'darkPlum', values: {} };
+    const result = store.saveTheme(copy);
+    assert.ok(Number(result.id) > 20);
+    assert.deepEqual(createThemes(db).themes(), result.themes);
+    assert.equal(store.deleteTheme(result.id).id, 'darkPlum');
+  } finally {
+    db.close();
+  }
+});
+
 test('existing token overrides move into separate palettes only once', () => {
   const db = new DatabaseSync(':memory:');
   try {
@@ -27,7 +61,7 @@ test('existing token overrides move into separate palettes only once', () => {
       for (const p of [palettes[0], palettes[3]])
         assert.deepEqual(p.values, { 'sql-type': '#223344' });
       const list = themes.themes();
-      for (const p of [list[0], list[2]])
+      for (const p of [list[0], list.find((item) => item.name === 'Night')])
         assert.deepEqual(p.values, { 'sql-background': '#121212' });
     }
   } finally {

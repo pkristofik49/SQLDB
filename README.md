@@ -477,14 +477,15 @@ V části **SQL editor** můžete vypnout **Zobrazovat čísla řádků** pro v�
 záložky. Výchozí stav je zapnuto. Barevné značky výsledků příkazů zůstanou
 viditelné i při skrytém číslování.
 
-V části **Zobrazení** vyberte světlý, tmavý nebo vlastní motiv. Tlačítkem **Nová
-varianta** získáte pojmenovatelnou kopii aktuálního náhledu. Můžete upravit
-barvy, písma, velikosti a řádkování SQL. Hledání prochází všechny skupiny. Barvy
-lze zadat i jako `#RRGGBB` nebo `#RRGGBBAA` s průhledností. Šipka u hodnoty
-obnoví její výchozí stav. **Obnovit výchozí** vrátí všechny vlastnosti podle
-světlého či tmavého základu. Změny potvrďte volbou **Uložit a použít**. Server
-zapisuje motivy do tabulky `display_themes` ve stejné SQLite databázi. Vestavěné
-motivy lze upravit, smazat lze jen vlastní varianty.
+V části **Zobrazení** vyberte zelený, modrý nebo švestkový motiv ve světlé či
+tmavé variantě nebo vlastní motiv. Tlačítkem **Nová varianta** získáte
+pojmenovatelnou kopii aktuálního náhledu. Můžete upravit barvy, písma, velikosti
+a řádkování SQL. Hledání prochází všechny skupiny. Barvy lze zadat i jako
+`#RRGGBB` nebo `#RRGGBBAA` s průhledností. Šipka u hodnoty obnoví její výchozí
+stav. **Obnovit výchozí** vrátí všechny vlastnosti podle zvoleného základního
+motivu. Změny potvrďte volbou **Uložit a použít**. Server zapisuje motivy do
+tabulky `display_themes` ve stejné SQLite databázi. Vestavěné motivy lze
+upravit, smazat lze jen vlastní varianty.
 
 V nabídce **Zobrazení → Písmo a řádkování** se řez písma rozhraní a kódu SQL
 volí samostatně. Můžete vybrat normální nebo tučné písmo, kurzívu či tučnou

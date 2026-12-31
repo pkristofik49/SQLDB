@@ -213,7 +213,7 @@ test('themes persist and only accept supported attributes', async () => {
   const original = await list();
   assert.deepEqual(
     original.map((i) => i.id),
-    ['dark', 'light'],
+    ['dark', 'light', 'darkBlue', 'lightBlue', 'darkPlum', 'lightPlum'],
   );
   const values = {
     codeSize: 18,
@@ -225,7 +225,9 @@ test('themes persist and only accept supported attributes', async () => {
   const input = { name: 'Ocean', base: 'light', values };
   for (const bad of [
     { name: ' ' },
-    { name: 'Light mode' },
+    { name: 'Light green theme' },
+    { name: 'Dark blue theme' },
+    { name: 'Světlý švestkový motiv' },
     { base: 'unknown' },
     { values: { codeSize: -1 } },
     { values: { 'sql-background': 'url(foo)' } },
@@ -249,7 +251,12 @@ test('themes persist and only accept supported attributes', async () => {
   assert.equal((await request(url + '/light', 'PUT', light)).status, 200);
   const second = createStore(directory);
   try {
-    assert.deepEqual(second.themes(), [original[0], light, { ...input, id }]);
+    assert.deepEqual(second.themes(), [
+      original[0],
+      light,
+      ...original.slice(2),
+      { ...input, id },
+    ]);
   } finally {
     second.close();
   }

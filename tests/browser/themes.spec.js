@@ -10,6 +10,40 @@ async function open(page) {
   return dialog;
 }
 
+test('six built-in themes keep their mode and independent SQL palette', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('.result-table tbody tr').first()).toBeVisible();
+  const picker = page.locator('.theme-picker select');
+  const syntax = page.locator('.syntax-control select');
+  await syntax.selectOption('navigator');
+  await page.locator('.language-control select').selectOption('en');
+  const accents = new Set();
+  for (const color of ['green', 'blue', 'plum']) {
+    for (const mode of ['Dark', 'Light']) {
+      await picker.selectOption({ label: mode + ' ' + color + ' theme' });
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-theme',
+        mode.toLowerCase(),
+      );
+      await expect(syntax).toHaveValue('navigator');
+      accents.add(
+        await page.evaluate(() =>
+          getComputedStyle(document.documentElement).getPropertyValue(
+            '--theme-accent-a4e7bd',
+          ),
+        ),
+      );
+      await page.screenshot({ path: 'test-results/' + mode + color + '.png' });
+    }
+  }
+  expect(accents.size).toBe(6);
+  await page.reload();
+  await expect(picker).toHaveValue('lightPlum');
+  await expect(syntax).toHaveValue('navigator');
+});
+
 test('custom theme, syntax, fonts, reload, rename and delete', async ({
   page,
 }) => {

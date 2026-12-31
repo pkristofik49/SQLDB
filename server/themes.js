@@ -16,14 +16,16 @@ export function createThemes(db, syntax = false) {
   const presets = syntax ? palettes : builtins;
   const valid = syntax ? validSyntax : validAttribute;
   const allowed = presets.map((p) => "'" + p.base + "'").join(',');
-  db.exec(`
+  const schema = `
     CREATE TABLE IF NOT EXISTS ${table} (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT,
       base TEXT NOT NULL CHECK (base IN (${allowed})),
       attributes TEXT NOT NULL
     );
-  `);
+  `;
+  if (!syntax) upgradeThemes(db, schema);
+  db.exec(schema);
   const seed = db.prepare(
     `INSERT INTO ${table} (base, attributes) VALUES (?, ?)`,
   );
@@ -34,7 +36,9 @@ export function createThemes(db, syntax = false) {
     if (!exists.get(base)) seed.run(base, '{}');
   }
   if (syntax) separateSyntax(db);
-  const read = db.prepare(`SELECT * FROM ${table} ORDER BY id`);
+  const read = db.prepare(
+    `SELECT * FROM ${table} ORDER BY name IS NOT NULL, id`,
+  );
   function themes() {
     return read.all().map(({ id, name, base, attributes }) => ({
       id: name === null ? base : String(id),
@@ -111,6 +115,32 @@ export function createThemes(db, syntax = false) {
       return { id: row.base, themes: themes() };
     },
   };
+}
+
+// SQLite cannot extend the original CHECK constraint in place.
+function upgradeThemes(db, schema) {
+  const current = db
+    .prepare("SELECT sql FROM sqlite_schema WHERE name='display_themes'")
+    .get();
+  if (!current || builtins.every((p) => current.sql.includes(`'${p.id}'`)))
+    return;
+  db.exec('SAVEPOINT extend_themes');
+  try {
+    db.exec(`
+      ALTER TABLE display_themes RENAME TO previous_themes;
+      ${schema}
+      INSERT INTO display_themes (id, name, base, attributes)
+        SELECT id, name, base, attributes FROM previous_themes;
+      UPDATE sqlite_sequence SET seq = MAX(seq, COALESCE(
+        (SELECT seq FROM sqlite_sequence WHERE name='previous_themes'), 0
+      )) WHERE name='display_themes';
+      DROP TABLE previous_themes;
+      RELEASE extend_themes;
+    `);
+  } catch (error) {
+    db.exec('ROLLBACK TO extend_themes; RELEASE extend_themes');
+    throw error;
+  }
 }
 
 // Keep edits made before syntax palettes were independent. An existing
