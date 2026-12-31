@@ -104,25 +104,27 @@ watch(
   (offset) => moveToBatchCursor(offset, true),
   { flush: 'post' },
 );
-function duplicate() {
+function insertOutputLine() {
   const field = input.value;
-  const { value, selectionStart: start, selectionEnd: end } = field;
-  const direction = field.selectionDirection;
-  let at = end;
-  let copy = value.slice(start, end);
-  if (start === end) {
-    const lineStart = value.slice(0, start).lastIndexOf('\n') + 1;
-    const lineEnd = value.indexOf('\n', start);
-    at = lineEnd < 0 ? value.length : lineEnd;
-    copy = '\n' + value.slice(lineStart, at);
-  }
+  const { value, selectionStart, selectionEnd, selectionDirection } = field;
+  const caret =
+    selectionDirection === 'backward' ? selectionStart : selectionEnd;
+  const start = value.slice(0, caret).lastIndexOf('\n') + 1;
+  const newline = value.indexOf('\n', caret);
+  const at = newline < 0 ? value.length : newline;
+  const line = value.slice(start, at);
+  const indent = line.match(/^[ \t]*/)[0];
+  const prefix = line.trim() ? '\n' + indent : '';
+  const statement = "DBMS_OUTPUT.PUT_LINE('');";
+  const text = prefix + statement;
   field.setSelectionRange(at, at);
   // Native insertion keeps the edit in the textarea's undo history.
-  if (!document.execCommand?.('insertText', false, copy)) {
-    field.setRangeText(copy, at, at, 'end');
+  if (!document.execCommand?.('insertText', false, text)) {
+    field.setRangeText(text, at, at, 'end');
     emit('update:modelValue', field.value);
   }
-  field.setSelectionRange(start + copy.length, end + copy.length, direction);
+  const inside = at + text.indexOf("'") + 1;
+  field.setSelectionRange(inside, inside);
   cursor();
 }
 function keydown(event) {
@@ -135,7 +137,8 @@ function keydown(event) {
   ) {
     event.preventDefault();
     event.stopPropagation();
-    if (!props.disabled && !event.repeat && !event.isComposing) duplicate();
+    if (!props.disabled && !event.repeat && !event.isComposing)
+      insertOutputLine();
     return;
   }
   const action =

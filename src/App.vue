@@ -2933,7 +2933,7 @@ onBeforeUnmount(() => {
         <p>{{ t('help.start') }}</p>
         <h3>{{ t('help.sqlTitle') }}</h3>
         <p><kbd>Ctrl + Enter</kbd> {{ t('help.sql') }}</p>
-        <p><kbd>Ctrl + D</kbd> {{ t('help.duplicate') }}</p>
+        <p><kbd>Ctrl + D</kbd> {{ t('help.outputLine') }}</p>
         <p><kbd>F8</kbd> {{ t('help.f8') }} <kbd>F9</kbd> {{ t('help.f9') }}</p>
         <h3>{{ t('help.installTitle') }}</h3>
         <p>

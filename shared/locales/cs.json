@@ -984,7 +984,7 @@
   "help.startTitle": "Začněte s databází",
   "help.start": "Připojte ukázkový e-shop nebo přidejte vlastní databázi Oracle, PostgreSQL či SQLite. Pro SQLite můžete vytvořit i nový soubor. Kliknutím na objekt otevřete strukturu a definici. Tlačítkem Zobrazit data vytvoříte dotaz.",
   "help.sqlTitle": "Pište a spouštějte SQL",
-  "help.duplicate": "zduplikuje označený text nebo celý aktuální řádek.",
+  "help.outputLine": "vloží DBMS_OUTPUT.PUT_LINE(''); a umístí kurzor mezi apostrofy.",
   "help.sql": "spustí označený text nebo celý editor. Jeden příkaz na spuštění, včetně celého PL/SQL bloku. Rozepsané dotazy se ukládají do tohoto prohlížeče.",
   "help.installTitle": "Instalace na plochu",
   "help.install": "V Chrome nebo Edge použijte ikonu instalace v adresním řádku, případně nabídku prohlížeče → Instalovat SQLDB. Na iOS použijte Sdílet → Přidat na plochu. Produkční sestavení spustíte přes",
