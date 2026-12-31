@@ -131,7 +131,9 @@ export function createSessions({ timeout = 30000 } = {}) {
       session.lastUsed = Date.now();
       const messageId = randomUUID();
       const duration =
-        cleanup || (method === 'utplsql' && args[0]?.action === 'run')
+        cleanup ||
+        method === 'objectAction' ||
+        (method === 'utplsql' && args[0]?.action === 'run')
           ? testTimeout + 30000
           : timeout;
       const result = wait(session, messageId, duration);

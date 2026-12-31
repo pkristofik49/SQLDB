@@ -246,6 +246,9 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     res.json(await sessions.call(req.params.id, 'objects', schema, type));
   });
   registerActivityHistory(app, sessions);
+  app.post('/api/sessions/:id/object-action', async (req, res) => {
+    res.json(await sessions.call(req.params.id, 'objectAction', req.body));
+  });
   app.post('/api/sessions/:id/monitor', async (req, res) =>
     res.json(await sessions.call(req.params.id, 'monitor', req.body ?? {})),
   );

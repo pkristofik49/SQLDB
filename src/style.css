@@ -661,13 +661,6 @@ strong {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.object-label small {
-  display: block;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding-bottom: 3px;
-}
 .object-properties {
   display: grid;
   grid-template-columns: min(40%, 12rem) minmax(0, 1fr);

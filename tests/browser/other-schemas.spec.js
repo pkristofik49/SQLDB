@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 
-async function mockOracle(page, schemas) {
+async function mockOracle(page, schemas, readOnly = true) {
   const profile = {
     id: 'schema-browser-test',
     name: 'Schema browser test',
@@ -9,7 +9,7 @@ async function mockOracle(page, schemas) {
     port: 1521,
     database: 'service',
     username: 'APP',
-    readOnly: true,
+    readOnly,
   };
   const base = '**/api/sessions/schema-browser-session';
   await page.route('**/api/connections', async (route) => {
@@ -31,6 +31,89 @@ async function mockOracle(page, schemas) {
     },
   };
 }
+
+test('joined packages, selection, compile and confirmed drop', async ({
+  page,
+}) => {
+  const { base, select } = await mockOracle(
+    page,
+    (r) => r.fulfill({ json: [] }),
+    false,
+  );
+  const spec = { schema: 'APP', type: 'PACKAGE', name: 'PKG' };
+  const body = { ...spec, type: 'PACKAGE BODY', status: 'INVALID' };
+  let objects = [spec, body, { ...spec, name: 'SECOND' }];
+  const calls = [];
+  await page.route(base + '/objects**', (r) => r.fulfill({ json: objects }));
+  await page.route(base + '/details', (r) =>
+    r.fulfill({
+      json: { definition: r.request().postDataJSON().type },
+    }),
+  );
+  await page.route(base + '/object-action', (r) => {
+    const data = r.request().postDataJSON();
+    calls.push(data);
+    if (data.action === 'drop') objects = [];
+    return r.fulfill({
+      json: {
+        backup: data.action === 'drop' ? 'backup/test.sql' : undefined,
+        results: data.objects.map((object) => ({ object })),
+      },
+    });
+  });
+  await page.route('**/api/settings/separatePackages', (r) =>
+    r.fulfill({ json: { separatePackages: false } }),
+  );
+  await select();
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await button('Připojit').click();
+  await expect(button('Těla balíčků 1')).toBeVisible();
+  await page
+    .locator('.activity-bottom')
+    .getByRole('button', {
+      name: 'Nastavení',
+      exact: true,
+    })
+    .click();
+  await button('DB Explorer').click();
+  const toggle = page.getByRole('switch', { name: /Zobrazovat specifikace/ });
+  await toggle.click();
+  await expect(toggle).toBeEnabled();
+  await expect(toggle).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(button('Těla balíčků 1')).toHaveCount(0);
+  await button('Balíčky 2').click();
+  await expect(button('PKG').locator('.invalid')).toBeVisible();
+  await button('Otevřít tělo balíčku PKG').click();
+  await expect(page.locator('.definition-view pre')).toHaveText('PACKAGE BODY');
+  await button('PKG').click();
+  await button('SECOND').click({ modifiers: ['Control'] });
+  const actions = page.locator('.explorer-actions button');
+  await page.locator('.explorer-pane').screenshot({
+    path: 'test-results/package-actions.png',
+  });
+  await actions.first().click();
+  const dialog = page.locator('.object-action');
+  await dialog.screenshot({ path: 'test-results/compile-dialog.png' });
+  await dialog.getByRole('button', { name: /Kompilovat/ }).click();
+  await expect(dialog.locator('li')).toHaveText([
+    /APP.PKG.*✓/,
+    /APP.SECOND.*✓/,
+  ]);
+  expect(calls[0].separatePackages).toBe(false);
+  await page.keyboard.press('Escape');
+  await actions.last().click();
+  await dialog.screenshot({ path: 'test-results/drop-dialog.png' });
+  await dialog.getByText('Zrušit').click();
+  expect(calls).toHaveLength(1);
+  await actions.last().click();
+  await dialog.getByText('Zálohovat DDL a odstranit').click();
+  await expect(dialog).toContainText('backup/test.sql');
+  expect(calls[1].confirmed).toBe(true);
+  expect(calls[1].objects).toEqual([spec, { ...spec, name: 'SECOND' }]);
+  await page.keyboard.press('Escape');
+  await expect(button('PKG')).toHaveCount(0);
+});
 
 test('Oracle links, public synonyms and dropped versions', async ({ page }) => {
   const { base, select } = await mockOracle(page, (route) =>
@@ -72,13 +155,15 @@ test('Oracle links, public synonyms and dropped versions', async ({ page }) => {
   const search = page.locator('.explorer-search input');
   await search.fill('ORDERS');
   await button('ALIAS').dblclick();
+  await expect(button('ALIAS')).toHaveText('ALIAS');
+  await expect(page.locator('.explorer-actions button').last()).toBeDisabled();
   await expect(page.locator('.definition-view pre')).toContainText('ORDERS');
   await search.clear();
   await button('Koš 2').click();
   for (const id of [2, 1]) {
-    await button('OLD')
-      .filter({ hasText: '2026-01-0' + id })
-      .dblclick();
+    const row = page.locator(`.object-name[title^="APP.BIN$${id} "]`);
+    await expect(row).toHaveText('OLD');
+    await row.dblclick();
     await expect(properties).toContainText('BIN$' + id);
   }
 });

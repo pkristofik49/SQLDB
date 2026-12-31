@@ -27,6 +27,7 @@ import DatabaseIcon from './components/DatabaseIcon.vue';
 import ConnectionModal from './components/ConnectionModal.vue';
 import ConnectionTree from './components/ConnectionTree.vue';
 import ExplorerSchemas from './components/ExplorerSchemas.vue';
+import ExplorerActions from './components/ExplorerActions.vue';
 import { copyExplorerSelection } from './explorer-selection';
 import ProxyModal from './components/ProxyModal.vue';
 import DatabaseGroupModal from './components/DatabaseGroupModal.vue';
@@ -315,6 +316,7 @@ const explorerDatabase = computed(
     explorerOptions.value[0],
 );
 const explorerStates = computed(() => explorerDatabase.value?.states ?? []);
+const explorerTree = ref(null);
 const explorerBusy = computed(() =>
   explorerStates.value.some((state) => isQueryBusy(state.profile.id)),
 );
@@ -334,6 +336,10 @@ watch(
 );
 function refreshExplorer() {
   for (const state of explorerStates.value) refreshObjects(state.profile.id);
+}
+function refreshAfterAction() {
+  for (const state of explorerStates.value)
+    refreshObjects(state.profile.id, true);
 }
 function explorerBlocked(state) {
   return !!connecting.value || isQueryBusy(state.profile.id);
@@ -765,7 +771,7 @@ async function disconnectDatabase(database) {
     count: failed.length || ids.length,
   });
 }
-async function refreshObjects(id = active.value?.id) {
+async function refreshObjects(id = active.value?.id, keepBranches = false) {
   if (typeof id !== 'string') id = active.value?.id;
   const state = databases.value.get(id),
     session = state?.sessionId;
@@ -778,7 +784,12 @@ async function refreshObjects(id = active.value?.id) {
     return;
   state.exploring = true;
   state.catalogError = '';
-  state.otherSchemas = createSchemaBrowser();
+  if (keepBranches) {
+    for (const entry of Object.values(state.otherSchemas.entries)) {
+      entry.objects = null;
+      entry.error = '';
+    }
+  } else state.otherSchemas = createSchemaBrowser();
   try {
     const previousGroups = new Set(
       buildObjectTree(state.objects, {
@@ -1649,8 +1660,19 @@ onBeforeUnmount(() => {
                 :aria-label="t('explorer.search')"
               /><kbd>⌕</kbd></label
             >
+            <ExplorerActions
+              v-if="explorerDatabase?.type === 'oracle'"
+              :key="explorerDatabase.id"
+              :tree="explorerTree"
+              :states="explorerStates"
+              :blocked="explorerBlocked"
+              :separate-packages="settings?.separatePackages ?? true"
+              @refresh="refreshAfterAction"
+              @error="schemaError"
+            />
             <div
-              :key="explorerDatabase?.id"
+              ref="explorerTree"
+              :key="'tree-' + explorerDatabase?.id"
               class="database-tree"
               @keydown="copyExplorerSelection($event, notify)"
               @copy="copyExplorerSelection($event, notify)"
@@ -1658,6 +1680,7 @@ onBeforeUnmount(() => {
               <ExplorerSchemas
                 v-if="explorerDatabase"
                 :states="explorerStates"
+                :separate-packages="settings?.separatePackages ?? true"
                 :database-type="explorerDatabase.type"
                 :search="objectSearch"
                 :selected="

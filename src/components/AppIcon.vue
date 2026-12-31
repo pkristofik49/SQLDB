@@ -1,5 +1,6 @@
 <script setup>
 import {
+  Hammer,
   ChevronsDownUp,
   ChevronsUpDown,
   FlaskConical,
@@ -68,6 +69,7 @@ import {
 } from '@lucide/vue';
 defineProps({ name: String, size: { type: Number, default: 18 } });
 const icons = {
+  Hammer,
   ChevronsDownUp,
   ChevronsUpDown,
   FlaskConical,

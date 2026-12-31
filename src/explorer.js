@@ -107,13 +107,33 @@ const defaultOracleTypes = [
 
 export function buildObjectTree(
   objects,
-  { databaseType = '', search = '', locale = 'cs', emptyGroups = [] } = {},
+  {
+    databaseType = '',
+    search = '',
+    locale = 'cs',
+    emptyGroups = [],
+    separatePackages = true,
+  } = {},
 ) {
   const term = search.trim().toLocaleLowerCase(locale);
   const matches = (text) =>
     !term || text.toLocaleLowerCase(locale).includes(term);
   const schemas = new Map();
+  const joined = databaseType === 'oracle' && !separatePackages;
+  const packages = new Map();
+  const pairs = new Map();
+  const packageKey = (o) => o.schema + '\0' + o.name;
+  if (joined) {
+    for (const item of objects)
+      if (item.type === 'PACKAGE') packages.set(packageKey(item), item);
+    for (const item of objects) {
+      if (item.type !== 'PACKAGE BODY') continue;
+      const spec = packages.get(packageKey(item));
+      if (spec) pairs.set(spec, item);
+    }
+  }
   const group = (schema, type) => {
+    if (joined && type === 'PACKAGE BODY') type = 'PACKAGE';
     if (!schemas.has(schema)) schemas.set(schema, new Map());
     if (!schemas.get(schema).has(type)) schemas.get(schema).set(type, []);
     return schemas.get(schema).get(type);
@@ -142,6 +162,14 @@ export function buildObjectTree(
   }
   for (const object of objects) {
     if (
+      joined &&
+      object.type === 'PACKAGE BODY' &&
+      packages.has(packageKey(object))
+    )
+      continue;
+    if (
+      (pairs.has(object) &&
+        matches(`PACKAGE BODY ${translate(locale, 'objects.package_body')}`)) ||
       matches(
         '' +
           object.schema +
@@ -171,6 +199,7 @@ export function buildObjectTree(
       .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
       .map(([type, items]) => ({
         type,
+        ...(joined && type === 'PACKAGE' ? { pairs } : {}),
         items: items.sort(
           (a, b) =>
             (a.label ?? a.name).localeCompare(b.label ?? b.name, locale) ||

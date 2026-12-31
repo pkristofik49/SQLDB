@@ -11,13 +11,25 @@ import { t, locale, messageText } from '../preferences';
 const props = defineProps({
   states: Array,
   databaseType: String,
+  separatePackages: Boolean,
   search: String,
   selected: Object,
   blocked: Function,
 });
 const emit = defineEmits(['select', 'retry', 'error']);
 const selection = createExplorerSelection();
-watch(() => props.selected, selection.reset, { immediate: true });
+watch(
+  () => [props.selected, props.separatePackages],
+  () => {
+    const item = props.selected;
+    selection.reset(
+      !props.separatePackages && item?.type === 'PACKAGE BODY'
+        ? { ...item, type: 'PACKAGE' }
+        : item,
+    );
+  },
+  { immediate: true },
+);
 const errors = computed(() => props.states.filter((s) => s.catalogError));
 const loading = computed(() =>
   props.states.some((s) => !s.loaded && !s.catalogError),
@@ -29,6 +41,7 @@ const tree = computed(() =>
   buildObjectTree(catalog.value.objects, {
     emptyGroups: catalog.value.emptyGroups,
     databaseType: props.databaseType,
+    separatePackages: props.separatePackages,
     search: props.search,
     locale: locale.value,
   }).map((schema) => ({
@@ -91,6 +104,7 @@ function toggleSchema(schema) {
     <SlideBranch :open="expanded(schema)">
       <SchemaObjects
         :schema="schema"
+        :separate-packages="separatePackages"
         :closed-groups="schema.accounts[0].closedGroups"
         :accounts="schema.accounts"
         :sources="catalog.sources"
@@ -112,6 +126,7 @@ function toggleSchema(schema) {
     :states="states"
     :excluded="catalog.schemas"
     :database-type="databaseType"
+    :separate-packages="separatePackages"
     :search="search"
     :selection="selection"
     :blocked="blocked"

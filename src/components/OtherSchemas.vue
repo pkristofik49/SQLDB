@@ -10,6 +10,7 @@ const props = defineProps({
   states: Array,
   excluded: Map,
   databaseType: String,
+  separatePackages: Boolean,
   search: String,
   selection: Object,
   blocked: Function,
@@ -72,7 +73,8 @@ function loadObjects(state, name, entry) {
   const path = `objects?schema=${encodeURIComponent(name)}`;
   load(state, entry, path, (objects) => {
     entry.objects = objects;
-    if (props.databaseType !== 'oracle') return;
+    if (props.databaseType !== 'oracle' || entry.initialized) return;
+    entry.initialized = true;
     for (const schema of buildObjectTree(objects, { databaseType: 'oracle' }))
       for (const group of schema.groups)
         entry.closedGroups.add(`${name}:${group.type}`);
@@ -118,6 +120,7 @@ function schemaBranch(name, states) {
   const tree = buildObjectTree(catalog.objects, {
     emptyGroups: catalog.emptyGroups,
     databaseType: props.databaseType,
+    separatePackages: props.separatePackages,
     search: props.search,
     locale: locale.value,
   });
@@ -229,6 +232,7 @@ const branches = computed(() =>
             :sources="branch.sources"
             :closed-groups="branch.closedGroups"
             :selection="selection"
+            :separate-packages="separatePackages"
             :blocked="blocked"
             @error="(error, session) => emit('error', error, session)"
             @select="(object, state) => emit('select', object, state)"

@@ -316,6 +316,7 @@ test('SQLite settings persist and validate individual switches', async () => {
     grid: null,
     example: false,
     showLineNumbers: true,
+    separatePackages: true,
     autoConnectOnRun: false,
   };
   assert.deepEqual((await request(path)).data, initial);
@@ -330,6 +331,7 @@ test('SQLite settings persist and validate individual switches', async () => {
   for (const paddingX of [true, -1, 1000, 1.5, '1px'])
     assert.equal((await put('grid', { ...grid, paddingX })).status, 400);
   assert.equal((await put('showLineNumbers', false)).status, 200);
+  assert.equal((await put('separatePackages', false)).status, 200);
   assert.equal((await put('example', true)).status, 200);
   assert.equal((await put('autoConnectOnRun', true)).status, 200);
   for (const value of ['false', null, 0, {}, undefined])
@@ -341,6 +343,7 @@ test('SQLite settings persist and validate individual switches', async () => {
     grid,
     example: true,
     showLineNumbers: false,
+    separatePackages: false,
     autoConnectOnRun: true,
   };
   assert.deepEqual((await request(path)).data, saved);

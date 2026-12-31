@@ -6,6 +6,7 @@ import { objectKinds, replaceObjectGroup } from '../explorer';
 import { t, messageText } from '../preferences';
 const props = defineProps({
   schema: Object,
+  separatePackages: Boolean,
   accounts: Array,
   other: Boolean,
   closedGroups: Set,
@@ -14,6 +15,8 @@ const props = defineProps({
   blocked: Function,
 });
 const emit = defineEmits(['select', 'error']);
+const invalid = (group, item) =>
+  item.status === 'INVALID' || group.pairs?.get(item)?.status === 'INVALID';
 function open(object) {
   const state = props.sources.get(object);
   if (props.blocked(state)) return;
@@ -42,7 +45,10 @@ const refreshing = (type) =>
 async function refresh(type) {
   if (busy.value) return;
   const schema = props.schema.name;
-  const query = new URLSearchParams({ schema, type });
+  const types =
+    !props.separatePackages && type === 'PACKAGE'
+      ? ['PACKAGE', 'PACKAGE BODY']
+      : [type];
   errors.value.delete(type);
   await Promise.all(
     props.accounts.map(async (state) => {
@@ -51,9 +57,15 @@ async function refresh(type) {
       if (!session || !target) return;
       state.refreshingGroup = `${schema}\0${type}`;
       try {
-        const rows = await state.request(`objects?${query}`);
-        if (state.sessionId === session)
-          replaceObjectGroup(target, schema, type, rows);
+        const results = [];
+        for (const kind of types) {
+          const query = new URLSearchParams({ schema, type: kind });
+          results.push(await state.request(`objects?${query}`));
+          if (state.sessionId !== session) return;
+        }
+        types.forEach((kind, i) =>
+          replaceObjectGroup(target, schema, kind, results[i]),
+        );
       } catch (error) {
         if (state.sessionId !== session) return;
         if (error.status === 410) emit('error', error, session);
@@ -132,6 +144,7 @@ function toggleGroup(key) {
           :title="objectTitle(object)"
           :aria-label="displayName(object)"
           :data-object-key="selection.key(object)"
+          :data-account="sources.get(object).profile.id"
           :aria-pressed="selection.has(object)"
           :aria-description="statusText(object) || undefined"
           :disabled="blocked(sources.get(object))"
@@ -144,23 +157,33 @@ function toggleGroup(key) {
         >
           <span
             class="object-icon"
-            :class="{ invalid: object.status === 'INVALID' }"
+            :class="{ invalid: invalid(group, object) }"
           >
             <Icon
               :name="icon(object.type)"
               :size="13"
             />
             <Icon
-              v-if="object.status === 'INVALID'"
+              v-if="invalid(group, object)"
               class="object-cross"
               name="X"
               :size="21"
             />
           </span>
-          <span class="object-label">
-            {{ displayName(object) }}
-            <small v-if="object.hint">{{ object.hint }}</small>
-          </span>
+          <span class="object-label">{{ displayName(object) }}</span>
+        </button>
+        <button
+          v-if="group.pairs?.has(object)"
+          class="icon-button"
+          :title="t('explorer.body', { name: object.name })"
+          :aria-label="t('explorer.body', { name: object.name })"
+          :disabled="blocked(sources.get(group.pairs.get(object)))"
+          @click="open(group.pairs.get(object))"
+        >
+          <Icon
+            name="Code2"
+            :size="14"
+          />
         </button>
         <button
           class="object-arrow"

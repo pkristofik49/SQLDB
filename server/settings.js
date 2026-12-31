@@ -5,6 +5,7 @@ import { checkWorksheetDirectory } from './worksheet-files.js';
 const defaults = {
   example: false,
   showLineNumbers: true,
+  separatePackages: true,
   autoConnectOnRun: false,
   worksheetDirectory: '',
   grid: null,

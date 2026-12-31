@@ -38,6 +38,17 @@ const sections = [
     ],
   },
   { title: 'grid.title', icon: 'Table2' },
+  {
+    title: 'settings.explorer',
+    icon: 'Database',
+    options: [
+      {
+        key: 'separatePackages',
+        label: 'settings.separatePackages',
+        help: 'settings.packageHelp',
+      },
+    ],
+  },
 ];
 const dialog = ref(null);
 const picking = ref(false);

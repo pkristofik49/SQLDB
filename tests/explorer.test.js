@@ -14,6 +14,25 @@ import {
 
 const table = { schema: 'APP', name: 'CUSTOMERS', type: 'TABLE' };
 
+test('joined packages preserve schema, source and body search', () => {
+  const spec = { ...table, type: 'PACKAGE' };
+  const body = { ...spec, type: 'PACKAGE BODY' };
+  const other = { ...spec, schema: 'OTHER' };
+  const objects = [body, spec, other];
+  const options = { databaseType: 'oracle', separatePackages: false };
+  const [app, foreign] = buildObjectTree(objects, options);
+  const find = (branch) => branch.groups.find((g) => g.type === 'PACKAGE');
+  assert.deepEqual(find(app).items, [spec]);
+  assert.equal(find(app).pairs.get(spec), body);
+  assert.equal(find(foreign).pairs.has(other), false);
+  assert.ok(!app.groups.some((g) => g.type === 'PACKAGE BODY'));
+  const [match] = buildObjectTree(objects, {
+    ...options,
+    search: 'package body',
+  });
+  assert.equal(find(match).pairs.get(spec), body);
+});
+
 test('merged schemas keep distinct objects and live source sessions', () => {
   const secondCopy = { ...table };
   const other = { ...table, schema: 'SALES' };

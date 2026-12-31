@@ -13,6 +13,7 @@ import {
 import { createQueryObserver } from './query-activity.js';
 import { oracleStructure, postgresStructure } from './object-metadata.js';
 import { tableTriggers, tableIndexes } from './table-objects.js';
+import { runObjectAction } from './object-actions.js';
 import { browseSessions } from './session-browser.js';
 import { comparisonBatch } from './comparison.js';
 import { unitTests } from './utplsql.js';
@@ -683,6 +684,20 @@ export async function connectAdapter(profile, password, onActivity) {
         browseSessions(profile, request, records, db.oracleServerVersion),
       ),
     objects: (schema, type) => oracleReadOnly(() => objects(schema, type)),
+    objectAction: (request) =>
+      runObjectAction(
+        {
+          profile,
+          records,
+          execute,
+          inTransaction,
+          definition: (object) =>
+            oracleDefinition(db, activity, object, {
+              transforms: { SQLTERMINATOR: true, EMIT_SCHEMA: true },
+            }),
+        },
+        request,
+      ),
     details: (...args) => oracleReadOnly(() => details(...args)),
     close: () => (profile.type === 'postgres' ? db.end() : db.close()),
   };

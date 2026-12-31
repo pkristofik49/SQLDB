@@ -469,9 +469,9 @@ poměr připojení a DB exploreru.
 ## Jazyk a vzhled
 
 Ozubené kolečko nad ikonou instalace v levém panelu otevře **Nastavení**.
-Přepínače v částech **Obecné** a **SQL editor** se ukládají do `app_settings` v
-`data/sqldb.sqlite`. Všechna okna SQLDB na stejném serveru načítají tyto volby
-při spuštění. Ukládá se i ukázková volba v části **Obecné**.
+Přepínače v částech **Obecné**, **DB Explorer** a **SQL editor** se ukládají do
+`app_settings` v `data/sqldb.sqlite`. Všechna okna SQLDB na stejném serveru
+načítají tyto volby při spuštění. Ukládá se i ukázková volba v části **Obecné**.
 
 V části **SQL editor** můžete vypnout **Zobrazovat čísla řádků** pro všechny SQL
 záložky. Výchozí stav je zapnuto. Barevné značky výsledků příkazů zůstanou
@@ -634,8 +634,26 @@ V Oracle jsou dostupné také tyto skupiny.
   odkazu bez připojení ke vzdálené databázi.
 - **Veřejná synonyma** ukazují přímé odkazy na místní objekty vybraného
   schématu. Hledat lze podle synonyma i podle názvu cílového objektu.
-- **Koš** přihlášeného uživatele zobrazuje původní název, typ a čas smazání.
-  Každá smazaná verze má samostatný detail. Koš je pouze pro čtení.
+- **Koš** přihlášeného uživatele zobrazuje původní název. Typ a čas smazání
+  uvidíte po najetí myší nebo v detailu. Každá verze má samostatný detail. Koš
+  je pouze pro čtení.
+
+V **Nastavení → DB Explorer** můžete vypnout oddělené zobrazení specifikací a
+těl balíčků. Na společném řádku otevře dvojklik nebo šipka specifikaci, ikona
+kódu otevře tělo. Červený křížek upozorní na chybu v kterékoli části.
+
+Pod vyhledáváním jsou v Oracle dvě akce pro viditelné vybrané objekty jednoho
+připojení s povoleným zápisem. Kladívko spustí kompilaci. U společného řádku se
+kompiluje celý balíček. Ikona koše otevře potvrzení DROP. Odstranění specifikace
+balíčku nebo typu odstraní i jeho tělo. Samostatně lze odstranit jen tělo. Pro
+databázové odkazy a položky koše nejsou akce dostupné.
+
+Před prvním DROP uloží server definice celé dávky do jednoho nového souboru
+`backup/drop-*.sql` v pracovní složce SQLDB a ověří jeho obsah. Při chybě
+exportu nebo zápisu neodstraní nic. Záloha obsahuje DDL vybraných objektů,
+nezahrnuje data tabulek ani samostatné závislé objekty. Po chybě DROP se dávka
+zastaví. Již provedené příkazy zůstanou v platnosti. Výsledek ukáže cestu k
+záloze a stav jednotlivých objektů.
 
 Ikona obnovení vedle počtu objektů načte z databáze jen vybranou kategorii
 daného schématu. Například u tabulek se aktualizuje jejich seznam a počet.
