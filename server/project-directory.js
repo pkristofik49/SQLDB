@@ -8,7 +8,7 @@ import { hierarchyError } from './connection-hierarchy.js';
 const windows = process.platform === 'win32';
 const systemRoot = process.env.SystemRoot || 'C:\\Windows';
 
-function localPath(path) {
+export function localPath(path) {
   if (
     typeof path !== 'string' ||
     path.length > 4096 ||
@@ -30,13 +30,20 @@ export function checkDirectory(path) {
   throw hierarchyError('projects.invalidDirectory');
 }
 
-export async function listDirectories(path = '') {
+export async function listDirectories(path = '', keys = false) {
   if (path === '') {
     // Local servers can run with a restricted or network home folder.
     const home = homedir();
     if (home) {
       try {
-        return await listDirectories(home);
+        if (keys) {
+          try {
+            return await listDirectories(join(home, '.ssh'), true);
+          } catch {
+            // The user may keep keys outside the default folder.
+          }
+        }
+        return await listDirectories(home, keys);
       } catch {
         // Only fall back for the starting location, never for a typed path.
       }
@@ -54,7 +61,12 @@ export async function listDirectories(path = '') {
   const folders = entries
     .filter((entry) => entry.isDirectory())
     .map(({ name }) => ({ name, path: join(directory, name) }));
-  return { directory, root, parent: dirname(directory), folders };
+  const result = { directory, root, parent: dirname(directory), folders };
+  if (keys)
+    result.files = entries
+      .filter((entry) => entry.isFile() && !/\.pub$/i.test(entry.name))
+      .map(({ name }) => ({ name, path: join(directory, name) }));
+  return result;
 }
 
 export async function createDirectory(parent, name) {

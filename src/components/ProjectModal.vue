@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { t, messageText } from '../preferences';
 import { api } from '../api';
 import Icon from './AppIcon.vue';
@@ -15,10 +15,42 @@ const jiraUrl = ref(props.project.jiraUrl ?? '');
 const patch = ref(props.project.patch ?? '');
 const directory = ref(props.project.directory ?? '');
 const gitUrl = ref(props.project.gitUrl ?? '');
+const gitKey = ref(props.project.gitKey ?? '');
+const ssh = computed(() => /^(ssh:\/\/|[\w.-]+@)/i.test(gitUrl.value));
+const testing = ref(false);
+const result = ref('');
+const passed = ref(false);
+watch([gitUrl, gitKey], () => {
+  result.value = '';
+  error.value = '';
+});
+async function testGit() {
+  if (testing.value) return;
+  testing.value = true;
+  result.value = '';
+  error.value = '';
+  const url = gitUrl.value;
+  const key = gitKey.value;
+  try {
+    await api('/projects/test-git', {
+      method: 'POST',
+      body: { gitUrl: url, gitKey: ssh.value ? key : '' },
+    });
+    passed.value = true;
+    result.value = 'projects.gitAccessible';
+  } catch (cause) {
+    passed.value = false;
+    result.value = cause.message;
+  } finally {
+    if (gitUrl.value !== url || gitKey.value !== key) result.value = '';
+    testing.value = false;
+  }
+}
 const gitDirectory = ref(props.project.gitDirectory ?? '');
 const picking = ref('');
 function chooseDirectory(path) {
-  if (picking.value === 'git') gitDirectory.value = path;
+  if (picking.value === 'key') gitKey.value = path;
+  else if (picking.value === 'git') gitDirectory.value = path;
   else directory.value = path;
   picking.value = '';
   error.value = '';
@@ -85,6 +117,7 @@ async function submit(remove = false) {
           patch: patch.value,
           directory: directory.value,
           gitUrl: gitUrl.value,
+          gitKey: ssh.value ? gitKey.value : '',
           gitDirectory: gitDirectory.value,
           connectionIds: [...selected.value],
         },
@@ -155,6 +188,55 @@ async function submit(remove = false) {
             placeholder="https://git.example.com/team/repo.git"
           />
         </label>
+      </div>
+      <div
+        v-if="gitUrl"
+        class="field"
+      >
+        <label
+          v-if="ssh"
+          for="git-key"
+          >{{ t('projects.gitKey') }}</label
+        >
+        <div class="project-directory-field">
+          <input
+            v-if="ssh"
+            id="git-key"
+            v-model.trim="gitKey"
+            :placeholder="t('projects.gitDefaultKey')"
+            maxlength="4096"
+            spellcheck="false"
+            autocomplete="off"
+          />
+          <button
+            v-if="ssh"
+            type="button"
+            class="button secondary"
+            :disabled="busy"
+            @click="picking = 'key'"
+          >
+            <Icon
+              name="KeyRound"
+              :size="15"
+            />
+            {{ t('projects.pickKey') }}
+          </button>
+          <button
+            type="button"
+            class="button secondary"
+            :disabled="testing || busy"
+            @click="testGit"
+          >
+            {{ t(testing ? 'projects.gitTesting' : 'projects.gitTest') }}
+          </button>
+        </div>
+        <span
+          v-if="result"
+          :role="passed ? 'status' : 'alert'"
+          :class="{ 'error-text': !passed }"
+        >
+          {{ passed ? t(result) : messageText(result) }}
+        </span>
       </div>
       <div class="field">
         <label for="project-directory">{{ t('projects.directory') }}</label>
@@ -328,7 +410,14 @@ async function submit(remove = false) {
   </dialog>
   <DirectoryPicker
     v-if="picking"
-    :initial="picking === 'git' ? gitDirectory || directory : directory"
+    :keys="picking === 'key'"
+    :initial="
+      picking === 'key'
+        ? ''
+        : picking === 'git'
+          ? gitDirectory || directory
+          : directory
+    "
     @close="picking = ''"
     @select="chooseDirectory"
   />

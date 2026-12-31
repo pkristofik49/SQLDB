@@ -4,7 +4,7 @@ import { t, locale, messageText } from '../preferences';
 import { api } from '../api';
 import Icon from './AppIcon.vue';
 
-const props = defineProps({ initial: String });
+const props = defineProps({ initial: String, keys: Boolean });
 const emit = defineEmits(['select', 'close']);
 const dialog = ref(null);
 const path = ref(props.initial || '');
@@ -53,7 +53,7 @@ async function browse(target) {
   try {
     const result = await postDirectory(
       '/projects/directories',
-      { path: target },
+      { path: target, keys: props.keys || undefined },
       'projects.directoryTimeout',
     );
     current.value = result;
@@ -110,7 +110,9 @@ onBeforeUnmount(() => request?.abort());
     @cancel.prevent="adding ? cancelFolder() : emit('close')"
   >
     <header class="modal-heading">
-      <h2 id="directory-title">{{ t('projects.pickDirectory') }}</h2>
+      <h2 id="directory-title">
+        {{ t(keys ? 'projects.pickKey' : 'projects.pickDirectory') }}
+      </h2>
       <button
         class="icon-button"
         :aria-label="t('common.close')"
@@ -169,6 +171,7 @@ onBeforeUnmount(() => request?.abort());
         {{ current.root }}
       </button>
       <button
+        v-if="!keys"
         ref="newButton"
         class="button secondary compact new-folder"
         :disabled="!ready"
@@ -245,10 +248,10 @@ onBeforeUnmount(() => request?.abort());
         {{ messageText(error) }}
       </div>
       <div
-        v-else-if="!folders.length"
+        v-else-if="!folders.length && !current?.files?.length"
         class="schema-message"
       >
-        {{ t('projects.noFolders') }}
+        {{ t(keys ? 'projects.noKeys' : 'projects.noFolders') }}
       </div>
       <template v-else>
         <button
@@ -267,6 +270,18 @@ onBeforeUnmount(() => request?.abort());
             :size="14"
           />
         </button>
+        <button
+          v-for="file in current?.files"
+          :key="file.path"
+          :disabled="!ready"
+          @click="emit('select', file.path)"
+        >
+          <Icon
+            name="KeyRound"
+            :size="16"
+          />
+          <span>{{ file.name }}</span>
+        </button>
       </template>
     </div>
     <footer class="modal-footer">
@@ -278,6 +293,7 @@ onBeforeUnmount(() => request?.abort());
         {{ t('common.cancel') }}
       </button>
       <button
+        v-if="!keys"
         ref="selectButton"
         class="button primary"
         :disabled="adding || !ready"

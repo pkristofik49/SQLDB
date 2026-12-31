@@ -12,12 +12,12 @@ const error = ref('');
 const remote = computed(() => props.project.gitUrl);
 const target = computed(() => props.project.gitDirectory);
 const link = computed(() => /^https?:\/\//i.test(remote.value));
-watch([remote, target], () => {
+watch([remote, target, () => props.project.gitKey], () => {
   cloned.value = false;
   error.value = '';
 });
 async function clone() {
-  const { id, gitUrl, gitDirectory } = props.project;
+  const { id, gitUrl, gitDirectory, gitKey } = props.project;
   if (
     busy.value ||
     !confirm(t('projects.gitConfirm', { gitUrl, gitDirectory }))
@@ -26,11 +26,13 @@ async function clone() {
   busy.value = true;
   error.value = '';
   const current = () =>
-    gitUrl === remote.value && gitDirectory === target.value;
+    gitUrl === remote.value &&
+    gitDirectory === target.value &&
+    gitKey === props.project.gitKey;
   try {
     await api('/projects/' + id + '/clone', {
       method: 'POST',
-      body: { gitUrl, gitDirectory },
+      body: { gitUrl, gitDirectory, gitKey },
     });
     if (current()) cloned.value = true;
   } catch (cause) {

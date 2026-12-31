@@ -1,6 +1,6 @@
 import { hierarchyError } from './connection-hierarchy.js';
 import { checkDirectory } from './project-directory.js';
-import { checkGitUrl } from './project-git.js';
+import { checkGitUrl, checkGitKey } from './project-git.js';
 
 function field(value = '', max, key) {
   if (typeof value !== 'string' || value.trim().length > max)
@@ -31,7 +31,7 @@ function validate(input) {
 
 export function createProjects(db, connectionKey) {
   const columns = db.prepare('PRAGMA table_info(projects)').all();
-  for (const key of ['gitUrl', 'gitDirectory'])
+  for (const key of ['gitUrl', 'gitDirectory', 'gitKey'])
     if (!columns.some((column) => column.name === key))
       db.exec(
         `ALTER TABLE projects ADD COLUMN ${key} TEXT NOT NULL DEFAULT ''`,
@@ -85,6 +85,17 @@ export function createProjects(db, connectionKey) {
         'projects.invalidGitUrl',
       );
       if (data.gitUrl) checkGitUrl(data.gitUrl);
+      const key = field(
+        input.gitKey ?? previous?.gitKey,
+        4096,
+        'projects.invalidGitKey',
+      );
+      data.gitKey =
+        !data.gitUrl || /^https?:/i.test(data.gitUrl)
+          ? ''
+          : key === previous?.gitKey
+            ? key
+            : checkGitKey(key);
       const gitDirectory = field(
         input.gitDirectory ?? previous?.gitDirectory,
         4096,
@@ -100,12 +111,12 @@ export function createProjects(db, connectionKey) {
           .prepare(
             `
           INSERT INTO projects
-            (id, name, jiraUrl, patch, directory, gitUrl, gitDirectory)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
+            (id, name, jiraUrl, patch, directory, gitUrl, gitDirectory, gitKey)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(id) DO UPDATE SET name=excluded.name,
             jiraUrl=excluded.jiraUrl, patch=excluded.patch,
             directory=excluded.directory, gitUrl=excluded.gitUrl,
-            gitDirectory=excluded.gitDirectory
+            gitDirectory=excluded.gitDirectory, gitKey=excluded.gitKey
           RETURNING id
         `,
           )
@@ -117,6 +128,7 @@ export function createProjects(db, connectionKey) {
             data.directory,
             data.gitUrl,
             data.gitDirectory,
+            data.gitKey,
           );
         const id = String(row.id);
         db.prepare('DELETE FROM project_connections WHERE projectId=?').run(id);

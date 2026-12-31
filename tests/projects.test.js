@@ -1,11 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  existsSync,
+  writeFileSync,
+} from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStore } from '../server/store.js';
-import { cloneRepository } from '../server/project-git.js';
+import {
+  cloneRepository,
+  gitFailure,
+  testRepository,
+} from '../server/project-git.js';
 import { projectAccountLabel } from '../src/connection-tree.js';
 import {
   createDirectory,
@@ -140,6 +150,51 @@ test('project Git settings persist and validate remotes', async (t) => {
   assert.ok(existsSync(target));
 });
 
+test('SSH projects store paths and reject stale keys', async (t) => {
+  const { directory, store } = fixture(t);
+  const gitUrl = 'ssh://git@git.test:7999/team/project.git';
+  const key = join(directory, "test '& $key");
+  writeFileSync(key, 'fixture only');
+  writeFileSync(key + '.pub', 'public');
+  const data = { name: 'SSH', gitUrl, gitKey: key };
+  const saved = store.saveProject(data);
+  assert.equal(store.listProjects()[0].gitKey, key);
+  const listing = await listDirectories(directory, true);
+  assert.ok(listing.files.some((f) => f.path === key));
+  assert.ok(!listing.files.some((f) => f.path.endsWith('.pub')));
+  assert.ok(!JSON.stringify(listing).includes('fixture only'));
+  assert.equal((await listDirectories(directory)).files, undefined);
+  await assert.rejects(cloneRepository(saved, { ...saved, gitKey: '' }), {
+    status: 409,
+  });
+  for (const gitKey of [directory, key + '.pub', 'relative', key + 'x']) {
+    assert.throws(() => store.saveProject({ ...data, gitKey }));
+    await assert.rejects(testRepository({ ...data, gitKey }), { status: 400 });
+  }
+  const changed = store.saveProject(
+    {
+      name: 'Web',
+      gitUrl: 'https://git.test/team/project.git',
+    },
+    saved.id,
+  );
+  assert.equal(changed.gitKey, '');
+});
+
+test('Git diagnostics distinguish causes without exposing stderr', () => {
+  for (const [stderr, code] of [
+    ['Permission denied (publickey).', 'gitKeyDenied'],
+    ['Host key verification failed.', 'gitHostUnknown'],
+    ['REMOTE HOST IDENTIFICATION HAS CHANGED!', 'gitHostChanged'],
+    ['Load key "private": invalid format', 'invalidGitKey'],
+    ['Could not resolve hostname', 'gitDns'],
+    ['Connection refused', 'gitNetwork'],
+    ['repository not found', 'gitDenied'],
+    ['unexpected secret', 'gitFailed'],
+  ])
+    assert.equal(gitFailure({ stderr }, false), 'projects.' + code);
+});
+
 test('existing projects migrate without losing their metadata', (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'sqldb-migration-'));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -158,6 +213,7 @@ test('existing projects migrate without losing their metadata', (context) => {
     assert.equal(old.directory, '');
     assert.equal(old.gitDirectory, '');
     assert.equal(old.gitUrl, '');
+    assert.equal(old.gitKey, '');
     assert.equal(old.patch, 'patch');
     assert.equal(old.jiraUrl, 'https://jira.test/1');
     assert.equal(old.id, '1');

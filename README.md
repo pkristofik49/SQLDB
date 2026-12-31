@@ -140,6 +140,13 @@ serverem SQLDB. Pro soukromé repozitáře předem nastavte přístup ve správc
 přihlašovacích údajů nebo přes SSH včetně ověření hostitele. SQLDB během
 klonování nevyžaduje interaktivní přihlášení.
 
+U SSH adresy můžete tlačítkem **Vybrat klíč** zvolit privátní klíč OpenSSH na
+počítači se serverem SQLDB. Projekt ukládá jen cestu. Prázdné pole ponechá výběr
+klíče na SSH. Klíč chráněný heslem nejdřív odemkněte v agentu dostupném pro Git.
+Při prvním připojení ověřte otisk serveru se správcem a potvrďte ho v terminálu
+SSH. **Otestovat přístup** ověří čtení repozitáře pomocí `git ls-remote` ještě
+před uložením projektu a bez klonování.
+
 - V projektu lze vybrat místní složku nebo zadat její úplnou cestu na počítači,
   kde běží SQLDB. Kliknutím na cestu v projektu otevřete správce souborů.
   Odpojení složky ani smazání projektu nemění soubory. Výběr složky probíhá
