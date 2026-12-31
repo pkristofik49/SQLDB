@@ -187,6 +187,11 @@ async function local(target, args, failure = 'projects.gitWrongRepo') {
   }
 }
 
+function branchNames(patch) {
+  if (/^(feature|hotfix)\//.test(patch)) return [patch];
+  return [patch, 'feature/' + patch, 'hotfix/' + patch];
+}
+
 async function candidates(patch) {
   const invalid = 'projects.gitInvalidBranch';
   if (!patch || patch.startsWith('-') || patch === 'HEAD')
@@ -196,7 +201,7 @@ async function candidates(patch) {
     ['check-ref-format', 'refs/heads/' + patch],
     invalid,
   );
-  return patch.startsWith('feature/') ? [patch] : [patch, 'feature/' + patch];
+  return branchNames(patch);
 }
 
 async function remoteBranch(project, names) {
@@ -230,7 +235,13 @@ async function knownBranches(target, names) {
     '--format=%(refname)',
     ...refs,
   ]);
-  return new Set(output.split(/\r?\n/));
+  const known = new Set(output.split(/\r?\n/));
+  const branch = names.find(
+    (name) =>
+      known.has('refs/heads/' + name) ||
+      known.has('refs/remotes/origin/' + name),
+  );
+  return { branch, known };
 }
 
 export async function repositoryBranch({ gitDirectory, patch }) {
@@ -239,11 +250,9 @@ export async function repositoryBranch({ gitDirectory, patch }) {
     return { repository: false };
   const branch = await currentBranch(target);
   let matches = branch === patch;
-  if (patch && branch === 'feature/' + patch) {
-    const refs = await knownBranches(target, [patch]);
-    matches =
-      !refs.has('refs/heads/' + patch) &&
-      !refs.has('refs/remotes/origin/' + patch);
+  if (patch && !matches && branchNames(patch).includes(branch)) {
+    const preferred = await knownBranches(target, branchNames(patch));
+    matches = preferred.branch === branch;
   }
   return { repository: true, branch, matches };
 }
@@ -271,10 +280,8 @@ export function switchRepository(project, expected) {
       throw hierarchyError('projects.gitWrongRepo', 409);
     const heads = 'refs/heads/';
     const remote = 'refs/remotes/origin/';
-    const known = await knownBranches(target, names);
-    let branch = names.find(
-      (name) => known.has(heads + name) || known.has(remote + name),
-    );
+    const { known, branch: existing } = await knownBranches(target, names);
+    let branch = existing;
     if (!branch) {
       branch = await remoteBranch(project, names);
       await runGit(project, [

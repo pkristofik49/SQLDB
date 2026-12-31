@@ -39,6 +39,8 @@ test('clone a saved project into the chosen empty folder', async ({ page }) => {
       'demo',
     );
     git('branch', 'feature/ABC-123');
+    git('branch', 'hotfix/ABC-123');
+    git('branch', 'hotfix/ABC-789');
     git('branch', 'ABC-456');
     git('branch', 'feature/ABC-456');
     git('update-server-info');
@@ -112,7 +114,7 @@ test('clone a saved project into the chosen empty folder', async ({ page }) => {
     await expect(pane.getByText('feature/ABC-123')).toBeVisible();
     await expect(button('Přepnout větev')).toHaveCount(0);
     expect(readFileSync(file, 'utf8')).toBe('local change');
-    const checkout = join(root, 'second');
+    let checkout = join(root, 'hotfix');
     mkdirSync(checkout);
     async function apply(patch, action) {
       const saved = await page.request.put(path, {
@@ -125,13 +127,21 @@ test('clone a saved project into the chosen empty folder', async ({ page }) => {
     }
     expect((await apply('missing', 'clone')).status()).toBe(404);
     expect(readdirSync(checkout)).toEqual([]);
+    const fix = await apply('ABC-789', 'clone');
+    expect(await fix.json()).toMatchObject({ branch: 'hotfix/ABC-789' });
+    const active = await page.request.get(path + '/git-branch');
+    expect(await active.json()).toMatchObject({ matches: true });
+    const explicit = await apply('hotfix/ABC-123', 'git-switch');
+    expect(await explicit.json()).toMatchObject({ branch: 'hotfix/ABC-123' });
+    checkout = join(root, 'second');
+    mkdirSync(checkout);
     const clone = await apply('ABC-456', 'clone');
     expect(await clone.json()).toMatchObject({ branch: 'ABC-456' });
     const switched = await apply('ABC-123', 'git-switch');
     expect(await switched.json()).toMatchObject({ branch: 'feature/ABC-123' });
     const back = await apply('ABC-456', 'git-switch');
     expect(await back.json()).toMatchObject({ branch: 'ABC-456' });
-    git('switch', '-qc', 'feature/late');
+    git('switch', '-qc', 'hotfix/late');
     writeFileSync(join(source, 'example.sql'), 'select 2;');
     git(
       '-c',
@@ -153,7 +163,7 @@ test('clone a saved project into the chosen empty folder', async ({ page }) => {
     expect(await info.json()).toMatchObject({ branch: 'ABC-456' });
     writeFileSync(localFile, 'select 1;');
     const late = await apply('late', 'git-switch');
-    expect(await late.json()).toMatchObject({ branch: 'feature/late' });
+    expect(await late.json()).toMatchObject({ branch: 'hotfix/late' });
     expect(readFileSync(localFile, 'utf8')).toBe('select 2;');
   } finally {
     server.close();

@@ -135,11 +135,12 @@ Uložením projektu se nic nestahuje. V rozbaleném projektu klikněte na
 Odebrání projektu nebo změna cíle ponechá pracovní kopii na disku.
 
 Bez názvu patche se klonuje výchozí větev serveru. S patchem se hledá větev
-stejného názvu a poté `feature/<patch>`. U existující kopie se v projektu
-zobrazuje aktivní větev. Po změně patche použijte **Přepnout větev**. SQLDB
-nejprve hledá místní a již stažené větve. Pokud žádná neodpovídá, vyhledá větev
-na serveru. Přepnutí neprovádí pull ani nezahazuje změny. Při konfliktu Git
-přepnutí odmítne.
+stejného názvu, poté `feature/<patch>` a nakonec `hotfix/<patch>`. Při zadání
+předpony `feature/` nebo `hotfix/` se hledá jen zadaná větev. U existující kopie
+se v projektu zobrazuje aktivní větev. Po změně patche použijte **Přepnout
+větev**. SQLDB nejprve hledá místní a již stažené větve. Pokud žádná neodpovídá,
+vyhledá větev na serveru. Přepnutí neprovádí pull ani nezahazuje změny. Při
+konfliktu Git přepnutí odmítne.
 
 **Průzkumník souborů** otevřete ikonou dvou listů v levé liště nebo u názvu
 projektu. Zobrazí místní složku a kořen repozitáře. Kliknutím rozbalíte složku,
