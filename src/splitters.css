@@ -92,6 +92,22 @@
 .sidebar-panes.reordering {
   cursor: grabbing;
 }
+.sidebar-panes.reordering > section,
+.sidebar-panes.reordering > .connections-splitter {
+  pointer-events: none;
+}
+.sidebar-panes.reordering > .dragged-pane {
+  position: relative;
+  z-index: 15;
+  background: var(--panel);
+  box-shadow:
+    inset 3px 0 var(--green),
+    0 4px 14px #0002;
+  opacity: 0.88;
+}
+.sidebar-panes.reordering > .connections-splitter {
+  opacity: 0;
+}
 .pane-preview {
   position: absolute;
   left: 10px;

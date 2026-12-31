@@ -11,8 +11,12 @@ const order = defineModel({ type: Array, required: true });
 const sizes = defineModel('sizes', { type: Object, required: true });
 const emit = defineEmits(['change']);
 const container = ref(null);
-const panes = computed(() => (props.managing ? ['connections'] : order.value));
 const marker = ref(null);
+const panes = computed(() => {
+  if (props.managing) return ['connections'];
+  const preview = marker.value;
+  return preview ? reorder(preview.from, preview.to) : order.value;
+});
 const previewLabel = ref(null);
 let drag;
 
@@ -107,21 +111,49 @@ watch(
   },
   { flush: 'post' },
 );
-function move(from, to) {
-  if (from === to || to < 0 || to >= order.value.length) return;
+function reorder(from, to) {
   const updated = [...order.value];
   const [pane] = updated.splice(from, 1);
   updated.splice(to, 0, pane);
-  order.value = updated;
+  return updated;
 }
+
+// Animate from the currently visible positions, including interrupted moves.
+const motions = new WeakMap();
+watch(
+  () => panes.value.join(','),
+  async (_, previous) => {
+    if (props.managing || previous === 'connections') return;
+    const reduced = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches;
+    const before = sections().map((el) => [el, el.getBoundingClientRect().top]);
+    for (const [el] of before) motions.get(el)?.cancel();
+    await nextTick();
+    drag?.heading.focus({ preventScroll: true });
+    if (reduced) return;
+    for (const [el, top] of before) {
+      const delta = top - el.getBoundingClientRect().top;
+      if (!el.isConnected || Math.abs(delta) < 1) continue;
+      const motion = el.animate(
+        [{ transform: 'translateY(' + delta + 'px)' }, { transform: 'none' }],
+        { duration: 200, easing: 'cubic-bezier(.2,.8,.25,1)' },
+      );
+      motions.set(el, motion);
+    }
+  },
+);
 function start(event) {
-  if (props.managing || event.button !== 0 || !event.isPrimary) return;
+  if (drag || props.managing || event.button !== 0 || !event.isPrimary) return;
   const heading = event.target.closest('.sidebar-section-heading');
   if (!heading || event.target.closest('button')) return;
   const from = sections().indexOf(heading.parentElement);
   if (from < 0) return;
   drag = {
     from,
+    heading,
+    // Keep hit areas stable while the panel contents slide past the pointer.
+    rects: sections().map((el) => el.getBoundingClientRect()),
     startY: event.clientY,
     name: heading.querySelector('span').textContent,
     pointer: event.pointerId,
@@ -133,23 +165,32 @@ function preview(event) {
   if (!drag || drag.pointer !== event.pointerId) return;
   const { clientX: x, clientY: y } = event;
   const box = container.value.getBoundingClientRect();
-  marker.value = null;
   if (!previewLabel.value && Math.abs(y - drag.startY) < 4) return;
+  drag.heading.parentElement.classList.add('dragged-pane');
   previewLabel.value = {
     name: drag.name,
     top: y - box.top + (y + 46 < box.bottom ? 12 : -40),
   };
-  if (x < box.left || x > box.right || y < box.top || y > box.bottom) return;
-  const rects = sections().map((el) => el.getBoundingClientRect());
+  if (x < box.left || x > box.right || y < box.top || y > box.bottom) {
+    marker.value = null;
+    return;
+  }
+  const { rects, from } = drag;
   const index = rects.findIndex((rect) => y < rect.bottom);
   const to = index < 0 ? rects.length - 1 : index;
-  if (to === drag.from) return;
-  const edge = to < drag.from ? rects[to].top : rects[to].bottom;
-  marker.value = { to, top: Math.min(edge - box.top, box.height - 2) };
+  if (to === marker.value?.to) return;
+  if (to === from) {
+    marker.value = null;
+    return;
+  }
+  const edge = to < from ? rects[to].top : rects[to].bottom;
+  marker.value = { from, to, top: Math.min(edge - box.top, box.height - 2) };
 }
 function cancel() {
   if (!drag) return;
-  const { pointer } = drag;
+  const { pointer, heading } = drag;
+  heading.parentElement.classList.remove('dragged-pane');
+  nextTick(() => heading.focus({ preventScroll: true }));
   drag = null;
   marker.value = null;
   previewLabel.value = null;
@@ -159,18 +200,24 @@ function cancel() {
 function drop(event) {
   if (!drag || event.pointerId !== drag.pointer) return;
   preview(event);
-  if (marker.value) move(drag.from, marker.value.to);
+  if (marker.value) order.value = panes.value;
   cancel();
 }
 function keydown(event) {
   if (event.key === 'Escape') return cancel();
-  if (props.managing || !event.target.matches('.sidebar-section-heading'))
+  if (
+    drag ||
+    props.managing ||
+    !event.target.matches('.sidebar-section-heading')
+  )
     return;
   if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
   event.preventDefault();
   const heading = event.target;
   const from = sections().indexOf(heading.parentElement);
-  move(from, from + (event.key === 'ArrowUp' ? -1 : 1));
+  const to = from + (event.key === 'ArrowUp' ? -1 : 1);
+  if (to < 0 || to >= order.value.length) return;
+  order.value = reorder(from, to);
   nextTick(() => heading.focus());
 }
 </script>

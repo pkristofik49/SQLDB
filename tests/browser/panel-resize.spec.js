@@ -374,9 +374,34 @@ test('dragging sidebar headings reorders the panes and keeps state', async ({
   await projects.hover();
   await page.mouse.down();
   const middle = await size(connections);
+  const sidebar = page.locator('.sidebar-panes');
+  await sidebar.evaluate((el) => {
+    el.addEventListener(
+      'pointermove',
+      () => {
+        requestAnimationFrame(() => {
+          const moving = [...el.querySelectorAll(':scope > section')].filter(
+            (pane) =>
+              pane
+                .getAnimations()
+                .some((motion) =>
+                  motion.effect.getKeyframes().some((frame) => frame.transform),
+                ),
+          );
+          el.dataset.animated = String(moving.length);
+        });
+      },
+      { once: true },
+    );
+  });
   await page.mouse.move(middle.x + 30, middle.y + 12);
+  await expect(sidebar).toHaveAttribute('data-animated', '2');
+  expect(await order()).toEqual(['connections', 'projects', 'explorer']);
   await expect(page.locator('.pane-preview')).toHaveText('PROJEKTY');
   await expect(page.locator('.pane-drop-line')).toBeVisible();
+  await page.locator('.sidebar').screenshot({
+    path: 'test-results/pane-preview.png',
+  });
   await page.keyboard.press('Escape');
   await page.mouse.up();
   await expect(page.locator('.pane-preview')).toBeHidden();
@@ -392,10 +417,20 @@ test('dragging sidebar headings reorders the panes and keeps state', async ({
   await expect(projects).toBeFocused();
   await projects.press('ArrowDown');
   expect(await order()).toEqual(['explorer', 'connections', 'projects']);
+  await projects.evaluate(async (el) => {
+    await Promise.all(el.parentElement.getAnimations().map((a) => a.finished));
+  });
   const start = await size(projects);
   const target = await size(explorer);
   await touchDrag(page, projects, 0, target.y - start.y);
   expect(await order()).toEqual(['projects', 'explorer', 'connections']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await projects.press('ArrowDown');
+  expect(await order()).toEqual(['explorer', 'projects', 'connections']);
+  expect(
+    await projects.evaluate((el) => el.parentElement.getAnimations().length),
+  ).toBe(0);
+  await projects.press('ArrowUp');
   await page.getByRole('button', { name: 'Správa připojení' }).click();
   expect(await order()).toEqual(['connections']);
   await page.getByRole('button', { name: 'Databázový průzkumník' }).click();
