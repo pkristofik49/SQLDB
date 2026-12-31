@@ -799,6 +799,7 @@
   "explorer.definition": "Definice",
   "explorer.showData": "Zobrazit data",
   "explorer.closeObject": "Zavřít objekt",
+  "explorer.openObject": "Otevřít detail objektu {name}",
   "explorer.loading": "Načítání struktury…",
   "explorer.column": "Sloupec",
   "explorer.dataType": "Datový typ",

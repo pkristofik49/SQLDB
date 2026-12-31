@@ -617,6 +617,13 @@ přes které byl objekt nalezen. **Zobrazit data** otevře SQL záložku svázan
 tímto spojením. Hledání a **Obnovit objekty** platí pro všechny účty vybrané
 databáze.
 
+Jedním kliknutím na název objektu přesunete fokus na jeho řádek. Detail otevřete
+dvojklikem na název, kliknutím na šipku vpravo nebo klávesou Enter či šipkou
+doprava. V Oracle se u pohledů a programových objektů zobrazuje platnost, u
+triggerů také stav zapnutí a u indexů použitelnost. PostgreSQL uvádí platnost
+indexů, režim triggerů a stav naplnění materializovaných pohledů. SQLite tyto
+údaje v katalogu neuvádí.
+
 Ikona obnovení vedle počtu objektů načte z databáze jen vybranou kategorii
 daného schématu. Například u tabulek se aktualizuje jejich seznam a počet.
 Rozbalené větve a vyhledávací filtr zůstanou zachované.

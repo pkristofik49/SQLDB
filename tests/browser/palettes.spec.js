@@ -109,7 +109,9 @@ test('table settings adjust cells and survive reload', async ({ page }) => {
     await expect(page.locator('.code-input')).toHaveCSS('font-style', 'normal');
     await expect(cell).toHaveCSS('border-right-width', '0px');
     await expect(cell).toHaveCSS('text-align', 'right');
-    await page.getByRole('button', { name: 'customers', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'customers', exact: true })
+      .dblclick();
     const field = page.locator('.structure-table td').first();
     await expect(field).toHaveCSS('font-style', 'italic');
     await expect(field).toHaveCSS('padding-left', '13px');

@@ -13,15 +13,27 @@ export async function listOracleObjects(records, schema, type) {
     // Array binds follow occurrence order, even with numeric placeholders.
     const page = await records(
       [
-        'SELECT "schema", "name", "type" FROM (',
+        'SELECT "schema", "name", "type",',
+        '  CASE WHEN "type"=\'INDEX\' THEN',
+        '    (SELECT i.status FROM all_indexes i',
+        '     WHERE i.owner=o."schema" AND i.index_name=o."name")',
+        '  WHEN status <> \'VALID\' OR "type" IN (',
+        "    'VIEW','MATERIALIZED VIEW','TRIGGER','SYNONYM','PACKAGE',",
+        "    'PACKAGE BODY','PROCEDURE','FUNCTION','TYPE','TYPE BODY',",
+        "    'JAVA SOURCE','JAVA CLASS','LIBRARY') THEN status",
+        '  END AS "status",',
+        '  CASE WHEN "type"=\'TRIGGER\' THEN',
+        '    (SELECT t.status FROM all_triggers t',
+        '     WHERE t.owner=o."schema" AND t.trigger_name=o."name")',
+        '  END AS "activation" FROM (',
         '      SELECT owner AS "schema", object_name AS "name", ' +
-          'object_type AS "type",',
+          'object_type AS "type", status,',
         '        ROW_NUMBER() OVER (ORDER BY object_type, object_name) ' +
           'AS catalog_row',
         '      FROM all_objects',
         `      WHERE owner=${owner}${filter} AND subobject_name IS NULL`,
-        `    ) WHERE catalog_row > :${start} AND catalog_row <= :${start + 1}` +
-          ' ORDER BY catalog_row',
+        `  ) o WHERE catalog_row > :${start} AND catalog_row <= :${start + 1}`,
+        '    ORDER BY catalog_row',
       ].join('\n'),
       [...binds, offset, offset + pageSize],
       pageSize,

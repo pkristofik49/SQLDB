@@ -135,7 +135,7 @@ test('SQL palette is independent of the app theme', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(editor).toHaveValue(sql);
   expect(await palette()).toEqual(mixed);
-  await page.getByRole('button', { name: 'customers', exact: true }).click();
+  await page.getByRole('button', { name: 'customers', exact: true }).dblclick();
   await expect(page.locator('.structure-table')).toBeVisible();
   await page.getByRole('button', { name: 'Definice', exact: true }).click();
   const definition = page.locator('.definition-view .syntax-keyword').first();

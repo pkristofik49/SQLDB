@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {
   buildObjectTree,
@@ -45,6 +46,50 @@ test('refresh replaces only one type, including an empty category', () => {
   replaceObjectGroup(state, 'APP', 'TABLE', [table, view, other]);
   assert.deepEqual(state.objects, [view, other, table]);
   assert.equal(state.emptyGroups.size, 0);
+});
+
+test('catalog reports validity, activation and usability', async () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(`
+      CREATE TABLE all_objects (
+        owner, object_name, object_type, status, subobject_name
+      );
+      CREATE TABLE all_indexes (owner, index_name, status);
+      CREATE TABLE all_triggers (owner, trigger_name, status);
+      INSERT INTO all_objects VALUES
+        ('APP','T','TABLE','VALID',NULL),
+        ('APP','P','PACKAGE BODY','INVALID',NULL),
+        ('APP','V','VIEW','VALID',NULL),
+        ('APP','I','INDEX','VALID',NULL),
+        ('APP','TR','TRIGGER','INVALID',NULL);
+      INSERT INTO all_indexes VALUES ('APP','I','UNUSABLE');
+      INSERT INTO all_triggers VALUES
+        ('OTHER','TR','ENABLED'), ('APP','TR','DISABLED');
+    `);
+    const records = (sql, binds) =>
+      db
+        .prepare(sql)
+        .all(
+          Object.fromEntries(binds.map((value, i) => [':' + (i + 1), value])),
+        );
+    const rows = await listOracleObjects(records, 'APP');
+    assert.deepEqual(
+      rows.map((r) => [r.name, r.status, r.activation]),
+      [
+        ['I', 'UNUSABLE', null],
+        ['P', 'INVALID', null],
+        ['T', null, null],
+        ['TR', 'INVALID', 'DISABLED'],
+        ['V', 'VALID', null],
+      ],
+    );
+    db.exec("UPDATE all_triggers SET status='ENABLED' WHERE owner='APP'");
+    const fresh = await listOracleObjects(records, 'APP', 'TRIGGER');
+    assert.equal(fresh[0].activation, 'ENABLED');
+  } finally {
+    db.close();
+  }
 });
 
 test('Oracle binds the object type before page bounds', async () => {

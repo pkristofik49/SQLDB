@@ -11,7 +11,7 @@ test('DDL options apply explicitly, persist and keep tab loading lazy', async ({
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
   async function openDefinition() {
-    await page.getByRole('button', { name: 'orders', exact: true }).click();
+    await page.getByRole('button', { name: 'orders', exact: true }).dblclick();
     await expect(page.locator('.structure-table')).toBeVisible();
     await page.getByRole('button', { name: 'Definice', exact: true }).click();
     await expect(page.locator('.definition-view pre')).toContainText(
@@ -143,7 +143,7 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
   await page.getByRole('button', { name: /DDL options Oracle/ }).click();
   await page.getByRole('button', { name: 'Tabulky 1', exact: true }).click();
-  await page.getByRole('button', { name: 'T', exact: true }).click();
+  await page.getByRole('button', { name: 'T', exact: true }).dblclick();
   await expect(page.locator('.structure-table')).toBeVisible();
   await page.getByRole('button', { name: 'Definice', exact: true }).click();
   await expect(page.locator('.definition-view pre')).toContainText('"APP"');
@@ -235,7 +235,7 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Show sidebar' }).click();
   await page.getByRole('button', { name: 'Views 1', exact: true }).click();
-  await page.getByRole('button', { name: 'V', exact: true }).click();
+  await page.getByRole('button', { name: 'V', exact: true }).dblclick();
   await expect(page.locator('.structure-table')).toBeVisible();
   await page.getByRole('button', { name: 'Definition', exact: true }).click();
   const preview = page.locator('.definition-view pre');

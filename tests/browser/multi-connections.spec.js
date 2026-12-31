@@ -108,12 +108,14 @@ test('project tabs isolate SQL and object tabs on a shared session', async ({
     await page.locator('.new-tab-button').click();
     await editor.fill('SELECT 2;');
     await editor.evaluate((field) => field.setSelectionRange(2, 5));
-    await page.getByRole('button', { name: 'customers', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'customers', exact: true })
+      .dblclick();
     await page.getByRole('button', { name: 'Definice', exact: true }).click();
     await expect(detail).toContainText('CREATE TABLE customers');
     await page
       .getByRole('button', { name: 'customer_orders', exact: true })
-      .click();
+      .dblclick();
     await expect(page.locator('.structure-table')).toBeVisible();
     await doc('customers').click();
     await expect(detail).toContainText('CREATE TABLE customers');

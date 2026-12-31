@@ -617,10 +617,9 @@ strong {
   background: var(--theme-surface-2c3932, #2c3932);
 }
 .object-item {
-  padding: 6px 13px 6px 44px;
+  display: flex;
+  padding-left: 44px;
   width: 100%;
-  justify-content: flex-start;
-  gap: 8px;
   color: var(--theme-ink-88988f, #88988f);
   font: 0.75rem var(--mono);
   text-align: left;
@@ -628,15 +627,24 @@ strong {
   border-radius: 4px;
   position: relative;
 }
-.object-item > svg {
+.object-name {
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+  justify-content: flex-start;
+  padding: 0;
+  user-select: none;
+}
+.object-name > svg {
   color: var(--theme-ink-6e8b7b, #6e8b7b);
 }
-.object-item > span {
+.object-name > span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.object-item:hover:not(:disabled) {
+.object-item:hover,
+.object-item:focus-within {
   background: var(--theme-surface-1d2b24, #1d2b24);
   color: var(--theme-ink-c3dfca, #c3dfca);
 }
@@ -644,13 +652,25 @@ strong {
   background: var(--theme-surface-273c2e, #273c2e);
   color: var(--theme-ink-bdebc8, #bdebc8);
 }
-.object-arrow {
+.object-status {
   margin-left: auto;
-  opacity: 0;
+  display: grid;
+  text-align: right;
+  line-height: 1.2;
+  font-size: 0.625rem;
+  max-width: 9ch;
 }
-.object-item:hover .object-arrow,
-.object-item.selected .object-arrow {
-  opacity: 1;
+.object-status .warning {
+  color: var(--theme-ink-dfa878);
+}
+.object-arrow {
+  width: 30px;
+  padding: 0;
+  border-radius: 4px;
+}
+.object-arrow:hover:not(:disabled) {
+  background: var(--theme-surface-252e31);
+  color: var(--green);
 }
 .sidebar-empty {
   color: var(--theme-ink-778882, #778882);

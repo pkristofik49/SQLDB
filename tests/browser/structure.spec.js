@@ -74,7 +74,7 @@ test(
     await page.getByRole('button', { name: 'Tabulky 1', exact: true }).click();
     await page
       .getByRole('button', { name: 'T_STRUCTURE', exact: true })
-      .click();
+      .dblclick();
     await expect(page.locator('.object-comment p')).toHaveText(comment);
     await expect(page.locator('td.structure-position')).toHaveText([
       '1',
@@ -119,7 +119,7 @@ test(
     await page.getByRole('button', { name: 'Pohledy 1', exact: true }).click();
     await page
       .getByRole('button', { name: 'V_STRUCTURE', exact: true })
-      .click();
+      .dblclick();
     await expect(page.locator('.object-comment p')).toHaveText(
       'Description of the view',
     );

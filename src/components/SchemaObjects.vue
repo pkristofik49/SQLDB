@@ -14,6 +14,18 @@ const props = defineProps({
   blocked: Function,
 });
 const emit = defineEmits(['select', 'error']);
+function open(object) {
+  const state = props.sources.get(object);
+  if (!props.blocked(state)) emit('select', object, state);
+}
+function statusText({ status, activation }) {
+  return [status, activation].filter(Boolean).join(' · ');
+}
+function statusClass(status) {
+  if (['INVALID', 'UNUSABLE'].includes(status)) return 'error-text';
+  if (['DISABLED', 'NOT POPULATED'].includes(status)) return 'warning';
+  if (['VALID', 'ENABLED', 'POPULATED'].includes(status)) return 'success';
+}
 const icon = (type) => objectKinds[type]?.icon || 'FileCode2';
 const label = (type) =>
   objectKinds[type] ? t(objectKinds[type].labelKey) : type;
@@ -107,7 +119,7 @@ function toggleGroup(key) {
       :open="!closedGroups.has(`${schema.name}:${group.type}`)"
       class="object-items"
     >
-      <button
+      <div
         v-for="object in group.items"
         :key="object.name"
         :class="[
@@ -119,21 +131,53 @@ function toggleGroup(key) {
               selected?.type === object.type,
           },
         ]"
-        :title="`${object.schema}.${object.name}`"
-        :disabled="blocked(sources.get(object))"
-        @click="emit('select', object, sources.get(object))"
       >
-        <Icon
-          :name="icon(object.type)"
-          :size="13"
-        />
-        <span>{{ object.name }}</span>
-        <Icon
-          name="ChevronRight"
-          :size="11"
+        <button
+          class="object-name"
+          :title="`${object.schema}.${object.name}`"
+          :aria-label="object.name"
+          :aria-description="statusText(object) || undefined"
+          :disabled="blocked(sources.get(object))"
+          @click="$event.detail === 0 && open(object)"
+          @dblclick="open(object)"
+          @keydown.right.prevent="open(object)"
+        >
+          <Icon
+            :name="icon(object.type)"
+            :size="13"
+          />
+          <span>{{ object.name }}</span>
+          <small
+            v-if="object.status || object.activation"
+            class="object-status"
+          >
+            <span
+              v-if="object.status"
+              :class="statusClass(object.status)"
+            >
+              {{ object.status }}
+            </span>
+            <span
+              v-if="object.activation"
+              :class="statusClass(object.activation)"
+            >
+              {{ object.activation }}
+            </span>
+          </small>
+        </button>
+        <button
           class="object-arrow"
-        />
-      </button>
+          :aria-label="t('explorer.openObject', { name: object.name })"
+          :title="t('explorer.openObject', { name: object.name })"
+          :disabled="blocked(sources.get(object))"
+          @click="open(object)"
+        >
+          <Icon
+            name="ChevronRight"
+            :size="15"
+          />
+        </button>
+      </div>
     </SlideBranch>
   </div>
 </template>

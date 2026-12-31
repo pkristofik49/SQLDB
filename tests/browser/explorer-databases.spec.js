@@ -129,7 +129,10 @@ test('explorer merges schemas and keeps object sessions', async ({ page }) => {
     await branch.locator('.schema-heading').click();
     const tableGroup = branch.locator('.object-group-heading').first();
     await tableGroup.click();
-    const customers = branch.getByRole('button', { name: 'customers' });
+    const customers = branch.getByRole('button', {
+      name: 'customers',
+      exact: true,
+    });
     await expect(customers).toBeVisible();
     await expect(pane.locator('[title="main.customers"]')).toHaveCount(1);
     await picker.selectOption(demoId);
@@ -142,7 +145,7 @@ test('explorer merges schemas and keeps object sessions', async ({ page }) => {
         request.url().endsWith(`/sessions/${session}/${path}`),
       );
     const detail = fromProxy('details');
-    await customers.click();
+    await customers.press('ArrowRight');
     await detail;
     await expect(page.locator('.structure-table')).toBeVisible();
     await expect(pane.locator('.object-item.selected')).toHaveCount(1);
@@ -167,7 +170,9 @@ test('explorer merges schemas and keeps object sessions', async ({ page }) => {
     await group.locator('.database-disconnect').click();
     await expect(picker).toHaveValue(demoId);
     await expect(picker.locator('option')).toHaveCount(1);
-    await expect(pane.getByRole('button', { name: 'customers' })).toBeVisible();
+    await expect(
+      pane.getByRole('button', { name: 'customers', exact: true }),
+    ).toBeVisible();
     await group.locator('.account-connect').first().click();
     await expect(group.locator('.live-dot')).toHaveCount(1);
     await expect(picker).toHaveValue(demoId);

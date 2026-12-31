@@ -12,7 +12,7 @@ test(
     });
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-    await page.getByRole('button', { name: 'orders', exact: true }).click();
+    await page.getByRole('button', { name: 'orders', exact: true }).dblclick();
     const panel = page.locator('.object-panel'),
       tabs = panel.locator('.panel-tabs');
     await expect(panel.locator('.structure-table')).toBeVisible();
@@ -61,7 +61,7 @@ test(
     await expect(tabs.getByRole('button', { name: /^Triggery/ })).toHaveCount(
       0,
     );
-    await page.getByRole('button', { name: 'orders', exact: true }).click();
+    await page.getByRole('button', { name: 'orders', exact: true }).dblclick();
     await expect(panel.locator('.table-objects')).toContainText(
       'log_new_order',
     );
@@ -79,7 +79,7 @@ test(
     });
     await page
       .getByRole('button', { name: 'customer_orders', exact: true })
-      .click();
+      .dblclick();
     await expect(panel.locator('.structure-table')).toBeVisible();
     await expect(
       tabs.getByRole('button', { name: /^Triggery|^Indexy/ }),
@@ -95,7 +95,9 @@ test(
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-    await page.getByRole('button', { name: 'customers', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'customers', exact: true })
+      .dblclick();
     const panel = page.locator('.object-panel'),
       tabs = panel.locator('.panel-tabs');
     await tabs.getByRole('button', { name: 'Triggery', exact: true }).click();

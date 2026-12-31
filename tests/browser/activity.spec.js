@@ -115,7 +115,9 @@ test(
     await expect(field.locator('.query-activity-source')).toHaveText(
       'Interní SQL',
     );
-    await page.getByRole('button', { name: 'customers', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'customers', exact: true })
+      .dblclick();
     await expect(field.locator('code')).toContainText('pragma_table_xinfo');
     await field.click();
     const dialog = page.getByRole('dialog');

@@ -17,7 +17,20 @@ test('a late detail response updates only its own tab', async ({ page }) => {
     expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
       true,
     );
-    await page.getByRole('button', { name: 'customers', exact: true }).click();
+    const customers = page.getByRole('button', {
+      name: 'customers',
+      exact: true,
+    });
+    await customers.click();
+    await expect(customers).toBeFocused();
+    await expect(tabs.getByRole('tab')).toHaveCount(1);
+    expect(count).toBe(0);
+    await page
+      .getByRole('button', {
+        name: 'Otevřít detail objektu customers',
+        exact: true,
+      })
+      .click();
     await expect.poll(() => count).toBe(1);
     await tabs.getByRole('tab', { name: /Dotaz/ }).click();
     const done = page.waitForResponse((res) => res.url().endsWith('/details'));
@@ -26,7 +39,9 @@ test('a late detail response updates only its own tab', async ({ page }) => {
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
     await tabs.getByRole('tab', { name: 'customers' }).click();
     await expect(page.locator('.structure-table')).toBeVisible();
-    await page.getByRole('button', { name: 'customers', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'customers', exact: true })
+      .dblclick();
     await expect(tabs.getByRole('tab')).toHaveCount(2);
     expect(count).toBe(1);
   } finally {
@@ -55,7 +70,9 @@ test(
     });
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-    await page.getByRole('button', { name: 'customers', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'customers', exact: true })
+      .dblclick();
     await expect(page.locator('.structure-table')).toBeVisible();
     expect(requests.map((item) => item.view)).toEqual(['structure']);
     await page.getByRole('button', { name: 'Definice', exact: true }).click();
@@ -76,7 +93,9 @@ test(
     await page
       .getByRole('button', { name: 'Zavřít objekt', exact: true })
       .click();
-    await page.getByRole('button', { name: 'customers', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'customers', exact: true })
+      .dblclick();
     await expect(page.locator('.structure-table')).toBeVisible();
     expect(requests).toHaveLength(3);
     fail = true;
@@ -121,7 +140,7 @@ test(
         await group.click();
       await page
         .getByRole('button', { name: 'log_new_order', exact: true })
-        .click();
+        .dblclick();
       await expect(page.locator('.definition-view pre')).toContainText(
         'CREATE TRIGGER',
       );
@@ -146,7 +165,7 @@ test(
       expect(requests).toHaveLength(2);
       await page
         .getByRole('button', { name: 'customers', exact: true })
-        .click();
+        .dblclick();
       await expect.poll(() => !!release).toBe(true);
       await expect(
         page.locator('.object-panel .panel-tabs button').first(),

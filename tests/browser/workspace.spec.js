@@ -128,7 +128,9 @@ test(
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Exportovat', exact: true }).click();
     expect((await download).suggestedFilename()).toMatch(/\.csv$/);
-    await page.getByRole('button', { name: 'customers', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'customers', exact: true })
+      .dblclick();
     await expect(
       page.getByRole('heading', { name: 'customers.' }),
     ).toBeVisible();
@@ -276,8 +278,14 @@ test(
     };
     const catalog = [
       { schema: 'APP', name: 'T_CUSTOMERS', type: 'TABLE' },
-      { schema: 'APP', name: 'V_CUSTOMERS', type: 'VIEW' },
-      { schema: 'APP', name: 'TRG_CUSTOMERS', type: 'TRIGGER' },
+      { schema: 'APP', name: 'V_CUSTOMERS', type: 'VIEW', status: 'VALID' },
+      {
+        schema: 'APP',
+        name: 'TRG_CUSTOMERS',
+        type: 'TRIGGER',
+        status: 'INVALID',
+        activation: 'DISABLED',
+      },
       { schema: 'APP', name: 'CUSTOMER_TYPE', type: 'TYPE BODY' },
     ];
     await page.route('**/api/connections', async (route) => {
@@ -360,9 +368,17 @@ END;`;
       page.getByRole('button', { name: 'V_CUSTOMERS', exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Triggery 1', exact: true }).click();
+    await expect(page.locator('.object-status span')).toHaveText([
+      'VALID',
+      'INVALID',
+      'DISABLED',
+    ]);
+    await page.locator('.explorer-pane').screenshot({
+      path: 'test-results/explorer-status.png',
+    });
     await page
       .getByRole('button', { name: 'TRG_CUSTOMERS', exact: true })
-      .click();
+      .dblclick();
     await expect(page.locator('.definition-view pre')).toContainText(
       'CREATE TRIGGER TRG_CUSTOMERS',
     );
@@ -397,7 +413,7 @@ END;`;
       .click();
     await page
       .getByRole('button', { name: 'CUSTOMER_TYPE', exact: true })
-      .click();
+      .dblclick();
     await expect(page.locator('.definition-view pre')).toContainText(
       'CREATE TYPE BODY CUSTOMER_TYPE',
     );

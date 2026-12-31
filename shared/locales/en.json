@@ -799,6 +799,7 @@
   "explorer.definition": "Definition",
   "explorer.showData": "View data",
   "explorer.closeObject": "Close object",
+  "explorer.openObject": "Open details for {name}",
   "explorer.loading": "Loading structure…",
   "explorer.column": "Column",
   "explorer.dataType": "Data type",
