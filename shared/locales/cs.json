@@ -1218,6 +1218,7 @@
   "definition.include": "Zahrnout do generovaného SQL",
   "definition.output": "Úprava výstupu DDL",
   "definition.omitEditionClause": "Vynechat EDITIONABLE a NONEDITIONABLE",
+  "definition.omitTriggerEnable": "Vynechat ALTER TRIGGER … ENABLE",
   "definition.transforms": "Transformace Oracle DDL",
   "definition.fallback": "Katalog parametrů není dostupný. Některé z uvedených voleb nemusí tato verze Oracle podporovat.",
   "definition.invalidTransforms": "Zkontrolujte hodnoty parametrů. U balíčku nebo typu ponechte vybranou specifikaci nebo tělo.",

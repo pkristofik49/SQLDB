@@ -127,6 +127,21 @@ export function omitOracleEditionClause(sql) {
   return result + sql.slice(offset);
 }
 
+// DBMS_METADATA appends ENABLE with or without SQL*Plus terminators.
+export function omitOracleTriggerEnable(sql) {
+  const tokens = tokenize(sql, 'oracle');
+  if (tokens.at(-1)?.word === ';') tokens.pop();
+  if (tokens.at(-1)?.word !== 'ENABLE') return sql;
+  const qualified = tokens.at(-3)?.word === '.';
+  const alter = tokens.at(qualified ? -6 : -4);
+  if (
+    alter?.word !== 'ALTER' ||
+    tokens.at(qualified ? -5 : -3)?.word !== 'TRIGGER'
+  )
+    return sql;
+  return sql.slice(0, alter.start).trimEnd();
+}
+
 function blockKind(tokens, index, dialect) {
   const word = (offset) => tokens[index + offset]?.word;
   if (dialect === 'oracle' && ['BEGIN', 'DECLARE'].includes(word(0)))

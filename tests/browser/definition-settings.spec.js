@@ -91,11 +91,14 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
       json: [
         { schema: 'APP', name: 'T', type: 'TABLE' },
         { schema: 'APP', name: 'V', type: 'VIEW' },
+        { schema: 'APP', name: 'AUDIT_T', type: 'TRIGGER' },
       ],
     }),
   );
   const requests = [];
   let fail = false;
+  const trigger =
+    'CREATE TRIGGER AUDIT_T AFTER UPDATE ON T\nBEGIN NULL; END;\n/';
   const viewQuery =
     "AS SELECT 'EDITIONABLE' AS label, " +
     Array.from({ length: 60 }, (_, i) => `col_${i}`).join(', ') +
@@ -103,6 +106,12 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
   await page.route('**/api/sessions/oracle-ddl-options/details', (route) => {
     const body = route.request().postDataJSON();
     requests.push(body);
+    if (body.type === 'TRIGGER')
+      return route.fulfill({
+        json: {
+          definition: trigger + '\nALTER TRIGGER "APP"."AUDIT_T" ENABLE;',
+        },
+      });
     if (body.type === 'VIEW' && body.view === 'definition')
       return route.fulfill({
         json: {
@@ -292,4 +301,27 @@ test('Oracle definition controls send chosen flags and retry failures', async ({
   await page.getByRole('button', { name: 'Výchozí volby' }).click();
   await page.getByRole('button', { name: 'Generovat', exact: true }).click();
   await expect(preview).toContainText('FORCE NONEDITIONABLE VIEW');
+  const hideEnable = page.getByRole('checkbox', {
+    name: /Vynechat ALTER TRIGGER/,
+  });
+  await expect(hideEnable).toHaveCount(0);
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await button('Triggery 1').click();
+  await button('AUDIT_T').dblclick();
+  await expect(preview).toContainText('ENABLE;');
+  const panel = page.locator('.definition-settings');
+  if (!(await panel.evaluate((el) => el.open)))
+    await panel.locator('summary').click();
+  await expect(hideEnable).not.toBeChecked();
+  await hideEnable.check();
+  await button('Generovat').click();
+  await expect(preview).toHaveText(trigger);
+  expect(requests.at(-1).definitionOptions).not.toHaveProperty(
+    'omitTriggerEnable',
+  );
+  await page.locator('.definition-view button').click();
+  expect(await page.evaluate(() => window.copiedDDL)).toBe(trigger);
+  await button('Výchozí volby').click();
+  await button('Generovat').click();
+  await expect(preview).toContainText('ENABLE;');
 });

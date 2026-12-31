@@ -70,6 +70,7 @@ import {
 } from './explorer';
 import {
   omitOracleEditionClause,
+  omitOracleTriggerEnable,
   splitSqlStatements,
   statementAtCursor,
   statementsFromCursorLine,
@@ -224,12 +225,13 @@ const objectLoadError = computed(() => tab.value.error);
 const { definitionSettings, saveDefinitionSettings, optionsForDefinition } =
   useDefinitionSettings(active, selectedObject);
 const definitionText = computed(() => {
-  const sql = objectDetails.value?.definition ?? '';
-  return active.value?.type === 'oracle' &&
-    (objectDetails.value?.settings ?? definitionSettings.value)
-      ?.omitEditionClause
-    ? omitOracleEditionClause(sql)
-    : sql;
+  let sql = objectDetails.value?.definition ?? '';
+  if (active.value?.type !== 'oracle') return sql;
+  const options = objectDetails.value?.settings ?? definitionSettings.value;
+  if (options?.omitEditionClause) sql = omitOracleEditionClause(sql);
+  if (options?.omitTriggerEnable && selectedObject.value?.type === 'TRIGGER')
+    sql = omitOracleTriggerEnable(sql);
+  return sql;
 });
 const definitionHtml = computed(() =>
   highlightSql(

@@ -134,6 +134,13 @@ watch(
           />
           <span>{{ t('definition.omitEditionClause') }}</span>
         </label>
+        <label v-if="objectType === 'TRIGGER'">
+          <input
+            v-model="draft.omitTriggerEnable"
+            type="checkbox"
+          />
+          <span>{{ t('definition.omitTriggerEnable') }}</span>
+        </label>
       </fieldset>
       <OracleTransforms
         v-if="catalog"

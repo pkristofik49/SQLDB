@@ -1218,6 +1218,7 @@
   "definition.include": "Include in generated SQL",
   "definition.output": "DDL output",
   "definition.omitEditionClause": "Omit EDITIONABLE and NONEDITIONABLE",
+  "definition.omitTriggerEnable": "Omit ALTER TRIGGER … ENABLE",
   "definition.transforms": "Oracle DDL transforms",
   "definition.fallback": "Parameter catalog unavailable. This Oracle version may not support all listed options.",
   "definition.invalidTransforms": "Check parameter values. Select the specification, the body or both for a package or type.",

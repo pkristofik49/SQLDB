@@ -446,6 +446,11 @@ prohlížeči. Výchozí nastavení ponechá původní definici. Při spuštěn�
 skriptu pro nový objekt použije Oracle výchozí chování cílové databáze, které se
 může lišit od původního `NONEDITIONABLE`.
 
+U triggerů Oracle volba **Vynechat ALTER TRIGGER … ENABLE** odstraní po kliknutí
+na **Generovat** závěrečný příkaz z náhledu i kopie DDL. Zachová oddělovač `/` i
+případný příkaz `DISABLE`. Výchozí volba je vypnutá. Stav triggeru v databázi
+ani záloha před DROP se nemění.
+
 Použité volby se ukládají do `localStorage` jako `sqldb-definition-options`. Pro
 Oracle se ke klíči přidává `:oracle:<id připojení>:<typ objektu>`. Zaškrtnutí
 volby samo nic nenačítá. **Generovat** obnoví pouze definici. **Výchozí volby**

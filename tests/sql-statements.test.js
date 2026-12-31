@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import {
   omitOracleEditionClause,
+  omitOracleTriggerEnable,
   splitSqlStatements,
   statementAtCursor,
   statementsFromCursorLine,
@@ -10,6 +11,23 @@ import {
 
 const parts = (sql, dialect) =>
   splitSqlStatements(sql, dialect).map((statement) => statement.sql);
+
+test('omit only the final Oracle trigger ENABLE statement', () => {
+  const ddl =
+    'CREATE TRIGGER T AFTER UPDATE ON X BEGIN\n' +
+    "  log('ALTER TRIGGER T ENABLE;');\nEND;";
+  for (const end of ['', '\r\n/']) {
+    for (const name of ['T', '"APP"."A B"', '"T.X"']) {
+      const sql = ddl + end + '\r\n  ALTER TRIGGER ' + name;
+      assert.equal(omitOracleTriggerEnable(sql + ' ENABLE;\n'), ddl + end);
+      assert.equal(omitOracleTriggerEnable(sql + ' enable'), ddl + end);
+      const disabled = sql + ' DISABLE;';
+      assert.equal(omitOracleTriggerEnable(disabled), disabled);
+    }
+  }
+  const comment = ddl + '\n-- ALTER TRIGGER T ENABLE;';
+  assert.equal(omitOracleTriggerEnable(comment), comment);
+});
 
 test('remove only edition clauses in Oracle CREATE headers', () => {
   const body = [
