@@ -180,6 +180,7 @@ test('Oracle binds the object type before page bounds', async () => {
   const pages = [];
   const records = async (sql, binds, limit) => {
     assert.match(sql, /owner=:1 AND object_type=:2/);
+    assert.match(sql, /^SELECT /);
     assert.match(sql, /catalog_row > :3 AND catalog_row <= :4/);
     pages.push(binds);
     return pages.length === 1 ? Array(limit).fill(table) : [];

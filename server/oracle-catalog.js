@@ -71,7 +71,7 @@ export async function listOracleObjects(records, schema, type) {
     // Array binds follow occurrence order, even with numeric placeholders.
     const page = await records(
       [
-        source,
+        // Thin reports a leading WITH as unknown during read-only checks.
         'SELECT "schema", "name", "type", label, hint,',
         '  CASE WHEN "type"=\'INDEX\' THEN',
         '    (SELECT i.status FROM all_indexes i',
@@ -85,6 +85,7 @@ export async function listOracleObjects(records, schema, type) {
         '    (SELECT t.status FROM all_triggers t',
         '     WHERE t.owner=o."schema" AND t.trigger_name=o."name")',
         '  END AS "activation" FROM (',
+        source,
         '      SELECT owner AS "schema", object_name AS "name", ' +
           'object_type AS "type", status, label, hint,',
         '        ROW_NUMBER() OVER (ORDER BY object_type, object_name) ' +
@@ -107,10 +108,9 @@ export async function oracleExplorerDetail(records, { type, schema, name }) {
     'PUBLIC SYNONYM': `SELECT table_owner, table_name FROM all_synonyms
       WHERE owner='PUBLIC' AND table_owner=:1 AND synonym_name=:2
         AND db_link IS NULL`,
-    'DATABASE LINK': `WITH target_schema AS (SELECT :1 AS wanted FROM dual)
-      SELECT owner, db_link, username, host,
+    'DATABASE LINK': `SELECT owner, db_link, username, host,
              TO_CHAR(created, 'YYYY-MM-DD HH24:MI:SS') AS created
-      FROM all_db_links CROSS JOIN target_schema
+      FROM all_db_links CROSS JOIN (SELECT :1 AS wanted FROM dual)
       WHERE ${linkFilter} AND ${linkName}=:2`,
     'RECYCLE BIN': `SELECT original_name, type, droptime, object_name,
       ts_name, can_undrop, can_purge FROM user_recyclebin

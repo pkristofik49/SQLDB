@@ -80,6 +80,51 @@ Databázi zastavíte pomocí `docker compose stop` a znovu spustíte příkazem
 [Inicializační SQL](postgres/init.sql) se provádí jen při prvním spuštění s
 prázdným svazkem. Soubor `data/postgres/admin` patří účtu `postgres`.
 
+## Testovací Oracle v Dockeru
+
+Obě služby běží nezávisle na projektu PostgreSQL a naslouchají jen na
+`127.0.0.1`. Příkazy spouštějte z kořene SQLDB s Node.js 24.
+
+| Služba   | Verze          | Port | Service name | Trvalý svazek       |
+| -------- | -------------- | ---- | ------------ | ------------------- |
+| oracle19 | 19c Enterprise | 1521 | ORCLPDB1     | sqldb-oracle19-data |
+| oracle26 | 26ai Free      | 1522 | FREEPDB1     | sqldb-oracle26-data |
+
+Pro Oracle 26ai Free spusťte
+
+```powershell
+docker compose -f oracle/compose.yml up -d --wait --wait-timeout 1200 oracle26
+node scripts/prepare-oracle.js 26ai
+```
+
+Pro 19c potřebujete účet s přístupem k obrazu Database Enterprise v
+[Oracle Container Registry](https://container-registry.oracle.com/). Přijměte
+příslušné podmínky v registru a přihlaste Docker. Přihlašovací údaje zadávejte
+interaktivně.
+
+```powershell
+docker login container-registry.oracle.com
+docker compose -f oracle/compose.yml up -d --wait --wait-timeout 1200 oracle19
+node scripts/prepare-oracle.js 19c
+```
+
+Volba `--profile-only` za verzí založí pouze definici databáze v kategorii DEV.
+Bez této volby skript na prázdném profilu vytvoří testovací účty a
+[vzorová data](oracle/demo.sql). Opakované spuštění s již založenými přístupy
+jen ověří spojení. Hesla účtů se generují náhodně a ukládají do úložiště SQLDB.
+Účty správce se do SQLDB neukládají. Správu lze provádět přímo v kontejneru přes
+`docker exec -it sqldb-oracle26 sqlplus / as sysdba`.
+
+- `SQLDB_APP` dovoluje zápis s ručním potvrzením. Obsahuje 500 zákazníků, 10 000
+  objednávek, balíček SALES, trigger, synonyma, položku koše a záměrně neplatné
+  objekty DEMO_INVALID_FN a DEMO_INVALID_PROC.
+- `SQLDB_REPORT` nabízí v režimu čtení pohled CITY_SALES.
+- `SQLDB_PROXY[SQLDB_REPORT]` zpřístupňuje stejný pohled přes proxy.
+
+Po přidání profilů obnovte stránku SQLDB. Službu lze zastavit například pomocí
+`docker compose -f oracle/compose.yml stop oracle26` a znovu spustit pomocí
+`docker compose -f oracle/compose.yml start oracle26`.
+
 ## Funkce
 
 - V projektu lze vybrat místní složku nebo zadat její úplnou cestu na počítači,

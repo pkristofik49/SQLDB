@@ -1,0 +1,31 @@
+name: sqldb-oracle
+services:
+  oracle19:
+    image: container-registry.oracle.com/database/enterprise:19.3.0.0
+    container_name: sqldb-oracle19
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:1521:1521'
+    shm_size: 2g
+    environment:
+      ORACLE_SID: ORCLCDB
+      ORACLE_PDB: ORCLPDB1
+      ORACLE_CHARACTERSET: AL32UTF8
+      INIT_SGA_SIZE: 1536
+      INIT_PGA_SIZE: 512
+    volumes:
+      - oracle19:/opt/oracle/oradata
+  oracle26:
+    image: container-registry.oracle.com/database/free:latest
+    container_name: sqldb-oracle26
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:1522:1521'
+    shm_size: 2g
+    volumes:
+      - oracle26:/opt/oracle/oradata
+volumes:
+  oracle19:
+    name: sqldb-oracle19-data
+  oracle26:
+    name: sqldb-oracle26-data
