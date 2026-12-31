@@ -1,14 +1,10 @@
 import { watch, onBeforeUnmount } from 'vue';
 import { api } from './api';
+import { worksheetName } from '../shared/worksheet-name';
+import { connectionTarget } from './workspace';
 
 const path = (file) => '/worksheet-files/' + encodeURIComponent(file);
 const journal = (file) => 'sqldb-pending:' + file;
-const newFile = () =>
-  'query-' +
-  Date.now() +
-  '-' +
-  crypto.randomUUID().replaceAll('-', '').slice(0, 16) +
-  '.sql';
 
 // Keep a disk file for offline PWA use, separate from the localStorage index.
 async function offlineFile(file, create = false) {
@@ -58,8 +54,21 @@ export async function readWorksheets() {
   return null;
 }
 
-export function useWorksheetFiles(worksheets, active, notify) {
+export function useWorksheetFiles(worksheets, active, notify, connections) {
   const entries = new Map();
+  function newFile(doc) {
+    const profile = connections.value.find(
+      (item) =>
+        item.id === doc.connectionId && connectionTarget(item) === doc.target,
+    );
+    const date = new Date();
+    let order = doc.id;
+    let file;
+    do {
+      file = worksheetName(profile, order++, date);
+    } while (worksheets.value.some((other) => other.file === file));
+    return file;
+  }
   function backup(doc) {
     try {
       const data = { sql: doc.sql, revision: doc.revision };
@@ -67,6 +76,20 @@ export function useWorksheetFiles(worksheets, active, notify) {
       return true;
     } catch {
       return false;
+    }
+  }
+  function fork(doc, state) {
+    const old = doc.file;
+    doc.file = newFile(doc);
+    doc.filePath = undefined;
+    doc.revision = null;
+    state.saved = undefined;
+    state.connectionId = doc.connectionId;
+    doc.noBackup = !backup(doc);
+    if (!doc.noBackup) {
+      try {
+        localStorage.removeItem(journal(old));
+      } catch {}
     }
   }
   async function flush(doc) {
@@ -78,6 +101,7 @@ export function useWorksheetFiles(worksheets, active, notify) {
       if (doc.saving && !doc.saveFailed) return flush(doc);
       return;
     }
+    if (!state.connectionId && doc.connectionId) fork(doc, state);
     if (state.saved === doc.sql) {
       doc.saveFailed = false;
       doc.saving = false;
@@ -99,11 +123,19 @@ export function useWorksheetFiles(worksheets, active, notify) {
         if (!data.revision) throw new Error();
         doc.revision = data.revision;
         doc.filePath = data.filePath;
+        if (data.file && data.file !== file) {
+          doc.file = data.file;
+          if (sql !== doc.sql && backup(doc)) {
+            try {
+              localStorage.removeItem(journal(file));
+            } catch {}
+          }
+        }
         state.forked = false;
         doc.noBackup = false;
         state.saved = sql;
         doc.saveFailed = false;
-        await cacheFile(file, sql);
+        await cacheFile(doc.file, sql);
         if (sql === doc.sql) {
           doc.saving = false;
           try {
@@ -113,15 +145,7 @@ export function useWorksheetFiles(worksheets, active, notify) {
       } catch (error) {
         if (error.status === 409 && !state.forked) {
           state.forked = true;
-          doc.file = newFile();
-          doc.filePath = undefined;
-          doc.revision = null;
-          state.saved = undefined;
-          if (backup(doc)) {
-            try {
-              localStorage.removeItem(journal(file));
-            } catch {}
-          }
+          fork(doc, state);
           notify('workspace.fileConflict');
         } else {
           backup(doc);
@@ -132,23 +156,33 @@ export function useWorksheetFiles(worksheets, active, notify) {
     })();
     await state.writing;
     state.writing = null;
-    if (doc.file !== file || sql !== doc.sql) return flush(doc);
+    if (
+      doc.file !== file ||
+      sql !== doc.sql ||
+      (!state.connectionId && doc.connectionId)
+    )
+      return flush(doc);
     if (doc.saveFailed && entries.has(doc))
       state.timer = setTimeout(() => flush(doc), 15000);
   }
   watch(
-    () => worksheets.value.map((doc) => [doc, doc.sql]),
+    () => worksheets.value.map((doc) => [doc, doc.sql, doc.connectionId]),
     (items) => {
-      for (const [doc, sql] of items) {
+      for (const [doc, sql, connectionId] of items) {
         if (doc.fileError) continue;
         let entry = entries.get(doc);
         if (!entry) {
           const saved = doc.revision && !doc.pending ? sql : undefined;
-          doc.file ||= newFile();
+          doc.file ||= newFile(doc);
           doc.revision ??= null;
-          entry = { saved };
+          entry = { saved, connectionId };
           entries.set(doc, entry);
           if (saved === undefined) doc.noBackup = !backup(doc);
+        }
+        if (!entry.connectionId && connectionId) {
+          doc.saving = true;
+          flush(doc);
+          continue;
         }
         if (entry.last === sql) continue;
         entry.last = sql;

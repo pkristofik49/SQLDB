@@ -9,9 +9,25 @@ import {
 import { join, resolve } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { translate } from '../shared/i18n.js';
+import { validWorksheetName } from '../shared/worksheet-name.js';
 import { checkDirectory } from './project-directory.js';
 
 const maxChars = 4_000_000;
+const legacy = /^query-\d{13}-[a-f0-9]{16}\.sql$/;
+const writeOptions = { flag: 'wx', mode: 0o600, flush: true };
+
+// Older clients require their exact name. New clients accept the next
+// free number if multiple windows are created in the same second.
+function* candidates(file) {
+  if (legacy.test(file)) {
+    yield file;
+    return;
+  }
+  const prefix = file.slice(0, file.lastIndexOf('_') + 1);
+  const first = Number(file.slice(prefix.length, -4));
+  for (let n = first; n < first + 1000 && n < 1e10; n++)
+    yield prefix + n + '.sql';
+}
 
 function invalid(status = 400) {
   const key = status === 409 ? 'workspace.fileConflict' : 'workspace.fileError';
@@ -45,28 +61,19 @@ export function worksheetFiles(db, defaultFolder, getSettings) {
   const remember = db.prepare(
     'INSERT INTO worksheet_locations (file, folder) VALUES (?, ?)',
   );
-  function locate(file, create = false) {
-    if (!/^query-\d{13}-[a-f0-9]{16}\.sql$/.test(file)) invalid();
-    const mapped = location.get(file)?.folder;
-    let folder = mapped || defaultFolder;
-    if (!mapped && create) {
-      const custom = getSettings().worksheetDirectory;
-      if (
-        custom &&
-        !lstatSync(join(defaultFolder, file), { throwIfNoEntry: false })
-      )
-        folder = custom;
-    }
+  function prepare(folder) {
     if (folder === defaultFolder)
       mkdirSync(folder, { recursive: true, mode: 0o700 });
     if (!lstatSync(folder).isDirectory()) invalid();
-    return {
-      target: join(folder, file),
-      newFolder: !mapped && folder !== defaultFolder ? folder : null,
-    };
+  }
+  function locate(file) {
+    if (!legacy.test(file) && !validWorksheetName(file)) invalid();
+    const folder = location.get(file)?.folder || defaultFolder;
+    prepare(folder);
+    return join(folder, file);
   }
   function read(file) {
-    return readTarget(locate(file).target);
+    return readTarget(locate(file));
   }
   function readTarget(target) {
     const stat = lstatSync(target, { throwIfNoEntry: false });
@@ -79,28 +86,41 @@ export function worksheetFiles(db, defaultFolder, getSettings) {
   function revision(sql) {
     return createHash('sha256').update(sql).digest('hex');
   }
+  function create(file, sql) {
+    const folder = getSettings().worksheetDirectory || defaultFolder;
+    prepare(folder);
+    for (const name of candidates(file)) {
+      if (location.get(name)) continue;
+      if (
+        folder !== defaultFolder &&
+        lstatSync(join(defaultFolder, name), { throwIfNoEntry: false })
+      )
+        continue;
+      const target = join(folder, name);
+      try {
+        writeFileSync(target, sql, writeOptions);
+      } catch (error) {
+        if (error.code === 'EEXIST') continue;
+        throw error;
+      }
+      if (folder !== defaultFolder) remember.run(name, folder);
+      return { file: name, revision: revision(sql), filePath: target };
+    }
+    invalid(legacy.test(file) ? 409 : 400);
+  }
   function save(file, body) {
     const sql = body?.sql;
     if (typeof sql !== 'string' || sql.length > maxChars) invalid();
-    const { target, newFolder } = locate(file, body.revision === null);
-    const options = { flag: 'wx', mode: 0o600, flush: true };
-    if (newFolder) {
-      // Exclusive creation never replaces an unrelated file in this folder.
-      try {
-        writeFileSync(target, sql, options);
-      } catch (error) {
-        if (error.code === 'EEXIST') invalid(409);
-        throw error;
-      }
-      remember.run(file, newFolder);
-      return { revision: revision(sql), filePath: target };
-    }
+    if (body.revision === null && validWorksheetName(file))
+      return create(file, sql);
+    const target = locate(file);
     const previous = readTarget(target);
     if (previous?.sql === sql)
       return { revision: previous.revision, filePath: target };
     if ((previous?.revision ?? null) !== body.revision) invalid(409);
+    if (!previous && !location.get(file)) return create(file, sql);
     const temp = target + '.' + randomUUID() + '.tmp';
-    writeFileSync(temp, sql, options);
+    writeFileSync(temp, sql, writeOptions);
     try {
       renameSync(temp, target);
     } catch (error) {

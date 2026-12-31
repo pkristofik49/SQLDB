@@ -2,6 +2,8 @@ import { test, expect } from './fixtures';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+const demoFile = /^Demo_·_E-shop_SQLite_sqleditor_\d{8}_\d{6}_\d+\.sql$/;
+
 async function open(page) {
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
@@ -53,6 +55,7 @@ test('choose a folder for new worksheets and restore the default', async ({
     await editor.fill('SELECT 981;');
     await saved(page);
     const [, doc] = await index(page);
+    expect(doc.file).toMatch(demoFile);
     const path = join(custom, doc.file);
     expect(await readFile(path, 'utf8')).toBe('SELECT 981;');
     await page.reload();
@@ -74,6 +77,31 @@ test('choose a folder for new worksheets and restore the default', async ({
   }
 });
 
+test('binding an unassigned draft gives it a database filename', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('sqldb-tabs'))
+      localStorage.setItem(
+        'sqldb-tabs',
+        JSON.stringify([{ sql: 'SELECT 94;' }]),
+      );
+  });
+  await page.goto('/');
+  await saved(page);
+  const [unbound] = await index(page);
+  expect(unbound.file).toContain('unassigned_local_sqleditor_');
+  await page.locator('.worksheet-binding select').selectOption('demo-sqlite');
+  await expect(page.locator('.worksheet-binding select')).toHaveCount(0);
+  await saved(page);
+  const [bound] = await index(page);
+  expect(bound.file).toMatch(demoFile);
+  await page.reload();
+  await expect(page.locator('.code-input')).toHaveValue('SELECT 94;');
+  await saved(page);
+  expect((await index(page))[0].file).toBe(bound.file);
+});
+
 test('file drafts, conflict protection and closing all tab levels', async ({
   page,
 }) => {
@@ -89,6 +117,7 @@ test('file drafts, conflict protection and closing all tab levels', async ({
   await saved(page);
   expect(puts).toEqual(['SELECT 345;']);
   const [first] = await index(page);
+  expect(first.file).toMatch(demoFile);
   expect(first).not.toHaveProperty('sql');
   const path = '/api/worksheet-files/' + first.file;
   expect((await (await page.request.get(path)).json()).sql).toBe('SELECT 345;');

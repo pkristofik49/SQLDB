@@ -731,6 +731,12 @@ verze se aktivuje po zavření všech oken aplikace.
   dál používají původní soubory. Úplnou cestu ukáže záložka po najetí myší. U
   vlastních složek uchovává SQLDB vazbu souboru na složku v tabulce
   `worksheet_locations` v SQLite.
+- Nové soubory mají název
+  `databáze_uživatel_sqleditor_YYYYMMDD_HHMMSS_pořadí.sql`. Čas je místní,
+  pořadí vychází z čísla editoru. Při shodě názvu se použije další volné číslo.
+  Mezery se nahradí podtržítky. Oracle proxy se zapisuje jako
+  `uživatel[schéma]`. SQLite používá název přístupu nebo `SQLite`. Starší
+  soubory `query-…sql` se dál otevírají pod původním názvem.
 - Soubory `.sql` v UTF-8 zůstávají na disku i po zavření okna. Jejich obsah není
   šifrovaný. Do dotazů nevkládejte hesla.
 - `sqldb-tabs` v prohlížeči drží vazby na soubory, připojení a projekty. Změny

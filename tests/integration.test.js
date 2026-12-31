@@ -82,6 +82,24 @@ test('worksheet files are isolated and detect stale saves', async () => {
     );
 });
 
+test('same-second worksheets never share a file', async () => {
+  const prefix = 'DB_účet[HR]_sqleditor_20261231_070809_';
+  const path = (name) => '/worksheet-files/' + encodeURIComponent(name);
+  const save = (file, sql, revision = null) =>
+    request(path(file), 'PUT', { sql, revision });
+  const name = prefix + '1.sql';
+  const first = await save(name, 'same');
+  const other = await save(name, 'same');
+  assert.equal(first.data.file, name);
+  assert.equal(other.data.file, prefix + '2.sql');
+  const second = other.data.file;
+  assert.equal((await save(second, 'edited', other.data.revision)).status, 200);
+  assert.equal((await request(path(second))).data.sql, 'edited');
+  assert.equal((await request(path(name))).data.sql, 'same');
+  for (const bad of ['../' + name, 'C:' + name, 'sub\\' + name, ' ' + name])
+    assert.equal((await save(bad, 'bad')).status, 400);
+});
+
 test('only new worksheets use the selected folder', async () => {
   const set = (value) =>
     request('/settings/worksheetDirectory', 'PUT', { value });

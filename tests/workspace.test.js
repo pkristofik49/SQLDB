@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { worksheetName, validWorksheetName } from '../shared/worksheet-name.js';
 import {
   connectionTarget,
   bindWorksheet,
@@ -15,6 +16,37 @@ const alpha = {
   filename: 'alpha.sqlite',
 };
 const beta = { id: 'b', name: 'Beta', type: 'sqlite', filename: 'beta.sqlite' };
+
+test('worksheet names use the local clock, login and proxy schema', () => {
+  const date = new Date(2026, 0, 9, 7, 8, 3);
+  const profile = {
+    databaseName: 'AHOLD - g5acccz',
+    username: 'test',
+    proxySchema: 'gcen_own',
+  };
+  const name = worksheetName(profile, 12, date);
+  assert.equal(
+    name,
+    'AHOLD_-_g5acccz_test[gcen_own]_sqleditor_20260109_070803_12.sql',
+  );
+  assert.ok(validWorksheetName(name));
+  assert.equal(
+    worksheetName({ ...alpha, userLabel: 'Můj účet' }, 1, date),
+    'Alpha_Můj_účet_sqleditor_20260109_070803_1.sql',
+  );
+  const long = worksheetName(
+    {
+      databaseName: 'CON.test: /..' + 'Č'.repeat(120),
+      username: 'user 1@db',
+    },
+    8,
+    date,
+  );
+  assert.ok(validWorksheetName(long));
+  assert.ok(!long.includes(' '));
+  assert.ok(!long.includes('/'));
+  assert.ok(Buffer.byteLength(long) <= 200);
+});
 
 test('a worksheet resolves only its permanently assigned database', () => {
   const [tab] = restoreWorksheets(null, 'SELECT 1');

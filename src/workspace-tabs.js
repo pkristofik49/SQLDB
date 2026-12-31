@@ -25,6 +25,7 @@ function sameConnection(a, b) {
 
 export function useWorkspaceTabs({
   defaultSql,
+  initializing,
   connections,
   databases,
   notify,
@@ -70,7 +71,9 @@ export function useWorkspaceTabs({
   const worksheets = computed(() =>
     tabs.value.filter((doc) => typeof doc.sql === 'string'),
   );
-  const flush = useWorksheetFiles(worksheets, tab, notify);
+  // The initial editor may be bound to the demo during startup.
+  const ready = computed(() => (initializing.value ? [] : worksheets.value));
+  const flush = useWorksheetFiles(ready, tab, notify, connections);
 
   function projectFor(profile) {
     return project.value?.connectionIds.includes(profile.id)

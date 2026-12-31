@@ -195,6 +195,7 @@ const {
   closeDetails,
 } = useWorkspaceTabs({
   defaultSql,
+  initializing,
   connections,
   databases,
   notify,
