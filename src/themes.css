@@ -74,17 +74,21 @@
   }
   .theme-settings .theme-menu::before,
   .theme-menu option:not(:disabled)::before {
-    content: '';
+    content: var(--swatch-symbol);
     flex: none;
-    width: 16px;
-    height: 16px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    font:
+      14px/1 'Segoe UI Symbol',
+      sans-serif;
+    color: var(--swatch-ink);
     border-radius: 50%;
-    background: linear-gradient(
-      135deg,
-      var(--swatch-bg) 48%,
-      var(--swatch-accent) 52%
+    background: hsl(
+      from var(--swatch-accent) h clamp(55, s, 85) var(--swatch-lightness) / 1
     );
-    box-shadow: inset 0 0 0 1px #80808066;
+    box-shadow: 0 0 0 1px #80808080;
   }
 }
 .export-format {

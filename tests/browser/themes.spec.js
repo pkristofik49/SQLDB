@@ -19,18 +19,26 @@ test('theme menus show a distinct swatch before each preset', async ({
     await menu.click();
     const options = menu.locator('option').first();
     await expect(options).toBeInViewport({ ratio: 1 });
-    const swatches = await menu
-      .locator('option')
-      .evaluateAll((items) =>
-        items
-          .slice(0, 6)
-          .map((item) => getComputedStyle(item, '::before').backgroundImage),
-      );
-    expect(new Set(swatches).size).toBe(6);
+    const swatches = await menu.locator('option').evaluateAll((items) => {
+      const ctx = document.createElement('canvas').getContext('2d');
+      return items.slice(0, 6).map((item) => {
+        const color = getComputedStyle(item, '::before').backgroundColor;
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+        return { color, brightness: 0.213 * r + 0.715 * g + 0.072 * b };
+      });
+    });
+    expect(new Set(swatches.map((s) => s.color)).size).toBe(6);
+    for (let i = 0; i < 6; i += 2) {
+      const delta = swatches[i + 1].brightness - swatches[i].brightness;
+      expect(delta).toBeGreaterThan(70);
+    }
     await page.screenshot({ path: 'test-results/menu-' + name + '.png' });
     await page.keyboard.press('Escape');
   }
   await check(page.locator('.theme-picker select'), 'top');
+  await page.locator('.theme-picker select').selectOption('light');
   await page.setViewportSize({ width: 390, height: 844 });
   await check(page.locator('.theme-picker select'), 'mobile');
   await page.setViewportSize({ width: 1280, height: 720 });

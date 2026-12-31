@@ -79,11 +79,15 @@ try {
 } catch {}
 export const themeName = (item) => item.name ?? t(`settings.${item.base}`);
 export function themeSwatch({ base, values }) {
-  const color = (key) =>
-    validAttribute(key, values[key]) ? values[key] : defaultValue(base, key);
+  const key = 'theme-accent-a4e7bd';
+  const dark = themeMode(base) === 'dark';
   return {
-    '--swatch-bg': color('theme-surface-101416'),
-    '--swatch-accent': color('theme-accent-a4e7bd'),
+    '--swatch-accent': validAttribute(key, values[key])
+      ? values[key]
+      : defaultValue(base, key),
+    '--swatch-lightness': dark ? '30%' : '80%',
+    '--swatch-symbol': dark ? '"☾"' : '"☀︎"',
+    '--swatch-ink': dark ? '#fff' : '#17202a',
   };
 }
 
@@ -95,7 +99,8 @@ export function themeOptionName(item) {
     : item.base.endsWith('Plum')
       ? '🟣'
       : '🟢';
-  return icon + ' ' + name;
+  const mode = themeMode(item.base) === 'dark' ? '☾' : '☀︎';
+  return icon + ' ' + mode + ' ' + name;
 }
 export const themeLibrary = library(
   '/themes',
