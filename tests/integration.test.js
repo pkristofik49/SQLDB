@@ -179,6 +179,13 @@ test('only new worksheets use the selected folder', async () => {
     const second = await save(2, 'new');
     assert.equal(second.data.filePath, join(custom, file(2)));
     assert.equal(readFileSync(join(custom, file(2)), 'utf8'), 'new');
+    const browse = (path = '', read = false) =>
+      request('/locations/sqldb/files', 'POST', { path, read });
+    assert.deepEqual((await browse()).data.entries, [
+      { name: file(2), folder: false },
+    ]);
+    assert.equal((await browse(file(2), true)).data.text, 'new');
+    assert.equal((await browse('../worksheets')).status, 400);
     assert.equal(existsSync(join(original, file(2))), false);
     const reopened = createStore(directory);
     try {
@@ -192,6 +199,7 @@ test('only new worksheets use the selected folder', async () => {
     assert.equal(readFileSync(join(custom, file(3)), 'utf8'), 'unrelated');
     assert.equal(store.worksheets.read(file(3)), null);
     assert.equal((await set('')).data.worksheetDirectory, '');
+    assert.equal((await browse(file(1), true)).data.text, 'still here');
     const after = await save(2, 'updated', second.data.revision);
     assert.equal(after.data.filePath, join(custom, file(2)));
     assert.equal((await save(2, 'stale', second.data.revision)).status, 409);
@@ -377,7 +385,15 @@ test('SQLite settings persist and validate individual switches', async () => {
     databaseLocations: [{ id: '1', name: 'LOCAL' }],
     databaseLabel: '(DATABASE_CATEGORY) DATABASE_NAME (DATABASE_LOCATION)',
     activityBar: {
-      order: ['connections', 'explorer', 'projects', 'files', 'network', 'sql'],
+      order: [
+        'connections',
+        'explorer',
+        'projects',
+        'files',
+        'locations',
+        'network',
+        'sql',
+      ],
       hidden: [],
     },
     connectionToolbar: [

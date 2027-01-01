@@ -41,6 +41,9 @@ export function createSettings(
     for (const { name, value } of select.all()) {
       if (Object.hasOwn(defaults, name)) settings[name] = JSON.parse(value);
     }
+    const { order } = settings.activityBar;
+    if (!order.includes('locations'))
+      order.splice(order.indexOf('files') + 1, 0, 'locations');
     // Append newly supported types without reordering saved preferences.
     const types = settings.explorerTypes;
     if (types.order.length < defaultTypes.order.length) {

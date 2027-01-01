@@ -5,6 +5,7 @@ export const activityItems = {
   explorer: { icon: 'Database', label: 'bar.explorer', pane: true },
   projects: { icon: 'FolderOpen', label: 'bar.projects', pane: true },
   files: { icon: 'Files', label: 'projects.files', pane: true },
+  locations: { icon: 'FolderTree', label: 'bar.locations', pane: true },
   network: { icon: 'Network', label: 'network.title' },
   sql: { icon: 'History', label: 'nav.history' },
 };

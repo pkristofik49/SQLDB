@@ -140,6 +140,7 @@ const {
   explorerCollapsed,
   projectsCollapsed,
   filesCollapsed,
+  locationsCollapsed,
   editorPercent,
   editorMin,
   editorMax,
@@ -177,6 +178,11 @@ const modalOpen = ref(false),
   pendingConnection = ref(null),
   passwordError = ref(''),
   rememberPassword = ref(false);
+const fileLocations = computed(() => {
+  const config = settings.value;
+  const path = config?.worksheetDirectory || config?.defaultWorksheetDirectory;
+  return path ? [{ id: 'sqldb', name: 'SQLDB', path }] : [];
+});
 const fileProject = ref('');
 const accountSelection = ref(null);
 function browseFiles(id) {
@@ -1893,6 +1899,7 @@ onBeforeUnmount(() => {
           explorer: explorerCollapsed,
           projects: projectsCollapsed,
           files: filesCollapsed,
+          locations: locationsCollapsed,
         }"
         @change="saveLayout"
       >
@@ -2079,6 +2086,13 @@ onBeforeUnmount(() => {
             v-model:collapsed="filesCollapsed"
             :style="paneStyle"
             :projects="projects"
+          />
+        </template>
+        <template #locations="{ paneStyle }">
+          <ProjectFiles
+            v-model:collapsed="locationsCollapsed"
+            :style="paneStyle"
+            :locations="fileLocations"
           />
         </template>
         <template #projects="{ paneStyle }">

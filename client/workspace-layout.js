@@ -1,7 +1,13 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount, provide } from 'vue';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const defaultPanes = ['connections', 'explorer', 'projects', 'files'];
+const defaultPanes = [
+  'connections',
+  'explorer',
+  'projects',
+  'files',
+  'locations',
+];
 export function useWorkspaceLayout() {
   let saved;
   try {
@@ -38,11 +44,12 @@ export function useWorkspaceLayout() {
   const explorerCollapsed = ref(saved?.explorerCollapsed === true);
   const projectsCollapsed = ref(saved?.projectsCollapsed !== false);
   const filesCollapsed = ref(saved?.filesCollapsed === true);
+  const locationsCollapsed = ref(saved?.locationsCollapsed === true);
   const hidden = ref(
     defaultPanes.filter(
       (name) =>
         saved?.hiddenPanes?.includes?.(name) ||
-        (name === 'files' && !order.includes(name)),
+        (['files', 'locations'].includes(name) && !order.includes(name)),
     ),
   );
   const visibleOrder = computed({
@@ -79,6 +86,7 @@ export function useWorkspaceLayout() {
       explorerCollapsed,
       projectsCollapsed,
       filesCollapsed,
+      locationsCollapsed,
       paneOrder,
       hidden,
     ],
@@ -147,6 +155,7 @@ export function useWorkspaceLayout() {
           explorerCollapsed: explorerCollapsed.value,
           projectsCollapsed: projectsCollapsed.value,
           filesCollapsed: filesCollapsed.value,
+          locationsCollapsed: locationsCollapsed.value,
           paneOrder: paneOrder.value,
           hiddenPanes: hidden.value,
         }),
@@ -194,6 +203,7 @@ export function useWorkspaceLayout() {
     explorerCollapsed: collapseState('explorer', explorerCollapsed),
     projectsCollapsed: collapseState('projects', projectsCollapsed),
     filesCollapsed: collapseState('files', filesCollapsed),
+    locationsCollapsed: collapseState('locations', locationsCollapsed),
     editorPercent,
     editorMin,
     editorMax,

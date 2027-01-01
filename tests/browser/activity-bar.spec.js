@@ -80,11 +80,11 @@ test('left bar drafts, separators, visibility and order', async ({ page }) => {
     await page.goto('/');
     await expect(network).toBeVisible();
     await open();
-    await rows.nth(4).locator('input').uncheck();
+    await rows.nth(5).locator('input').uncheck();
     await page.locator('.app-settings').getByText('Cancel').click();
     await expect(network).toBeVisible();
     await open();
-    await rows.nth(4).locator('input').uncheck();
+    await rows.nth(5).locator('input').uncheck();
     await rows.nth(2).dragTo(rows.first());
     await expect(rows.first()).toContainText('Projects');
     const add = page.getByText('Add separator', { exact: true });
@@ -111,12 +111,12 @@ test('left bar drafts, separators, visibility and order', async ({ page }) => {
     await open();
     await rows.first().locator('input').uncheck();
     await rows.first().getByTitle('Remove separator').click();
-    await expect(rows).toHaveCount(7);
+    await expect(rows).toHaveCount(8);
     await page.getByText('Save changes', { exact: true }).click();
     await expect(bar.locator('.bar-divider')).toHaveCount(1);
     await open();
     await page.getByText('Restore default bar').click();
-    await expect(rows).toHaveCount(6);
+    await expect(rows).toHaveCount(7);
     await page.getByText('Save changes', { exact: true }).click();
     await expect(network).toBeVisible();
   } finally {
@@ -167,7 +167,12 @@ test('only enabled section icons allow matching sidebar panels', async ({
     await expect(page.locator('.projects-pane')).toHaveCount(0);
     await expect(page.getByText('readme.txt')).toBeVisible();
     await settings();
-    for (const name of ['Connections', 'Database explorer', 'File Explorer'])
+    for (const name of [
+      'Connections',
+      'Database explorer',
+      'File Explorer',
+      'File Explorer 2',
+    ])
       await check(name).uncheck();
     await save();
     await expect(page.locator('.manage-button')).toHaveCount(0);

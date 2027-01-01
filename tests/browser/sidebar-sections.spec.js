@@ -88,8 +88,8 @@ test('visible sections persist and maximize restores prior layout', async ({
   await page.goto('/');
   const panes = page.locator('.sidebar-panes > section');
   const buttons = page.locator('.activity-main button[data-pane]');
-  await expect(buttons).toHaveCount(4);
-  const files = buttons.last();
+  await expect(buttons).toHaveCount(5);
+  const files = buttons.nth(3);
   await expect(files).toHaveAttribute('aria-pressed', 'false');
   await files.click();
   await expect(files).toHaveAttribute('aria-pressed', 'true');
@@ -129,8 +129,8 @@ test('visible sections persist and maximize restores prior layout', async ({
   await buttons.nth(2).click();
   await expect(page.locator('.empty-panes')).toBeVisible();
   for (const button of await buttons.all()) await button.click();
-  await expect(panes).toHaveCount(4);
+  await expect(panes).toHaveCount(5);
   await expect(panes.nth(1)).toHaveClass(/explorer-pane/);
   await expect(panes.nth(2)).toHaveClass(/connections-pane/);
-  await expect(panes.last()).toHaveClass(/project-files/);
+  await expect(panes.last()).toHaveClass(/location-files/);
 });

@@ -189,5 +189,5 @@ export function worksheetFiles(db, defaultFolder, getSettings) {
     }
     return { revision: revision(sql), filePath: target };
   }
-  return { read, save };
+  return { read, save, defaultDirectory: () => destination(null) };
 }

@@ -3,6 +3,47 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+test('File Explorer 2 browses the SQL folder without a project', async ({
+  page,
+}) => {
+  const config = await (await page.request.get('/api/settings')).json();
+  const root = mkdtempSync(join(tmpdir(), 'sqldb-location-'));
+  const set = (value) =>
+    page.request.put('/api/settings/worksheetDirectory', { data: { value } });
+  try {
+    mkdirSync(join(root, 'scripts'));
+    writeFileSync(join(root, 'scripts', 'example.sql'), 'select 42;');
+    writeFileSync(join(root, 'a.txt'), 'notes');
+    expect((await set(root)).ok()).toBe(true);
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    const button = page.locator('[data-item="locations"]');
+    await expect(button).toHaveAccessibleName(/File Explorer 2/);
+    await button.click();
+    const pane = page.getByRole('region', { name: 'File Explorer 2' });
+    const item = (name) => pane.getByRole('treeitem', { name, exact: true });
+    await expect(item('SQLDB')).toHaveAttribute('title', root);
+    await expect(pane.getByRole('treeitem').nth(1)).toHaveText('scripts');
+    await item('scripts').press('ArrowRight');
+    await expect(item('example.sql')).toBeVisible();
+    await item('scripts').press('ArrowRight');
+    await expect(item('example.sql')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toContainText('select 42;');
+    await page.keyboard.press('Escape');
+    await pane.locator('.pane-maximize').click();
+    await pane.screenshot({ path: 'test-results/locations.png' });
+    await pane.getByTitle('Sbalit všechny složky souborů').click();
+    await expect(item('scripts')).toHaveCount(0);
+    await page.reload();
+    await expect(item('a.txt')).toBeVisible();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+  } finally {
+    await set(config.worksheetDirectory);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('browse project and Git roots, navigate and preview files', async ({
   page,
 }) => {

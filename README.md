@@ -166,6 +166,13 @@ projektu. Zobrazí místní složku a kořen repozitáře. Kliknutím rozbalíte
 souboru do 1 MB. Náhled je jen pro čtení. Průzkumník vynechává symbolické odkazy
 a adresáře `.git`.
 
+**File Explorer 2** otevřete ikonou stromu složek v levé liště. Umístění
+**SQLDB** ukazuje výchozí složku pro SQL okna z nastavení SQL editoru (i bez
+vybraného projektu). Složky jsou ve stromu před soubory. Šipka vpravo rozbalí
+složku nebo přejde na první položku, šipka vlevo ji sbalí nebo přejde na
+nadřazenou složku. Dvojklik nebo Enter otevře náhled souboru jen pro čtení.
+Tlačítko Obnovit soubory načte změny na disku.
+
 Použijte HTTPS, HTTP nebo SSH, například `git@example.org:team/app.git`. Do
 adresy nevkládejte hesla ani tokeny. Klonování používá Git na počítači se
 serverem SQLDB. Pro soukromé repozitáře předem nastavte přístup ve správci
@@ -678,12 +685,12 @@ samostatném okně PWA se tlačítko instalace nezobrazuje.
 Tlačítko **Instalovat aplikaci** spustí instalační výzvu prohlížeče, pokud ji
 prohlížeč poskytl. Jinak zobrazí samostatný dialog s postupem instalace.
 
-Čtyři ikony v levé liště ovládají viditelnost sekcí Připojení, Průzkumník
-databáze, Projekty a Průzkumník souborů. Otevření souborů u názvu projektu
-zobrazí a rozbalí sekci pro zvolený projekt. Zvýrazněné ikony označují zobrazené
-sekce. Volba se ukládá v prohlížeči. Šipka v záhlaví sbalí jen obsah sekce.
-Ikona maximalizace rozbalí vybranou sekci a sbalí ostatní. Dalším kliknutím
-obnovíte předchozí rozložení.
+Pět ikon v levé liště ovládá viditelnost sekcí Připojení, Průzkumník databáze,
+Projekty, Průzkumník souborů a File Explorer 2. Otevření souborů u názvu
+projektu zobrazí a rozbalí sekci pro zvolený projekt. Zvýrazněné ikony označují
+zobrazené sekce. Volba se ukládá v prohlížeči. Šipka v záhlaví sbalí jen obsah
+sekce. Ikona maximalizace rozbalí vybranou sekci a sbalí ostatní. Dalším
+kliknutím obnovíte předchozí rozložení.
 
 ## Jazyk a vzhled
 

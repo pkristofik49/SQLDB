@@ -24,7 +24,13 @@ const expanded = computed(() =>
   panes.value.filter((name) => !props.collapsed[name]),
 );
 const group = computed(() => [...expanded.value].sort().join('-'));
-const defaults = { connections: 210, explorer: 160, projects: 100, files: 180 };
+const defaults = {
+  connections: 210,
+  explorer: 160,
+  projects: 100,
+  files: 180,
+  locations: 180,
+};
 const splitLabels = {
   'connections-explorer': 'layout.connectionsResize',
   'connections-projects': 'layout.connectionsProjectsResize',
@@ -47,7 +53,7 @@ const layout = computed(() => {
     return Number.isFinite(value) && value > 0 ? value : 1;
   });
   const total = sum(weights);
-  // Keep dividers movable even when all four sections share a short panel.
+  // Keep dividers movable even when all sections share a short panel.
   const limit = (usable / names.length) * 0.8;
   const minimum = names.map((name) => Math.min(defaults[name], limit));
   // Redistribute only the space remaining above each pane's minimum.
@@ -71,7 +77,7 @@ const dividers = computed(() => {
     const label = splitLabels[[above, below].sort().join('-')];
     result[above] = {
       below,
-      label,
+      label: label ?? 'layout.locationsResize',
       pair,
       max: Math.max(top.min, pair - bottom.min),
     };

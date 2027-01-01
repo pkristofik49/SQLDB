@@ -6,7 +6,15 @@ import Icon from './AppIcon.vue';
 import PaneToggle from './PaneToggle.vue';
 import '../project-files.css';
 
-const props = defineProps({ projects: Array });
+const props = defineProps({
+  projects: { type: Array, default: () => [] },
+  locations: Array,
+});
+const pane = computed(() => (props.locations ? 'locations' : 'files'));
+const title = computed(() =>
+  t(props.locations ? 'bar.locations' : 'projects.files'),
+);
+const heading = computed(() => pane.value + '-file-title');
 const selected = defineModel({ type: String });
 const collapsed = defineModel('collapsed', { type: Boolean });
 const available = computed(() =>
@@ -48,12 +56,18 @@ function entry(parent, item) {
     ...item,
     path,
     git: parent.git,
+    location: parent.location,
     id: parent.id + '/' + item.name,
     level: parent.level + 1,
     parentId: parent.id,
   };
 }
 function request(node, read = false) {
+  if (node.location)
+    return api('/locations/' + node.location + '/files', {
+      method: 'POST',
+      body: { path: node.path, read },
+    });
   const body = { git: node.git, path: node.path, read };
   return api('/projects/' + project.value.id + '/files', {
     method: 'POST',
@@ -87,25 +101,35 @@ async function expand(node, reload = false) {
     node.loading = false;
   }
 }
-function loadProject() {
+function loadRoots() {
   const current = project.value;
   roots.value = [];
   active.value = '';
-  if (!current) return;
-  const { directory, gitDirectory } = current;
-  if (gitDirectory) roots.value.push(root(gitDirectory, true));
-  if (directory && directory !== gitDirectory)
-    roots.value.push(root(directory, false));
+  if (props.locations) {
+    roots.value = props.locations.map(({ id, name, path }) => ({
+      ...root(path, false),
+      id,
+      name,
+      location: id,
+    }));
+  } else if (current) {
+    const { directory, gitDirectory } = current;
+    if (gitDirectory) roots.value.push(root(gitDirectory, true));
+    if (directory && directory !== gitDirectory)
+      roots.value.push(root(directory, false));
+  }
+  if (!roots.value.length) return;
   active.value = roots.value[0].id;
   for (const item of roots.value) expand(item);
 }
 watch(
   [
+    () => props.locations,
     () => project.value?.id,
     () => project.value?.directory,
     () => project.value?.gitDirectory,
   ],
-  loadProject,
+  loadRoots,
   { immediate: true },
 );
 
@@ -120,7 +144,7 @@ const rows = computed(() => {
 });
 async function refresh() {
   const folders = rows.value.filter((node) => node.open);
-  if (!folders.length) return loadProject();
+  if (!folders.length) return loadRoots();
   await Promise.all(folders.map((node) => expand(node, true)));
   if (!rows.value.some((node) => node.id === active.value))
     active.value = roots.value[0]?.id ?? '';
@@ -216,15 +240,15 @@ const icons = {
 <template>
   <section
     class="project-files"
-    :class="{ collapsed }"
-    :aria-label="t('projects.files')"
+    :class="{ collapsed, 'location-files': locations }"
+    :aria-label="title"
   >
     <header
       class="sidebar-section-heading"
       tabindex="0"
       :title="t('layout.movePane')"
     >
-      <span>{{ t('projects.files') }}</span>
+      <span>{{ title }}</span>
       <button
         v-for="action in [
           ['projects.filesRefresh', 'RefreshCw', refresh],
@@ -234,7 +258,7 @@ const icons = {
         class="icon-button"
         :title="t(action[0])"
         :aria-label="t(action[0])"
-        :disabled="!project || collapsed"
+        :disabled="!roots.length || collapsed"
         @click="action[2]()"
       >
         <Icon
@@ -244,13 +268,18 @@ const icons = {
       </button>
       <PaneToggle
         v-model="collapsed"
-        pane="files"
-        :expand-label="t('layout.expandFiles')"
-        :collapse-label="t('layout.collapseFiles')"
+        :pane="pane"
+        :expand-label="
+          t(locations ? 'layout.expandLocations' : 'layout.expandFiles')
+        "
+        :collapse-label="
+          t(locations ? 'layout.collapseLocations' : 'layout.collapseFiles')
+        "
       />
     </header>
-    <template v-if="project">
+    <template v-if="roots.length">
       <select
+        v-if="project"
         :value="project.id"
         :aria-label="t('projects.filesProject')"
         @change="selected = $event.target.value"
@@ -266,7 +295,7 @@ const icons = {
       <div
         ref="tree"
         role="tree"
-        :aria-label="project.name"
+        :aria-label="project?.name ?? title"
         class="file-tree"
       >
         <template
@@ -332,17 +361,17 @@ const icons = {
       v-else
       class="schema-message"
     >
-      {{ t('projects.filesSetup') }}
+      {{ t(locations ? 'projects.filesUnavailable' : 'projects.filesSetup') }}
     </p>
     <dialog
       ref="dialog"
       class="modal file-preview"
-      aria-labelledby="file-title"
+      :aria-labelledby="heading"
       @close="preview = null"
     >
       <template v-if="preview">
         <header class="modal-heading">
-          <h2 id="file-title">{{ preview.name }}</h2>
+          <h2 :id="heading">{{ preview.name }}</h2>
           <button
             class="icon-button"
             :aria-label="t('common.close')"
