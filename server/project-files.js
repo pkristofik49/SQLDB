@@ -1,8 +1,9 @@
+import { limits } from '../shared/runtime-limits.js';
 import { lstat, open, readdir, realpath } from 'node:fs/promises';
 import { join, relative, isAbsolute, sep, extname } from 'node:path';
 import { hierarchyError } from './connection-hierarchy.js';
 
-const limit = 1024 * 1024;
+const limit = limits.previewBytes;
 const textTypes = new Set(
   (
     'sql pls plsql pks pkb pkg fnc prc trg tps tpb ddl dml vw tab spc bdy ' +

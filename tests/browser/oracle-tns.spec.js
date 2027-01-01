@@ -34,15 +34,15 @@ test('switching engines keeps the dialog and footer in place', async ({
     [375, 812],
   ]) {
     await page.setViewportSize({ width, height });
-    await dialog.locator('.database-option.postgres').click();
+    await dialog.locator('.database-engine select').selectOption('postgres');
     const initial = await bounds();
-    await dialog.locator('.database-option.oracle').click();
+    await dialog.locator('.database-engine select').selectOption('oracle');
     expect(await bounds()).toEqual(initial);
     await dialog.getByLabel('Režim Oracle').selectOption('thick');
     await dialog.getByLabel('Způsob připojení Oracle').selectOption('tns');
     expect(await bounds()).toEqual(initial);
     await expectNoScroll(dialog);
-    await dialog.locator('.database-option.sqlite').click();
+    await dialog.locator('.database-engine select').selectOption('sqlite');
     expect(await bounds()).toEqual(initial);
     await expectNoScroll(dialog);
   }
@@ -57,11 +57,11 @@ test('connection forms fit without scrolling', async ({ page }) => {
     .click();
   const dialog = page.getByRole('dialog');
   await page.setViewportSize({ width: 1024, height: 600 });
-  await dialog.locator('.database-option.sqlite').click();
+  await dialog.locator('.database-engine select').selectOption('sqlite');
   await expectNoScroll(dialog);
-  await dialog.locator('.database-option.postgres').click();
+  await dialog.locator('.database-engine select').selectOption('postgres');
   await expectNoScroll(dialog);
-  await dialog.locator('.database-option.oracle').click();
+  await dialog.locator('.database-engine select').selectOption('oracle');
   await expectNoScroll(dialog);
   await dialog.getByLabel('Režim Oracle').selectOption('thick');
   await expectNoScroll(dialog);
@@ -112,7 +112,7 @@ test('TNS aliases follow the selected client and propagate to proxies', async ({
       .click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Název databáze', { exact: true }).fill(name);
-    await dialog.locator('.database-option.oracle').click();
+    await dialog.locator('.database-engine select').selectOption('oracle');
     await dialog
       .getByLabel('Režim Oracle', { exact: true })
       .selectOption('thick');
@@ -194,24 +194,32 @@ test('TNS aliases follow the selected client and propagate to proxies', async ({
     await expect(page.locator('.worksheet-binding')).toContainText(
       'GATEWAY[HR]@TNS: PROD_ALIAS',
     );
-    await page
-      .getByRole('button', { name: 'Správa připojení', exact: true })
-      .click();
-    await group
-      .getByRole('button', {
-        name: `Upravit databázi ${name}`,
-        exact: true,
-      })
-      .click();
+
+    const edit = group.getByRole('button', {
+      name: `Upravit databázi ${name}`,
+      exact: true,
+    });
+    await edit.click();
     await expect(
       dialog.getByLabel('Způsob připojení Oracle', { exact: true }),
     ).toHaveValue('tns');
     await expect(
       dialog.getByRole('combobox', { name: 'TNS alias', exact: true }),
     ).toHaveValue('PROD_ALIAS');
-    await dialog
-      .getByLabel('Složka s tnsnames.ora', { exact: true })
-      .fill(alternate);
+    // S005 locks technical fields until every account disconnects.
+    const folder = dialog.getByLabel('Složka s tnsnames.ora', { exact: true });
+    await expect(folder).toBeDisabled();
+    await dialog.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await group
+      .getByRole('button', {
+        name: `Odpojit všechna spojení k databázi ${name}`,
+      })
+      .click();
+    await expect(group.locator('.proxy-connections .live-dot')).toHaveCount(0);
+    await edit.click();
+    await expect(folder).toBeEnabled();
+    await folder.fill(alternate);
     await dialog.getByRole('button', { name: 'Načíst aliasy' }).click();
     await expect(dialog.locator('#oracle-tns-aliases option')).toHaveCount(1);
     await expect(dialog.locator('#oracle-tns-aliases option')).toHaveAttribute(
@@ -256,7 +264,7 @@ test('missing TNS files report an error in the mobile English form', async ({
       .getByRole('button', { name: 'New database', exact: true })
       .click();
     const dialog = page.getByRole('dialog');
-    await dialog.locator('.database-option.oracle').click();
+    await dialog.locator('.database-engine select').selectOption('oracle');
     await dialog
       .getByLabel('Oracle connection method', { exact: true })
       .selectOption('tns');

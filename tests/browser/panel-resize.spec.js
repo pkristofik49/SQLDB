@@ -235,8 +235,6 @@ test('sidebar split persists and preserves navigation', async ({ page }) => {
   await page.getByRole('button', { name: 'Skrýt postranní panel' }).click();
   await page.getByRole('button', { name: 'Zobrazit postranní panel' }).click();
   await expect.poll(async () => (await size(connections)).height).toBe(resized);
-  await page.getByRole('button', { name: 'Správa připojení' }).click();
-  await expect(handle).toHaveCount(0);
   await page.getByRole('button', { name: 'Databázový průzkumník' }).click();
   await expect.poll(async () => (await size(connections)).height).toBe(resized);
   await handle.focus();
@@ -304,7 +302,6 @@ test('sidebar panes collapse independently without losing the split', async ({
   await page.reload();
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
   await expect(button('Rozbalit připojení')).toBeVisible();
-  await button('Správa připojení').click();
   await expect(button('Nová databáze')).toBeVisible();
   await button('Databázový průzkumník').click();
   await page.screenshot({ path: 'test-results/collapsed-connections.png' });
@@ -406,7 +403,7 @@ test('dragging sidebar headings reorders the panes and keeps state', async ({
   await page.mouse.up();
   await expect(page.locator('.pane-preview')).toBeHidden();
   expect(await order()).toEqual(['projects', 'connections', 'explorer']);
-  await connections.dragTo(explorer);
+  await connections.dragTo(explorer, { sourcePosition: { x: 8, y: 18 } });
   expect(await order()).toEqual(['projects', 'explorer', 'connections']);
   const handle = page.locator('.connections-splitter');
   const before = await size(handle);
@@ -431,8 +428,6 @@ test('dragging sidebar headings reorders the panes and keeps state', async ({
     await projects.evaluate((el) => el.parentElement.getAnimations().length),
   ).toBe(0);
   await projects.press('ArrowUp');
-  await page.getByRole('button', { name: 'Správa připojení' }).click();
-  expect(await order()).toEqual(['connections']);
   await page.getByRole('button', { name: 'Databázový průzkumník' }).click();
   expect(await order()).toEqual(['projects', 'explorer', 'connections']);
 });

@@ -4,7 +4,7 @@ import { browseSessions, monitorQuery } from '../server/session-browser.js';
 import {
   connectedSessionFilter,
   isOracleInternal,
-} from '../src/session-filters.js';
+} from '../client/session-filters.js';
 
 test('Oracle internal filtering ignores the program and schema', () => {
   const session = { type: 'USER', username: 'GCEN_OWN', schemaname: 'SYS' };

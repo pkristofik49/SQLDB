@@ -1,3 +1,4 @@
+import { engines } from './database-engines.js';
 export const defaultDefinitionOptions = Object.freeze({
   includeSchema: true,
   includeIndexes: false,
@@ -41,26 +42,5 @@ export function normalizeDefinitionOptions(value) {
 }
 
 export function definitionCapabilities(dialect, type) {
-  if (dialect === 'sqlite') return type === 'TABLE' ? ['includeIndexes'] : [];
-  if (dialect === 'postgres') {
-    if (type === 'TABLE')
-      return [
-        'includeSchema',
-        'includeIndexes',
-        'includeComments',
-        'includeConstraints',
-      ];
-    return ['VIEW', 'MATERIALIZED VIEW'].includes(type)
-      ? ['includeSchema', 'includeComments']
-      : [];
-  }
-  if (dialect !== 'oracle') return [];
-  if (['DATABASE LINK', 'PUBLIC SYNONYM', 'RECYCLE BIN'].includes(type))
-    return [];
-  const keys = ['includeSchema', 'transforms'];
-  if (type === 'TABLE') keys.push('includeIndexes', 'includeConstraints');
-  if (['TABLE', 'VIEW'].includes(type)) keys.push('includeComments');
-  if (['TABLE', 'INDEX', 'MATERIALIZED VIEW'].includes(type))
-    keys.push('includeStorage');
-  return keys;
+  return engines[dialect]?.definitionOptions?.(type) ?? [];
 }

@@ -1,0 +1,65 @@
+import { ref, watch } from 'vue';
+import { translate, translateMessage } from '../shared/i18n';
+
+function read(key, fallback, allowed) {
+  try {
+    const value = localStorage.getItem(key);
+    return allowed.includes(value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
+export const locale = ref(read('sqldb-locale', 'en', ['cs', 'en']));
+export const theme = ref(read('sqldb-theme', 'dark', ['dark', 'light']));
+const formatKey = 'sqldb-format-session-sql';
+export const formatSessionSql = ref(
+  read(formatKey, 'false', ['true', 'false']) === 'true',
+);
+watch(formatSessionSql, (enabled) => {
+  try {
+    localStorage.setItem(formatKey, String(enabled));
+  } catch {}
+});
+export const syntaxTheme = ref(theme.value);
+try {
+  const saved = localStorage.getItem('sqldb-syntax-theme');
+  if (
+    ['light', 'dark', 'navigator'].includes(saved) ||
+    /^[1-9]\d*$/.test(saved)
+  )
+    syntaxTheme.value = saved;
+} catch {}
+export const t = (key, params) => translate(locale.value, key, params);
+export const messageText = (value) => translateMessage(locale.value, value);
+watch(
+  locale,
+  (value) => {
+    document.documentElement.lang = value;
+    document.title = t('app.title');
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute('content', t('app.description'));
+    try {
+      localStorage.setItem('sqldb-locale', value);
+    } catch {}
+  },
+  { immediate: true, flush: 'sync' },
+);
+watch(
+  syntaxTheme,
+  (palette) => {
+    try {
+      localStorage.setItem('sqldb-syntax-theme', palette);
+    } catch {}
+  },
+  { immediate: true, flush: 'sync' },
+);
+watch(
+  theme,
+  (value) => {
+    try {
+      localStorage.setItem('sqldb-theme', value);
+    } catch {}
+  },
+  { immediate: true, flush: 'sync' },
+);

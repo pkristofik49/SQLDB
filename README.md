@@ -1,9 +1,27 @@
-# SQLDB
+# SQLDB Explorer
 
 Databázový workspace ve Vue 3 v češtině a angličtině, se světlým a tmavým
 vzhledem. Procházení Oracle, PostgreSQL a SQLite, SQL editor a instalace na
 plochu jako PWA. Součástí je skutečná ukázková SQLite databáze e-shopu s
 tabulkami, pohledy, indexy a triggerem.
+
+Přehled funkcí jednotlivých databází a postup pro přidání dalšího adaptéru
+najdeš v [database.md](database.md).
+
+## Katalog UI
+
+Zdrojové soubory klienta jsou v [client/](client/). Samostatný adresář
+[demo/](demo/) obsahuje katalog, náhledy a ukázková data. Obě části používají
+stejné [komponenty](client/components/) a sestavují se společně.
+
+Po spuštění otevři [katalog komponent](http://127.0.0.1:3001/demo). Ukázky lze
+hledat i podle názvu souboru Vue a odkazovat na ně přímo pomocí `/demo#editor`
+nebo `/demo#dialogs`. Vyzkoušej různé motivy, jazyky a šířky náhledu. U
+vybraných ukázek lze simulovat také chybu, prázdný výsledek nebo pomalou
+odpověď. Reset obnoví výchozí ukázku.
+
+Katalog používá komponenty SQLDB s ukázkovými daty v paměti. SQL, připojení k
+databázím a operace s Gitem jsou simulované.
 
 ## Spuštění
 
@@ -180,7 +198,10 @@ serverů.
 - PostgreSQL, Oracle v režimech Thin / Thick a SQLite přes vestavěný
   `node:sqlite`.
 - SQL editor se zvýrazněním syntaxe, záložkami a automatickým uložením
-  rozepsaných dotazů v aktuálním prohlížeči.
+  rozepsaných dotazů v aktuálním prohlížeči. Záložky lze přetahovat, posouvat
+  kolečkem a zavírat prostředním tlačítkem myši. Horní linka označuje aktivní
+  záložku. Tečka u názvu značí probíhající ukládání, červená upozorňuje na
+  chybu.
 - `Ctrl+Enter` / `Cmd+Enter` spustí označený text, případně celý obsah editoru.
   Jedno spuštění přijímá jeden SQL příkaz nebo celý PL/SQL blok.
 - `Ctrl+D` vloží `DBMS_OUTPUT.PUT_LINE('');` a umístí kurzor mezi apostrofy.
@@ -209,7 +230,7 @@ serverů.
   metadatových dotazů aplikace. Kliknutím se otevře celý příkaz a vázané
   parametry.
 - Výchozí režim pouze pro čtení, ruční nebo automatické potvrzování zápisů,
-  ukončení připojení při dlouhém dotazu.
+  zastavení dotazu v Oracle a PostgreSQL a nouzové ukončení připojení.
 - Responzivní rozhraní a instalovatelná PWA s lokálními fonty a ikonami.
 
 ## Datové typy a komentáře ve struktuře
@@ -266,9 +287,49 @@ se u něj nezobrazují.
 
 ## Databáze, uživatelé a proxy schémata
 
+V dialogu **Upravit databázi** otevře **Klonovat** nový formulář s první volnou
+číselnou příponou názvu. Kopie vznikne až po uložení. Při zachování typu a cíle
+SQLDB zkopíruje i účty, jejich režim čtení a Autocommit, proxy schémata Oracle a
+uložená hesla. Hesla server znovu zašifruje pro nové účty. Proxy schémata
+používají heslo nového rodičovského účtu.
+
+Při změně cíle se účty standardně přenesou bez hesel. V **Nastavení →
+Připojení** můžete zapnout **Při klonování kopírovat hesla i při změně cíle
+připojení**. Při připojení ke klonu pak SQLDB použije uložená hesla i na jiném
+serveru. Zapínejte jen pro důvěryhodné cíle. Volba neovlivní běžnou editaci
+existujícího připojení ani dříve vytvořené klony. Při změně databázového systému
+se přenese jen definice. U SQLite se kopírují přístupy a cesta k souboru. Pokud
+cestu nezměníte, obě definice používají stejný soubor.
+
+V **Nastavení → Připojení** upravíte pořadí ikon v záhlaví přetažením nebo
+výběrem ikony a kliknutím na šipky. Pořadí potvrďte tlačítkem **Uložit změny**.
+Dvojicí šipek v záhlaví stromu sbalíte nebo rozbalíte všechny složky najednou.
+
+Tlačítko **Přidat oddělovač** vloží svislou čáru úplně vlevo. Oddělovačů můžete
+přidat více a přesouvat je stejně jako ikony. Vybraný oddělovač odeberete ikonou
+koše. **Obnovit pořadí** vrátí původní ikony bez oddělovačů.
+
+Ve stejné části nastavení sestavíte šablonu názvu pro strom i seznam. Výchozí
+tvar je `(DATABASE_CATEGORY) DATABASE_NAME (DATABASE_LOCATION)`. Klíčová slova
+vložíte tlačítky na pozici kurzoru. Změny potvrďte tlačítkem **Uložit změny**.
+Ikony vrstev a špendlíku v záhlaví **Připojení** nezávisle skrývají kategorii a
+lokaci. Prohlížeč si obě volby pamatuje.
+
+Ikona seznamu v záhlaví **Připojení** zobrazí účty a proxy schémata vedle názvu
+databáze bez členění do složek. Ikonou stromu se vrátíte k původnímu rozbalení
+větví. Prohlížeč si zvolený režim pamatuje i po obnovení stránky.
+
 V záhlaví **Připojení** klikněte na ikonu složky s plusem a zadejte název nové
 složky. Samostatné `+` v záhlaví otevře dialog **Nová databáze**. Tlačítko `+`
 přímo u složky předvybere tuto složku pro novou databázi.
+
+V **Nastavení → Podporované databáze** můžete jednotlivě zapnout nebo vypnout
+Oracle, PostgreSQL a SQLite. Změna platí po uložení pro všechna okna SQLDB.
+Pokud máte otevřená spojení daného typu, aplikace požádá o potvrzení jejich
+ukončení. Před potvrzením uložte rozpracované transakce. Odpojení zastaví dotazy
+a nepotvrzené změny se ztratí. Zrušením potvrzení se vrátíte do nastavení bez
+uložení změn. Profily zůstanou v seznamu **Připojení** a po opětovném zapnutí je
+můžete znovu použít.
 
 V poli **Kategorie databáze** můžete při vytvoření nebo úpravě databáze vybrat
 prostředí. Výchozí kategorie jsou **DEV**, **ACC** a **PROD**. Bez výběru
@@ -277,7 +338,12 @@ kategorie přidávat, přejmenovat nebo smazat. Přejmenování zachová všechn
 přiřazení. Před smazáním kategorie ji odeberte ze všech databází. Změna
 kategorie nemění složku ani neukončuje připojení.
 
-Ve **Správě připojení** vyberte složku pomocí ikony složky u názvu databáze.
+V **Nastavení → Lokace databází** najdete výchozí lokaci **LOCAL**. Lokace
+můžete přidávat, přejmenovat a mazat stejně jako kategorie. V definici databáze
+je volitelné pole **Lokace databáze**. Přejmenování lokace zachová její
+přiřazení. Před smazáním ji odeberte ze všech databází.
+
+V sekci **Připojení** vyberte složku pomocí ikony složky u názvu databáze.
 Složku lze vybrat také při vytváření nebo úpravě databáze. Databázi můžete
 přetáhnout za název do jiné složky, i sbalené, nebo do části **Bez složky**. Cíl
 se při přetažení zvýrazní. Po puštění se složka rozbalí a přesun se uloží.
@@ -293,7 +359,7 @@ dostupné na `/api/database-groups`, přesun databáze přes
 `PATCH /api/databases/:id/group` s tělem `{ "groupId": "id-slozky" }`, případně
 `{ "groupId": null }`.
 
-Uvnitř složky má správa připojení tři úrovně:
+Uvnitř složky má strom připojení tři úrovně:
 
 1. **Databáze** má vlastní název, typ, server a port, databázi / service name,
    SSL nebo TCPS a u Oracle také režim Thin / Thick a cestu ke klientovi. SQLite
@@ -305,14 +371,16 @@ Uvnitř složky má správa připojení tři úrovně:
 3. **Proxy schémata Oracle** patří k uživateli a používají jeho přihlašovací
    údaje i nastavení pouze pro čtení. Heslo se nekopíruje ke každému schématu.
 
-Databázi vytvořte ikonou `+` v záhlaví **Připojení**. Ve **Správě připojení**
-přidejte uživatele tlačítkem `+` u databáze. Při vytváření nebo úpravě uživatele
-Oracle vyplňte pole **Proxy schémata Oracle**. Na každý řádek patří jeden název
-schématu bez závorek, například `HR`. Změny se uloží společně s uživatelem.
-Stávající seznam otevřete tužkou u uživatele. Po smazání řádku SQLDB při uložení
-požádá o potvrzení odebrání přístupu a jeho vazeb na projekty. Pro přejmenování
-se zachováním vazeb použijte tužku u konkrétního schématu. Další schémata lze
-přidat i samostatnou akcí **Přidat proxy schémata**.
+Databázi vytvořte ikonou `+` v záhlaví **Připojení**. V nabídce **Databázový
+systém** vyberte PostgreSQL, Oracle nebo SQLite. Po uložení se vybraný systém
+zobrazuje v uzamčeném poli. V sekci **Připojení** přidejte uživatele tlačítkem
+`+` u databáze. Při vytváření nebo úpravě uživatele Oracle vyplňte pole **Proxy
+schémata Oracle**. Na každý řádek patří jeden název schématu bez závorek,
+například `HR`. Změny se uloží společně s uživatelem. Stávající seznam otevřete
+tužkou u uživatele. Po smazání řádku SQLDB při uložení požádá o potvrzení
+odebrání přístupu a jeho vazeb na projekty. Pro přejmenování se zachováním vazeb
+použijte tužku u konkrétního schématu. Další schémata lze přidat i samostatnou
+akcí **Přidat proxy schémata**.
 
 Databáze i seznam proxy schémat uživatele lze rozbalovat a sbalovat.
 
@@ -327,16 +395,21 @@ node-oracledb][oracle-proxy].
   https://node-oracledb.readthedocs.io/en/v6.10.0/user_guide/authentication_methods.html#proxy-authentication
 
 Každý uživatel i každé proxy schéma mají vlastní stabilní ID a SQL záložky.
-Změna adresy nebo uživatele nepřesměruje staré SQL záložky na nový cíl. Úprava
-databáze ukončí její otevřená spojení. Změna jména, hesla nebo režimu transakcí
-uživatele ukončí jeho spojení i spojení přes proxy. Při úpravě samotného seznamu
-schémat se odpojí jen odebraná schémata. Ostatní databáze zůstávají připojené.
+Změna adresy nebo uživatele nepřesměruje staré SQL záložky na nový cíl. V části
+**Základní údaje** můžete upravit název, složku, kategorii a lokaci i za běhu.
+Nový název se promítne do otevřených SQL oken a spojení zůstanou aktivní. Pro
+změnu v části **Technické údaje** nebo smazání definice nejdřív odpojte všechny
+její uživatele a proxy schémata ve všech oknech SQLDB.
 
-Typ databáze vyberete při jejím založení. Při úpravě jsou ostatní typy
-neaktivní. Tlačítko **Smazat** v úpravách databáze nebo uživatele vyžaduje
-potvrzení. Smazáním odeberete ze SQLDB příslušnou konfiguraci včetně podřízených
-přístupů, proxy schémat a uložených hesel. Databáze, soubory SQLite i účty na
-databázovém serveru zůstanou zachované.
+Změna jména, hesla nebo režimu transakcí uživatele ukončí jeho spojení i spojení
+přes proxy. Při úpravě samotného seznamu schémat se odpojí jen odebraná
+schémata. Ostatní databáze zůstávají připojené.
+
+Typ databáze vyberete při jejím založení. Později ho nelze změnit. Databázi
+odeberete ikonou koše na jejím řádku ve stromu nebo tlačítkem **Smazat** v
+editoru. Obě akce vyžadují potvrzení. Smazáním odeberete ze SQLDB příslušnou
+konfiguraci včetně podřízených přístupů, proxy schémat a uložených hesel.
+Databáze, soubory SQLite i účty na databázovém serveru zůstanou zachované.
 
 Složky, databáze, přístupy, projekty a historie mají v SQLite vlastní číselné
 řady (`INTEGER PRIMARY KEY AUTOINCREMENT`). Nastavení se dál identifikují
@@ -359,11 +432,29 @@ uživatele `/api/databases/:id/users` a proxy seznam
 
 ## Uložení hesla
 
+**Test připojení** se v dialogu databáze zpřístupní po vyplnění povinných údajů.
+Pro Oracle používá `tnsping`, pro PostgreSQL `pg_isready`. Pokud nástroj na
+serveru chybí, SQLDB zkusí TCP spojení. Zelené tlačítko znamená dostupnost cíle,
+červené označuje chybu. Samotné TCP ověří jen dostupnost portu. U SQLite test
+kontroluje existenci a formát souboru.
+
+V dialogu uživatele test ověří přihlášení pomocí vyplněného nebo uloženého hesla
+pro stejný cíl. Pokud heslo chybí, vyžádá si ho. Testovací spojení ihned uzavře.
+
 Pro Oracle a PostgreSQL lze zaškrtnout **Uložit heslo** při vytváření nebo
 úpravě připojení, případně při zadávání hesla v přihlašovacím dialogu. Bez
 zaškrtnutí se nové heslo neukládá. V přihlašovacím dialogu se heslo uloží až po
 úspěšném připojení. Příští připojení s uloženým heslem proběhne bez opětovného
 zadávání; při chybě se otevře dialog pro opravu hesla.
+
+Při upozornění Oracle na expiraci hesla (ORA-28002 nebo ORA-28011) lze
+pokračovat, vypnout upozornění pro účet do konce místního dne v tomto prohlížeči
+nebo změnit heslo. Tlačítko **Změnit heslo** je i v úpravě uživatele Oracle
+vedle testu připojení. Uložené heslo se použije automaticky, pokud ho v dialogu
+nepřepíšete. Nové heslo zadejte dvakrát. Změna proběhne ihned v odděleném
+připojení pod vlastníkem přihlašovacích údajů, včetně přihlášení přes proxy.
+Zrušení úprav profilu ji nevrátí. SQLDB aktualizuje místní heslo, jen pokud už
+bylo uložené.
 
 Editor uživatele zobrazuje uložené heslo jako osm teček bez ohledu na délku.
 Ikonou oka můžete zobrazit a znovu skrýt zadávané i uložené heslo. Samotný
@@ -399,12 +490,12 @@ odesílání výsledků je součástí sledované operace.
 U Oracle připojení v režimu **Pouze pro čtení** běží každá celá metadatová
 operace v jedné transakci: jedno `SET TRANSACTION READ ONLY`, všechny potřebné
 SELECTy a jeden závěrečný `ROLLBACK`. Platí to pro všechny stránky katalogu
-`ALL_OBJECTS` po 2 000 objektech i pro dotazy jedné záložky detailu, například
-ověření objektu, sloupce a komentář tabulky. `ROLLBACK` se provede také při
-chybě během operace; pokud selže už zahájení transakce, žádné SELECTy se
-nespustí. Samostatné uživatelské dotazy nadále mají vlastní transakci a ověření
-režimu čtení. V tomto režimu transakce končí před vrácením výsledku. Sémantiku
-ukončení transakce popisuje
+`ALL_OBJECTS` standardně po 2 000 objektech i pro dotazy jedné záložky detailu,
+například ověření objektu, sloupce a komentář tabulky. `ROLLBACK` se provede
+také při chybě během operace; pokud selže už zahájení transakce, žádné SELECTy
+se nespustí. Samostatné uživatelské dotazy nadále mají vlastní transakci a
+ověření režimu čtení. V tomto režimu transakce končí před vrácením výsledku.
+Sémantiku ukončení transakce popisuje
 [Oracle SET TRANSACTION](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SET-TRANSACTION.html).
 
 Po dokončení zůstává poslední věcný dotaz označený **Poslední SQL**; následný
@@ -567,9 +658,40 @@ výšky připojení, projektů a DB exploreru. Každý oddělovač mění jen v�
 sousedních rozbalených panelů. Jejich velikosti se pamatují i po změně pořadí
 nebo dočasném sbalení panelu.
 
+V **Nastavení → Levá lišta** určíte, které ikony se zobrazí mezi logem a
+spodními ovládacími prvky. Pořadí změníte tažením nebo šipkami. Můžete přidat
+více oddělovačů. Každý lze dočasně skrýt zaškrtávátkem bez ztráty jeho pozice.
+Změny platí po uložení a ukládají se na serveru.
+
+Vypnutím ikony sekce v nastavení zavřete i její sekci v panelu. Po opětovném
+zapnutí ikony sekci otevřete kliknutím na ni. Vytvoření složky, přidání databáze
+ani klonování nemění rozložení panelu. S ikonou Průzkumníku souborů se skrývá i
+zkratka u názvu projektu. Kliknutím na název **SQLDB Explorer** se vrátíte do
+průzkumníku.
+
+Tečka u kulaté ikony s písmenem L ukazuje dostupnost serveru SQLDB. Při úspěšném
+spojení má barvu motivu, při výpadku je červená a před prvním výsledkem šedá.
+Kontrola probíhá každých 30 sekund na viditelné stránce, při návratu na stránku
+i po kliknutí na ikonu. Dostupnost cílové databáze se ověřuje zvlášť. V
+samostatném okně PWA se tlačítko instalace nezobrazuje.
+
+Tlačítko **Instalovat aplikaci** spustí instalační výzvu prohlížeče, pokud ji
+prohlížeč poskytl. Jinak zobrazí samostatný dialog s postupem instalace.
+
+Čtyři ikony v levé liště ovládají viditelnost sekcí Připojení, Průzkumník
+databáze, Projekty a Průzkumník souborů. Otevření souborů u názvu projektu
+zobrazí a rozbalí sekci pro zvolený projekt. Zvýrazněné ikony označují zobrazené
+sekce. Volba se ukládá v prohlížeči. Šipka v záhlaví sbalí jen obsah sekce.
+Ikona maximalizace rozbalí vybranou sekci a sbalí ostatní. Dalším kliknutím
+obnovíte předchozí rozložení.
+
 ## Jazyk a vzhled
 
-Ozubené kolečko nad ikonou instalace v levém panelu otevře **Nastavení**.
+Ozubené kolečko dole v levé liště otevře **Nastavení**. Mezi sekcemi můžete
+přecházet bez ukládání. **Uložit změny** potvrdí všechny úpravy najednou a zavře
+okno. **Zrušit**, křížek nebo Escape zahodí všechny rozpracované změny. Náhledy
+v nastavení nemění otevřené editory ani tabulky.
+
 Přepínače v částech **Obecné**, **DB Explorer** a **SQL editor** se ukládají do
 `app_settings` v `data/sqldb.sqlite`. Všechna okna SQLDB na stejném serveru
 načítají tyto volby při spuštění. Ukládá se i ukázková volba v části **Obecné**.
@@ -584,7 +706,7 @@ pojmenovatelnou kopii aktuálního náhledu. Můžete upravit barvy, písma, vel
 a řádkování SQL. Hledání prochází všechny skupiny. Barvy lze zadat i jako
 `#RRGGBB` nebo `#RRGGBBAA` s průhledností. Šipka u hodnoty obnoví její výchozí
 stav. **Obnovit výchozí** vrátí všechny vlastnosti podle zvoleného základního
-motivu. Změny potvrďte volbou **Uložit a použít**. Server zapisuje motivy do
+motivu. Změny potvrďte volbou **Uložit změny**. Server zapisuje motivy do
 tabulky `display_themes` ve stejné SQLite databázi. Vestavěné motivy lze
 upravit, smazat lze jen vlastní varianty.
 
@@ -593,10 +715,11 @@ volí samostatně. Můžete vybrat normální nebo tučné písmo, kurzívu či 
 kurzívu. Paleta syntaxe může ke zvolenému řezu SQL přidat tučné písmo nebo
 kurzívu pro jednotlivé části kódu.
 
-V horní liště otevřete klepnutím na glóbus nabídku jazyků, na paletu nabídku
-zvýraznění SQL a na slunce nebo měsíc nabídku motivů aplikace. Volba jazyka a
-motivu platí pro tento prohlížeč (`sqldb-locale`, `sqldb-theme-id`,
-`sqldb-theme`). Kopie motivů v `sqldb-theme-cache` umožňuje přepínání i offline.
+Bez uložené volby se aplikace otevře v angličtině. V horní liště otevřete
+klepnutím na glóbus nabídku jazyků, na paletu nabídku zvýraznění SQL a na slunce
+nebo měsíc nabídku motivů aplikace. Volba jazyka a motivu platí pro tento
+prohlížeč (`sqldb-locale`, `sqldb-theme-id`, `sqldb-theme`). Kopie motivů v
+`sqldb-theme-cache` umožňuje přepínání i offline.
 
 V části **SQL editor → Zvýraznění syntaxe SQL** lze upravit světlou a tmavou
 paletu i **SQL Navigator**. U každé kategorie textu lze zvolit barvu, tučné
@@ -614,7 +737,7 @@ konkrétní pozadí. Uložené barvy palety zůstávají stejné.
 V části **Tabulkové zobrazení** nastavíte odsazení buněk, výšku záhlaví,
 velikost a řez písma, řádkování, mřížku a střídání barev řádků. U výsledků
 dotazů lze omezit šířku buňky a zarovnat čísla vpravo. Nastavení si ověřte v
-náhledu a potvrďte tlačítkem **Uložit a použít**. Volby se ukládají v SQLite do
+náhledu a potvrďte tlačítkem **Uložit změny**. Volby se ukládají v SQLite do
 `app_settings` pod klíčem `grid`. Obnova výchozích hodnot vrátí původní
 rozložení jednotlivých tabulek.
 
@@ -627,21 +750,22 @@ ani množství dat načtených z databáze.
 Texty aplikace jsou v samostatných souborech **`shared/locales/cs.json`** a
 **`shared/locales/en.json`** se shodnými klíči. Překlady podporují parametry
 jako `{name}` a `{count}`. Společná logika je v `shared/i18n.js`, předvolby
-rozhraní v `src/preferences.js` a palety v `shared/theme-colors.json`. Aplikační
-hlášení z API se překládají při zobrazení; původní databázové chyby zůstávají
-beze změny. Názvy uživatelských připojení, objektů, data a uložené SQL se
-nepřekládají.
+rozhraní v `client/preferences.js` a palety v `shared/theme-colors.json`.
+Aplikační hlášení z API se překládají při zobrazení; původní databázové chyby
+zůstávají beze změny. Názvy uživatelských připojení, objektů, data a uložené SQL
+se nepřekládají.
 
 ## Připojení databází
 
-**SQLite** používá soubor na počítači, kde běží server SQLDB. Ve výchozím režimu
-zadejte cestu k existujícímu souboru. Pro nový soubor při přidávání databáze
-zaškrtněte **Vytvořit novou databázi SQLite**. Zadejte úplnou cestu včetně názvu
-souboru. Tlačítkem **Vybrat složku** můžete cílovou složku také vytvořit. Po
-uložení vznikne prázdná databáze a přístup **SQLite** se zápisem. Volbu **Pouze
-pro čtení** můžete zapnout ještě před uložením. Existující soubor se nepřepíše.
-Odebráním připojení ze SQLDB se soubor z disku nesmaže. Průzkumník zobrazuje
-schéma `main` včetně pohledů, indexů a triggerů.
+**SQLite** používá soubor na počítači, kde běží server SQLDB. Cestu zadejte
+ručně nebo vyberte soubor v dialogu. Zelená fajfka označuje platnou databázi,
+žlutá ikona chybějící soubor a červená neplatný formát. Pokud soubor při přidání
+databáze chybí, SQLDB nabídne jeho vytvoření. Po odmítnutí můžete cestu opravit.
+Volba **Vytvořit novou databázi SQLite** přeskočí potvrzení a umožní přes
+**Vybrat složku** vytvořit cílový adresář. Existující soubor se nepřepíše. Při
+vytvoření souboru vznikne i první přístup **SQLite**. Odebráním připojení ze
+SQLDB se soubor z disku nesmaže. Průzkumník zobrazuje schéma `main` včetně
+pohledů, indexů a triggerů.
 
 **PostgreSQL:** server, port (výchozí 5432), databáze a uživatel. Volitelné SSL
 ověřuje certifikát serveru. Pro vlastní certifikační autoritu nastavte při
@@ -772,8 +896,10 @@ jedním databázovým souborem, proto tuto složku nenabízí.
 
 ## Režim připojení a potvrzování změn
 
-V nastavení uživatele jsou dva přepínače. Při vytváření souboru SQLite se
-nastavují přímo u nové databáze. Proxy schémata přebírají nastavení účtu.
+V definici databáze můžete i během připojení zapnout **Výchozí hodnoty pro nové
+uživatele**. Oba přepínače se předvyplní pouze při přidávání uživatele a před
+uložením je můžete změnit. Stávající účty si zachovají své nastavení. Proxy
+schémata přebírají nastavení účtu.
 
 - **Pouze pro čtení** zakáže zápis a deaktivuje přepínač **Autocommit**.
 - Při vypnutí obou přepínačů použijte v editoru ikony **Commit** pro potvrzení
@@ -848,7 +974,32 @@ více příkazů, má chyba přednost. Úprava textu značky vymaže.
 Po dokončení nebo zastavení sady se kurzor přesune na konec posledního úspěšného
 příkazu. Pokud žádný neuspěl, zůstane na původním místě. Pro spuštění celého
 příkazu z libovolného jeho řádku použijte `F8`. Klávesa `F9` vždy začíná
-aktuálním řádkem.
+aktuálním řádkem, pokud nepokračujete od bodu zastavení.
+
+Kliknutím vlevo před číslem řádku přidáte červenou stopku. Dalším kliknutím ji
+odeberete. Při spuštění přes F9 se sada zastaví před odesláním označeného
+příkazu. U víceřádkového příkazu nebo bloku PL/SQL se zastaví před celým blokem.
+Značka na prázdném řádku mezi příkazy zastaví následující příkaz. Dalším F9 bez
+přesunu kurzoru pokračujete až k další stopce nebo na konec. Stopky patří k
+otevřené kartě. F8 a Ctrl+Enter je ignorují.
+
+## Network
+
+Pod ikonou Historie SQL otevřete přehled dnešních volání API a událostí SQL
+Activity (SSE). Vyberte řádek a přepínejte mezi požadavkem a odpovědí. Lze
+filtrovat podle URL, metody a stavu nebo zobrazit jen chyby. Volba **Seskupit
+podle** rozdělí výsledky podle metody nebo zobrazené URL včetně parametrů.
+Každou skupinu lze rozbalit a sbalit.
+
+Záložka **Hlavičky** ukazuje hlavičky požadavku nastavené aplikací a hlavičky
+odpovědi dostupné v prohlížeči. Přihlašovací údaje a cookies se maskují. Starší
+záznamy a jednotlivé události SSE nemají hlavičky.
+
+Záznamy jsou pouze v IndexedDB daného prohlížeče. Při změně místního data nebo
+při dalším otevření aplikace se starší záznamy odstraní. Ikona koše vymaže
+síťovou historii nezávisle na historii SQL. Pole s hesly a identifikátory relací
+se maskují. SQL, výsledky dotazů a obsah souborů mohou obsahovat další citlivé
+údaje.
 
 ## Instalace PWA
 
@@ -905,14 +1056,24 @@ obsahovat citlivá data; spravujte přístup ke složce `data/` a profilu prohl�
 podle toho.
 
 Každé připojení běží ve vlastním podprocesu. Připojení má limit navázání 20
-sekund; jednotlivá operace 30 sekund. Překročení limitu ukončí celý podproces,
-včetně nativního SQLite výpočtu. Je povoleno nejvýše 12 současných připojení,
-nečinná se ukončí po 30 minutách. Přerušený zápis může být již potvrzený; jeho
-stav je potřeba ověřit v databázi. Oracle katalog se načítá po stránkách po 2
-000 objektech bez celkového ořezání; ostatní metadata mají limit 10 000 řádků.
-PostgreSQL zpracuje proud výsledku s omezenou pamětí a do prohlížeče vrátí jen
-nastavený počet řádků; pro omezení práce databáze používejte také SQL LIMIT /
-FETCH.
+sekund. V **Nastavení → Dotazy** lze zvlášť nastavit limit systémových a
+uživatelských dotazů v sekundách. Oba mají výchozí hodnotu 30. Nula vypne
+příslušný časový limit SQLDB. Nastavení se použije od dalšího požadavku i na
+otevřeném spojení. Pro každou stránku katalogu začíná měření znovu. Spuštění
+utPLSQL a hromadné akce nad objekty mají vlastní limit. Překročení limitu ukončí
+celý podproces, včetně nativního SQLite výpočtu. Je povoleno nejvýše 12
+současných připojení, nečinná se ukončí po 30 minutách. Přerušený zápis může být
+již potvrzený; jeho stav je potřeba ověřit v databázi. Velikost dávky katalogu
+Oracle se nastavuje v **Dotazech** v rozsahu 1 až 100 000 řádků. Výchozí hodnota
+je 2 000. V **Nastavení → DB Explorer** lze vypnout automatické načítání po
+připojení. V ručním režimu jsou vidět všechny povolené typy bez počtu. Ikona
+obnovy u typu načte jen tento typ, ikona u schématu všechny jeho povolené typy.
+Obnova průzkumníku načte všechna připojená schémata. Typy lze skrýt a
+přeuspořádat přetažením nebo šipkami. Pořadí platí i pro jiná schémata. Ikony
+ukazují, které databáze daný typ podporují. Porovnání schémat nezávisí na
+viditelnosti v průzkumníku. PostgreSQL zpracuje proud výsledku s omezenou pamětí
+a do prohlížeče vrátí jen nastavený počet řádků; pro omezení práce databáze
+používejte také SQL LIMIT / FETCH.
 
 ## Okna v pracovním prostoru
 
@@ -1194,13 +1355,26 @@ Jakmile je připojený alespoň jeden účet, ikona na řádku databáze umožn�
 všechna její spojení v tomto okně SQLDB. Ikona u konkrétního uživatele nebo
 proxy schématu připojí či odpojí jen tento účet. V Připojeních i Projektech
 zůstane při kliknutí na ikonu otevřená aktuální SQL záložka. Dvojklikem na jméno
-účtu otevřete jeho SQL editor. Odpojení zastaví probíhající dotazy na příslušném
-spojení. Záložky s rozepsaným SQL zůstanou otevřené. Ikona tužky otevře
-nastavení přímo z průzkumníku.
+účtu otevřete jeho SQL editor. Záložky s rozepsaným SQL zůstanou při odpojení
+otevřené. Ikona tužky otevře nastavení přímo z průzkumníku.
+
+Při ručním odpojení účtu nebo celé databáze SQLDB vypíše okna s otevřenými
+transakcemi. **Commit** potvrdí změny, **Rollback** je vrátí a **Zrušit**
+ponechá spojení i transakce otevřené. Každé okno má vlastní transakci. Při chybě
+se zpracování zastaví před odpojením. Změny potvrzené v předchozích oknech
+zůstávají potvrzené.
 
 V různých databázích mohou běžet dotazy současně. V rámci jednoho spojení
-probíhá vždy jedna operace. Zavření SQL záložky neodpojí databázi; odpojení nebo
-zrušení dotazu ukončí pouze příslušné spojení.
+probíhá vždy jedna běžná operace. Před odpojením počkejte na její dokončení.
+**Zastavit dotaz** v Oracle a PostgreSQL požádá o přerušení aktuálního příkazu a
+zastaví pokračování skriptu F9. PostgreSQL k přerušení potřebuje další krátké
+spojení pod stejným účtem. Po chybě v transakci může být nutný Rollback. U
+SQLite synchronní ovladač umožňuje pouze nouzovou volbu **Ukončit připojení**.
+Ta u všech databází ukončí spojení pro všechna jeho okna. Stav případného zápisu
+ověřte v databázi.
+
+Globální **Zkusit znovu** opakuje jen konkrétní neúspěšné načtení nebo připojení
+k původnímu cíli. SQL ani změny dat se automaticky neopakují.
 
 Křížek u projektu nebo připojení zavře jeho okna, ale nesmaže profil ani
 neodpojí databázi. Záložku znovu otevřete z levého panelu. Poslední okno editoru

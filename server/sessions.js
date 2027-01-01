@@ -1,10 +1,17 @@
+import { limits } from '../shared/runtime-limits.js';
 import { translate } from '../shared/i18n.js';
 import { fork } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createActivityState } from './query-activity.js';
-import { testTimeout } from './utplsql.js';
+import { hiddenTypes, queryDefaults } from '../shared/explorer-options.js';
+import { testTimeout } from './oracle/utplsql.js';
+import { outputOptions } from '../shared/oracle/dbms-output.js';
+import { sameCredentialTarget } from './credentials.js';
 
-export function createSessions({ timeout = 30000 } = {}) {
+export function createSessions({
+  timeout,
+  getSettings = () => queryDefaults,
+} = {}) {
   const sessions = new Map();
   const archives = new Map();
   const children = new Set();
@@ -12,11 +19,12 @@ export function createSessions({ timeout = 30000 } = {}) {
     for (const [id, session] of sessions)
       if (
         session.pending.size === 0 &&
-        Date.now() - session.lastUsed > 30 * 60 * 1000
+        Date.now() - session.lastUsed > limits.idleMinutes * 60000
       )
         close(id);
     for (const [id, archive] of archives)
-      if (Date.now() - archive.closedAt > 30 * 60 * 1000) archives.delete(id);
+      if (Date.now() - archive.closedAt > limits.archiveMinutes * 60000)
+        archives.delete(id);
   }, 60000);
   idleTimer.unref();
 
@@ -34,19 +42,29 @@ export function createSessions({ timeout = 30000 } = {}) {
     session.worker.kill();
     return session.closed;
   }
-  function wait(session, id, duration) {
+  function wait(session, id, duration, perStatement = false, cancel = false) {
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        session.pending.delete(id);
-        reject(new Error(translate('cs', 'error.timeout')));
-        close(session.id);
-      }, duration);
-      session.pending.set(id, { resolve, reject, timer });
+      const timer =
+        duration &&
+        setTimeout(() => {
+          session.pending.delete(id);
+          const key = cancel ? 'editor.cancelMissed' : 'error.timeout';
+          reject(new Error(translate('cs', key)));
+          if (!cancel) close(session.id);
+        }, duration);
+      session.pending.set(id, { resolve, reject, timer, perStatement });
     });
   }
   return {
-    async open(profile, password) {
-      if (sessions.size >= 12)
+    matchingEngines(types) {
+      return [...sessions.values()]
+        .filter(({ profile }) => types.includes(profile.type))
+        .map(({ id, profile }) => ({ id, type: profile.type }));
+    },
+    async open(profile, password, newPassword) {
+      if (getSettings().disabledEngines?.includes(profile.type))
+        throw new Error(translate('cs', 'error.engineDisabled'));
+      if (sessions.size >= limits.sessions)
         throw new Error(translate('cs', 'error.connectionLimit'));
       const id = randomUUID();
       // A child process can be killed while SQLite is inside a native call.
@@ -81,6 +99,11 @@ export function createSessions({ timeout = 30000 } = {}) {
           transactionActive,
         }) => {
           if (type === 'activity') {
+            // Catalog pages are separate statements in one worker call.
+            if (activity.state === 'running' && activity.phase === 'execute') {
+              for (const call of session.pending.values())
+                if (call.perStatement && call.timer) call.timer.refresh();
+            }
             session.activity.update(activity);
             return;
           }
@@ -100,10 +123,10 @@ export function createSessions({ timeout = 30000 } = {}) {
       );
       worker.on('error', () => close(id));
       worker.on('exit', () => close(id));
-      const ready = wait(session, 'ready', 20000);
-      worker.send({ profile, password });
+      const ready = wait(session, 'ready', limits.loginMs);
+      worker.send({ profile, password, newPassword });
       try {
-        await ready;
+        session.passwordWarning = (await ready).passwordWarning;
       } catch (error) {
         close(id);
         throw error;
@@ -111,6 +134,26 @@ export function createSessions({ timeout = 30000 } = {}) {
       return id;
     },
     get: (id) => sessions.get(id),
+    hasDatabase(id) {
+      return [...sessions.values()].some((s) => s.profile.databaseId === id);
+    },
+    refreshDatabase(id, profiles) {
+      for (const session of sessions.values()) {
+        if (session.profile.databaseId !== id) continue;
+        const updated = profiles.find((p) => p.id === session.profile.id);
+        if (updated) session.profile = updated;
+      }
+    },
+    updatePassword(user, password) {
+      for (const { profile, worker } of sessions.values()) {
+        if (profile.credentialId !== user.id || !worker.connected) continue;
+        const { parentUserId, proxySchema } = profile;
+        if (
+          sameCredentialTarget(profile, { ...user, parentUserId, proxySchema })
+        )
+          worker.send({ updatePassword: password }, () => {});
+      }
+    },
     getActivity: (id) =>
       sessions.get(id)?.activity ?? archives.get(id)?.activity,
     async call(id, method, ...args) {
@@ -121,23 +164,49 @@ export function createSessions({ timeout = 30000 } = {}) {
         throw error;
       }
       // Worksheet cleanup can wait in the worker queue behind another tab.
+      if (method === 'cancelQuery') {
+        const key = randomUUID();
+        const reply = wait(session, key, limits.loginMs, false, true);
+        session.worker.send({ id: key, method, args });
+        return reply;
+      }
       const cleanup = method === 'releaseWorksheet';
       if (session.busy && !cleanup) {
         const error = new Error(translate('cs', 'error.busy'));
         error.status = 409;
         throw error;
       }
+      const settings = getSettings();
       if (!cleanup) session.busy = true;
       session.lastUsed = Date.now();
       const messageId = randomUUID();
-      const duration =
+      const user = method === 'execute' || method === 'exportRows';
+      const seconds = user ? settings.userTimeout : settings.systemTimeout;
+      const special =
         cleanup ||
         method === 'objectAction' ||
-        (method === 'utplsql' && args[0]?.action === 'run')
-          ? testTimeout + 30000
-          : timeout;
-      const result = wait(session, messageId, duration);
-      session.worker.send({ id: messageId, method, args });
+        (method === 'utplsql' && args[0]?.action === 'run');
+      const duration = special
+        ? testTimeout + 30000
+        : (timeout ?? seconds * 1000);
+      if (method === 'objects') {
+        const hidden = hiddenTypes(
+          settings.explorerTypes,
+          settings.separatePackages,
+        );
+        args = [args[0], args[1], [...hidden]];
+      }
+      const result = wait(session, messageId, duration, !special && !user);
+      session.worker.send({
+        id: messageId,
+        method,
+        args,
+        options: {
+          duration,
+          batchSize: settings.systemBatchSize,
+          ...outputOptions(settings),
+        },
+      });
       try {
         return await result;
       } finally {

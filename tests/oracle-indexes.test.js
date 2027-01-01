@@ -6,9 +6,9 @@ import {
   comparisonSettings,
   compareText,
   matchObjects,
-} from '../src/comparison.js';
-import { indexOptions, matchSystemIndexes } from '../src/oracle-indexes.js';
-import { migrationScripts } from '../src/migrations.js';
+} from '../client/comparison.js';
+import { indexOptions, matchSystemIndexes } from '../client/oracle/indexes.js';
+import { migrationScripts } from '../client/migrations.js';
 
 const config = comparisonOptions(
   {

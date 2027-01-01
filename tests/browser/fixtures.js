@@ -1,7 +1,13 @@
 import { test as base, expect } from '@playwright/test';
 
 export const test = base.extend({
-  page: async ({ page }, use) => {
+  appLocale: ['cs', { option: true }],
+  page: async ({ page, appLocale }, use) => {
+    if (appLocale)
+      await page.addInitScript((locale) => {
+        if (!localStorage.getItem('sqldb-locale'))
+          localStorage.setItem('sqldb-locale', locale);
+      }, appLocale);
     const sessions = new Set(),
       pending = new Set();
     page.on('response', (response) => {

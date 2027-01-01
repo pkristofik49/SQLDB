@@ -7,7 +7,7 @@ import {
   worksheetConnection,
   restoreWorksheets,
   saveWorksheets,
-} from '../src/workspace.js';
+} from '../client/workspace.js';
 
 const alpha = {
   id: 'a',
@@ -97,6 +97,7 @@ test('worksheet persistence keeps bindings but excludes runtime data', () => {
   const [tab] = restoreWorksheets(null, 'SELECT 1');
   assert.equal(tab.stopOnError, true);
   tab.stopOnError = false;
+  tab.readOnly = true;
   tab.marks = { 1: { error: 'private error' } };
   tab.batchCursor = 8;
   bindWorksheet(tab, alpha);
@@ -110,6 +111,7 @@ test('worksheet persistence keeps bindings but excludes runtime data', () => {
   assert.equal(restored[0].execution, null);
   assert.equal(restored[0].result, null);
   assert.equal(restored[0].stopOnError, false);
+  assert.equal(restored[0].readOnly, true);
   assert.deepEqual(restored[0].marks, {});
   assert.equal(restored[0].batchCursor, null);
   assert.ok(!JSON.stringify(saved).includes('private'));

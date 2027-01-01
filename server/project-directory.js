@@ -30,7 +30,7 @@ export function checkDirectory(path) {
   throw hierarchyError('projects.invalidDirectory');
 }
 
-export async function listDirectories(path = '', keys = false) {
+export async function listDirectories(path = '', keys = false, files = false) {
   if (path === '') {
     // Local servers can run with a restricted or network home folder.
     const home = homedir();
@@ -43,7 +43,7 @@ export async function listDirectories(path = '', keys = false) {
             // The user may keep keys outside the default folder.
           }
         }
-        return await listDirectories(home, keys);
+        return await listDirectories(home, keys, files);
       } catch {
         // Only fall back for the starting location, never for a typed path.
       }
@@ -62,9 +62,11 @@ export async function listDirectories(path = '', keys = false) {
     .filter((entry) => entry.isDirectory())
     .map(({ name }) => ({ name, path: join(directory, name) }));
   const result = { directory, root, parent: dirname(directory), folders };
-  if (keys)
+  if (keys || files)
     result.files = entries
-      .filter((entry) => entry.isFile() && !/\.pub$/i.test(entry.name))
+      .filter(
+        (entry) => entry.isFile() && (!keys || !/\.pub$/i.test(entry.name)),
+      )
       .map(({ name }) => ({ name, path: join(directory, name) }));
   return result;
 }

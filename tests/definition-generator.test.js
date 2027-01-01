@@ -11,7 +11,7 @@ import {
 } from '../shared/definition-options.js';
 import { generateDefinition } from '../server/definition-generator.js';
 import { omitSchema } from '../server/definition-sql.js';
-import { oracleDefinition } from '../server/oracle-definition.js';
+import { oracleDefinition } from '../server/oracle/transforms.js';
 import { createQueryObserver } from '../server/query-activity.js';
 import { connectAdapter } from '../server/adapters.js';
 

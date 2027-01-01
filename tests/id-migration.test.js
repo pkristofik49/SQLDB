@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createCredentialVault } from '../server/credentials.js';
 import { createStore } from '../server/store.js';
-import { migrateWorkspaceIds } from '../src/migrate-workspace.js';
-import { connectionTarget } from '../src/workspace.js';
+import { migrateWorkspaceIds } from '../client/migrate-workspace.js';
+import { connectionTarget } from '../client/workspace.js';
 
 const user = randomUUID();
 const proxy = randomUUID();
@@ -97,6 +97,7 @@ test('integer migration preserves relations and never reuses IDs', (t) => {
         'connections',
         'database_categories',
         'database_groups',
+        'database_locations',
         'databases',
         'display_themes',
         'history',

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contextRows, paintDifferences } from '../src/diff-display.js';
-import { selectedScope, groupResults } from '../src/comparison-results.js';
-import { comparisonPreferences, matchObjects } from '../src/comparison.js';
+import { contextRows, paintDifferences } from '../client/diff-display.js';
+import { selectedScope, groupResults } from '../client/comparison-results.js';
+import { comparisonPreferences, matchObjects } from '../client/comparison.js';
 
 test('compact context includes exactly three lines and unites overlaps', () => {
   const rows = Array.from({ length: 31 }, (_, i) => [

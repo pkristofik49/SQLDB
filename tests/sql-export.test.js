@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { createExport } from '../src/exports.js';
-import { inferTable, sqlExport, targetName } from '../src/sql-export.js';
-import { displayCell } from '../src/result-cell.js';
+import { createExport } from '../client/exports.js';
+import { inferTable, sqlExport, targetName } from '../client/sql-export.js';
+import { displayCell } from '../client/result-cell.js';
 import { exportKey } from '../server/export-key.js';
 import { defaultGrid, validGrid } from '../shared/grid.js';
 

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { comparisonOptions, comparisonSettings } from '../src/comparison.js';
-import { migrationScripts } from '../src/migrations.js';
+import { comparisonOptions, comparisonSettings } from '../client/comparison.js';
+import { migrationScripts } from '../client/migrations.js';
 
 function scripts(source, target, type = 'TABLE', engine = 'oracle', opts = {}) {
   const settings = { ...comparisonSettings('a'), engine, ...opts };

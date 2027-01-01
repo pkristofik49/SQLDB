@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import oracledb from 'oracledb';
-import { withServerOutput } from '../server/dbms-output.js';
+import { withServerOutput } from '../server/oracle/dbms-output.js';
 import { createQueryObserver } from '../server/query-activity.js';
-import { emptyOutput, appendOutput } from '../shared/dbms-output.js';
+import { emptyOutput, appendOutput } from '../shared/oracle/dbms-output.js';
 import {
   createWorksheet,
   restoreWorksheets,
   saveWorksheets,
-} from '../src/workspace.js';
+} from '../client/workspace.js';
 
 function fakeOracle(lines) {
   const calls = [];
@@ -28,8 +28,38 @@ function fakeOracle(lines) {
       return { outBinds: { lines: batch, numlines: batch.length } };
     },
   };
-  return { calls, run: (fn) => withServerOutput(db, activity, fn) };
+  return {
+    calls,
+    run: (fn, options) => withServerOutput(db, activity, fn, options),
+  };
 }
+
+test('output batches and limits apply across calls', async () => {
+  const { calls, run } = fakeOracle(['aa', '', 'bb', 'cc', 'dd']);
+  const options = { outputBatch: 2, outputRows: 3, outputLength: 0 };
+  const { dbmsOutput } = await run(async () => ({}), options);
+  assert.deepEqual(dbmsOutput.lines, ['aa', '', 'bb']);
+  assert.equal(dbmsOutput.truncated, true);
+  assert.equal(calls.filter((c) => c.sql.includes('GET_LINES')).length, 2);
+
+  const combined = emptyOutput();
+  const chars = { outputRows: 0, outputLength: 4 };
+  appendOutput(combined, { lines: ['aa', ''] }, chars);
+  appendOutput(combined, { lines: ['bb', 'cc'] }, chars);
+  assert.deepEqual(combined.lines, ['aa', '', 'bb']);
+  assert.equal(combined.truncated, true);
+});
+
+test('zero limits allow output beyond both defaults', async () => {
+  const lines = Array(20001).fill('a'.repeat(101));
+  const { run } = fakeOracle(lines);
+  const result = await run(async () => ({}), {
+    outputRows: 0,
+    outputLength: 0,
+  });
+  assert.equal(result.dbmsOutput.lines.length, 20001);
+  assert.equal(result.dbmsOutput.truncated, false);
+});
 
 test('DBMS_OUTPUT batches lines and preserves blanks', async () => {
   const lines = Array.from({ length: 200 }, (_, i) => '  zpráva ' + i);

@@ -10,11 +10,11 @@ import {
   matchObjects,
   displayText,
   alignLines,
-} from '../src/comparison.js';
+} from '../client/comparison.js';
 import { comparisonBatch } from '../server/comparison.js';
 import { generateDefinition } from '../server/definition-generator.js';
-import { sequencePreview } from '../src/sequence-comparison.js';
-import { formatForComparison } from '../src/format-statement.js';
+import { sequencePreview } from '../client/oracle/sequence-comparison.js';
+import { formatForComparison } from '../client/format-statement.js';
 
 const settings = {
   ...comparisonSettings('dev'),

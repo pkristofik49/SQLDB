@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runObjectAction, saveBackup } from '../server/object-actions.js';
+import {
+  runObjectAction,
+  saveBackup,
+} from '../server/oracle/object-actions.js';
 
 const spec = { type: 'PACKAGE', schema: 'APP', name: 'P' };
 const body = { ...spec, type: 'PACKAGE BODY' };

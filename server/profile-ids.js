@@ -1,5 +1,11 @@
 // SQLite owns the integer keys. Routes and Vue continue to use strings.
-const references = ['databaseId', 'parentUserId', 'groupId', 'categoryId'];
+const references = [
+  'databaseId',
+  'parentUserId',
+  'groupId',
+  'categoryId',
+  'locationId',
+];
 
 export function serializeProfile(profile) {
   const { id, ...data } = profile;

@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStore } from '../server/store.js';
 import { createApp } from '../server/app.js';
-import { connectionTarget } from '../src/workspace.js';
+import { connectionTarget } from '../client/workspace.js';
 import {
   connectionTree,
   databaseFolders,
   userLabel,
-} from '../src/connection-tree.js';
+} from '../client/connection-tree.js';
 
 const oracle = {
   name: 'Production',

@@ -24,9 +24,6 @@ test(
     };
     const edit = async () => {
       await page
-        .getByRole('button', { name: 'Správa připojení', exact: true })
-        .click();
-      await page
         .getByRole('button', { name: `Upravit ${profile.name}`, exact: true })
         .click();
     };

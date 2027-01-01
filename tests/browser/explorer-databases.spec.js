@@ -106,7 +106,7 @@ test('explorer merges schemas and keeps object sessions', async ({ page }) => {
       'REPORTS',
       'SALES_ONLY',
     ]);
-    await other.getByRole('button', { name: 'REPORTS Schéma' }).click();
+    await other.getByRole('button', { name: 'REPORTS', exact: true }).click();
     await other.getByRole('button', { name: 'Tabulky 2' }).click();
     await expect(other.locator('.object-item')).toHaveText(['COMMON', 'EXTRA']);
     const refreshed = [];

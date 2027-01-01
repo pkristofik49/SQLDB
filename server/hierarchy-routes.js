@@ -4,22 +4,34 @@ import {
 } from './credentials.js';
 import { hierarchyError } from './connection-hierarchy.js';
 
+export function requireLocalOrigin(req) {
+  // The global API guard also checks the exact Origin against Host.
+  const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
+  if (
+    !local.includes(req.socket.remoteAddress) ||
+    !req.get('origin') ||
+    req.get('sec-fetch-site') !== 'same-origin'
+  )
+    throw hierarchyError('error.origin', 403);
+}
+
 export function closeRelated(store, sessions, id) {
   const ids = store.relatedIds(id);
   for (const child of ids) sessions.closeProfile(child);
   return ids;
 }
 export function registerHierarchy(app, store, sessions) {
-  const categories = '/api/settings/database-categories';
-  app.post(categories, (req, res) =>
-    res.status(201).json(store.saveCategory(req.body)),
-  );
-  app.put(categories + '/:id', (req, res) =>
-    res.json(store.saveCategory(req.body, req.params.id)),
-  );
-  app.delete(categories + '/:id', (req, res) =>
-    res.json(store.removeCategory(req.params.id)),
-  );
+  for (const [key, save, remove] of [
+    ['categories', store.saveCategory, store.removeCategory],
+    ['locations', store.saveLocation, store.removeLocation],
+  ]) {
+    const path = '/api/settings/database-' + key;
+    app.post(path, (req, res) => res.status(201).json(save(req.body)));
+    app.put(path + '/:id', (req, res) =>
+      res.json(save(req.body, req.params.id)),
+    );
+    app.delete(path + '/:id', (req, res) => res.json(remove(req.params.id)));
+  }
   app.get('/api/database-groups', (req, res) => res.json(store.listGroups()));
   app.post('/api/database-groups', (req, res) =>
     res.status(201).json(store.saveGroup(req.body)),
@@ -34,17 +46,28 @@ export function registerHierarchy(app, store, sessions) {
     res.json(store.moveDatabase(req.params.id, req.body.groupId)),
   );
   app.get('/api/databases', (req, res) => res.json(store.listDatabases()));
+  function connected(id) {
+    if (!store.listDatabases().some((item) => item.id === id))
+      throw hierarchyError('error.connectionMissing', 404);
+    return sessions.hasDatabase?.(id) ?? false;
+  }
+  app.get('/api/databases/:id/status', (req, res) => {
+    res.json({ connected: connected(req.params.id) });
+  });
   app.post('/api/databases', (req, res) =>
     res.status(201).json(store.saveDatabase(req.body)),
   );
   app.put('/api/databases/:id', (req, res) => {
-    if (!store.listDatabases().some((item) => item.id === req.params.id))
-      throw hierarchyError('error.connectionMissing', 404);
-    const result = store.saveDatabase(req.body, req.params.id);
-    for (const id of result.affectedIds) sessions.closeProfile(id);
+    const id = req.params.id;
+    const active = connected(id);
+    const result = store.saveDatabase(req.body, id, active);
+    if (active) sessions.refreshDatabase(id, store.list());
+    for (const userId of result.affectedIds) sessions.closeProfile(userId);
     res.json(result);
   });
   app.delete('/api/databases/:id', (req, res) => {
+    if (connected(req.params.id))
+      throw hierarchyError('hierarchy.disconnectFirst', 409);
     const affectedIds = store.removeDatabase(req.params.id);
     for (const id of affectedIds) sessions.closeProfile(id);
     res.json({ affectedIds });
@@ -59,14 +82,7 @@ export function registerHierarchy(app, store, sessions) {
     res.status(201).json({ profile, affectedIds: [] });
   });
   app.post('/api/databases/:id/users/:userId/reveal-password', (req, res) => {
-    // The global API guard also checks the exact Origin against Host.
-    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
-    if (
-      !local.includes(req.socket.remoteAddress) ||
-      !req.get('origin') ||
-      req.get('sec-fetch-site') !== 'same-origin'
-    )
-      throw hierarchyError('error.origin', 403);
+    requireLocalOrigin(req);
     const user = store.get(req.params.userId);
     if (
       !user?.hasSavedPassword ||

@@ -89,7 +89,7 @@ test('custom theme, syntax, fonts, reload, rename and delete', async ({
   const code = page.locator('.code-input');
   const editor = page.locator('.editor-body');
   const group = page.getByLabel('Skupina vlastností');
-  const save = page.getByRole('button', { name: 'Uložit a použít' });
+  const save = page.getByRole('button', { name: 'Uložit změny' });
   let id;
   try {
     await page.setViewportSize({ width: 1366, height: 768 });
@@ -106,13 +106,12 @@ test('custom theme, syntax, fonts, reload, rename and delete', async ({
       '--swatch-accent',
       '#5cccff',
     );
-    await expect(root).toHaveAttribute('data-theme', 'dark');
+    await expect(root).toHaveAttribute('data-theme', 'light');
     await dialog.screenshot({ path: 'test-results/theme-dark.png' });
     await group.selectOption('typography');
     await dialog.locator('#field-uiStyle').selectOption('boldItalic');
     await dialog.locator('#field-codeStyle').selectOption('bold');
-    await expect(code).toHaveCSS('font-weight', '700');
-    await expect(code).toHaveCSS('font-style', 'normal');
+    await expect(code).not.toHaveCSS('font-weight', '700');
     await dialog.locator('#field-codeStyle').selectOption('italic');
     const tree = dialog.locator('.sample-tree span');
     await expect(tree).toHaveCSS('font-weight', '700');
@@ -121,29 +120,22 @@ test('custom theme, syntax, fonts, reload, rename and delete', async ({
       'font-style',
       'normal',
     );
-    const keyword = page.locator('.code-highlight .syntax-keyword').first();
-    await expect(keyword).toHaveCSS('font-weight', '700');
-    await expect(keyword).toHaveCSS('font-style', 'italic');
-    await expect(code).toHaveCSS('font-weight', '400');
-    await expect(code).toHaveCSS('font-style', 'italic');
+    await expect(code).toHaveCSS('font-style', 'normal');
     await dialog.locator('#field-codeSize').selectOption('18');
     await dialog.locator('#field-lineHeight').selectOption('1.8');
     await dialog.screenshot({ path: 'test-results/theme-fonts.png' });
-    await expect(code).toHaveCSS('font-size', '18px');
-    await expect(code).toHaveCSS('line-height', '32.4px');
-    await expect(page.locator('.editor-gutter')).toHaveCSS(
-      'line-height',
-      '32.4px',
-    );
+    await expect(code).toHaveCSS('font-size', '14px');
     await dialog.getByRole('searchbox').fill('klíčová');
     await expect(dialog.locator('#field-sql-keyword')).toHaveCount(0);
     await dialog.getByRole('searchbox').fill('Pozadí editoru');
     await dialog.locator('#field-sql-editor-background').fill('invalid');
     await expect(save).toBeDisabled();
     await dialog.locator('#field-sql-editor-background').fill('#010203');
-    await expect(editor).toHaveCSS('background-color', 'rgb(1, 2, 3)');
+    await expect(editor).not.toHaveCSS('background-color', 'rgb(1, 2, 3)');
     await save.click();
-    await expect(dialog.getByRole('status')).toBeVisible();
+    await expect(editor).toHaveCSS('background-color', 'rgb(1, 2, 3)');
+    await expect(code).toHaveCSS('line-height', '32.4px');
+    await expect(dialog).not.toBeVisible();
     id = await picker.inputValue();
     expect(id).toMatch(/^\d+$/);
     await page.keyboard.press('Escape');
@@ -178,8 +170,10 @@ test('custom theme, syntax, fonts, reload, rename and delete', async ({
     await dialog.getByLabel('Název motivu').fill(name + ' 2');
     await save.click();
     await expect(picker.locator('option:checked')).toHaveText(name + ' 2');
-    page.once('dialog', (d) => d.accept());
+    await open(page);
     await dialog.getByRole('button', { name: 'Smazat motiv' }).click();
+    await page.locator('.action-dialog .primary').click();
+    await save.click();
     await expect(picker).toHaveValue('dark');
     await expect(picker.locator(`option[value="${id}"]`)).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -199,7 +193,7 @@ test('light theme preview can be cancelled on a narrow screen', async ({
   const dialog = await open(page);
   await dialog.getByLabel('Upravovaný motiv').selectOption('light');
   await dialog.locator('#field-theme-surface-101416').fill('#000088');
-  await expect(page.locator('html')).toHaveCSS(
+  await expect(page.locator('html')).not.toHaveCSS(
     'background-color',
     'rgb(0, 0, 136)',
   );
@@ -220,9 +214,9 @@ test('built-in themes can be customized and restored', async ({ page }) => {
     const dialog = await open(page);
     const field = dialog.locator('#field-theme-accent-a4e7bd');
     await field.fill('#123456');
-    const save = dialog.getByRole('button', { name: 'Uložit a použít' });
+    const save = dialog.getByRole('button', { name: 'Uložit změny' });
     await save.click();
-    await expect(dialog.getByRole('status')).toBeVisible();
+    await expect(dialog).not.toBeVisible();
     await page.reload();
     const button = page.locator('.run-button');
     await expect(button).toHaveCSS('background-color', 'rgb(18, 52, 86)');
@@ -232,7 +226,7 @@ test('built-in themes can be customized and restored', async ({ page }) => {
       .click();
     await expect(field).toHaveValue('#a4e7bd');
     await save.click();
-    await expect(dialog.getByRole('status')).toBeVisible();
+    await expect(dialog).not.toBeVisible();
     await expect(button).toHaveCSS('background-color', 'rgb(164, 231, 189)');
   } finally {
     await page.request.put('/api/themes/dark', { data: original });

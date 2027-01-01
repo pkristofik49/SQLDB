@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
-import { createExport, toJson, toXml, toExcel } from '../src/exports.js';
+import { createExport, toJson, toXml, toExcel } from '../client/exports.js';
 
 const columns = [
   { name: 'id', type: 'INTEGER' },

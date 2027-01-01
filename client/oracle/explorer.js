@@ -1,0 +1,18 @@
+export const defaultTypes = [
+  'TABLE',
+  'VIEW',
+  'MATERIALIZED VIEW',
+  'TRIGGER',
+  'INDEX',
+  'SEQUENCE',
+  'SYNONYM',
+  'PUBLIC SYNONYM',
+  'DATABASE LINK',
+  'RECYCLE BIN',
+  'PACKAGE',
+  'PACKAGE BODY',
+  'PROCEDURE',
+  'FUNCTION',
+  'TYPE',
+  'TYPE BODY',
+];

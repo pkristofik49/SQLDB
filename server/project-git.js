@@ -1,3 +1,4 @@
+import { limits } from '../shared/runtime-limits.js';
 import { execFile } from 'node:child_process';
 import { accessSync, constants, statSync } from 'node:fs';
 import { readdir, realpath } from 'node:fs/promises';
@@ -128,7 +129,7 @@ async function runGit({ gitUrl, gitKey = '' }, args) {
   try {
     const { stdout } = await git('git', args, {
       windowsHide: true,
-      timeout: testing ? 30000 : 600000,
+      timeout: testing ? limits.gitTestMs : limits.gitRemoteMs,
       env: {
         ...process.env,
         LC_ALL: 'C',
@@ -177,7 +178,7 @@ async function local(target, args, failure = 'projects.gitWrongRepo') {
   try {
     const { stdout } = await git('git', ['-C', target, ...args], {
       windowsHide: true,
-      timeout: 120000,
+      timeout: limits.gitLocalMs,
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
     });
     return stdout.trimEnd();

@@ -90,8 +90,8 @@ test('clone a saved project into the chosen empty folder', async ({ page }) => {
     expect(readdirSync(target)).toEqual([]);
     const pane = page.locator('.project-git');
     await expect(pane.getByRole('link')).toHaveAttribute('href', url);
-    page.once('dialog', (d) => d.accept());
     await button('Klonovat').click();
+    await page.locator('.action-dialog .primary').click();
     await expect(pane.getByRole('status')).toContainText('naklonován');
     const file = join(target, 'example.sql');
     expect(readFileSync(file, 'utf8')).toBe('select 1;');
@@ -108,8 +108,8 @@ test('clone a saved project into the chosen empty folder', async ({ page }) => {
     await expect(page.locator('#git-directory')).toHaveValue(target);
     await page.getByLabel('Název patche').fill('ABC-123');
     await button('Uložit projekt').click();
-    page.once('dialog', (d) => d.accept());
     await button('Přepnout větev').click();
+    await page.locator('.action-dialog .primary').click();
     await expect(pane.getByRole('status')).toContainText('aktivní');
     await expect(pane.getByText('feature/ABC-123')).toBeVisible();
     await expect(button('Přepnout větev')).toHaveCount(0);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { messages, translate, translateMessage } from '../shared/i18n.js';
-import { objectKinds, buildObjectTree } from '../src/explorer.js';
+import { objectKinds, buildObjectTree } from '../client/explorer.js';
 import {
   builtins,
   colorFields,
@@ -34,11 +34,13 @@ test('all theme colors are editable, valid and translated', () => {
     assert.equal(values.length, builtins.length);
     for (const value of values) assert.ok(validAttribute(key, value), key);
   }
-  for (const file of readdirSync('src', { recursive: true })) {
-    if (!/\.(css|vue)$/.test(file)) continue;
-    const source = readFileSync(join('src', file), 'utf8');
-    for (const [, key] of source.matchAll(/var\(\s*--(theme-[\w-]+)/g))
-      assert.ok(colorFields[key], file + ' ' + key);
+  for (const root of ['client', 'demo']) {
+    for (const file of readdirSync(root, { recursive: true })) {
+      if (!/\.(css|vue)$/.test(file)) continue;
+      const source = readFileSync(join(root, file), 'utf8');
+      for (const [, key] of source.matchAll(/var\(\s*--(theme-[\w-]+)/g))
+        assert.ok(colorFields[key], file + ' ' + key);
+    }
   }
 });
 
@@ -71,7 +73,8 @@ test(
         else if (/\.(js|vue)$/.test(path)) files.push(path);
       }
     }
-    collect('src');
+    collect('client');
+    collect('demo');
     collect('server');
     for (const file of files) {
       const source = readFileSync(file, 'utf8');

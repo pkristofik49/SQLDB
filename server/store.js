@@ -1,24 +1,29 @@
+import { limits } from '../shared/runtime-limits.js';
+import { cloneScope } from '../shared/database-engines.js';
 import { translate } from '../shared/i18n.js';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { prepareStore } from './store-schema.js';
 import { createCredentialVault, sameCredentialTarget } from './credentials.js';
-import { validTnsAlias } from '../shared/oracle-settings.js';
+import { adapterFor } from './adapters.js';
 import { createDatabaseGroups } from './database-groups.js';
-import { createDatabaseCategories } from './database-categories.js';
+import { createDatabaseLists } from './database-lists.js';
 import { createProjects } from './projects.js';
 import { createSettings } from './settings.js';
+import { startupDefaults } from '../shared/settings-defaults.js';
 import { worksheetFiles } from './worksheet-files.js';
 import { createThemes } from './themes.js';
-import { createSqliteFile } from './sqlite-file.js';
+import { createSqliteFile } from './sqlite/file.js';
 import {
   createConnectionHierarchy,
   endpoint,
   hierarchyError,
 } from './connection-hierarchy.js';
 
-export const dataDir = resolve(process.env.SQLDB_DATA_DIR || 'data');
+export const dataDir = resolve(
+  process.env.SQLDB_DATA_DIR || startupDefaults.SQLDB_DATA_DIR,
+);
 
 export function createStore(directory = dataDir) {
   mkdirSync(directory, { recursive: true });
@@ -34,10 +39,51 @@ export function createStore(directory = dataDir) {
   }
   const { connectionKey, writeConnection } = hierarchy;
   const groups = createDatabaseGroups(db, hierarchy);
-  const categories = createDatabaseCategories(db);
+  const lists = createDatabaseLists(db);
+  const themes = createThemes(db);
+  const palettes = createThemes(db, true);
   const defaultFolder = resolve(directory, 'worksheets');
-  const settings = createSettings(db, defaultFolder, categories.list);
+  const settings = createSettings(db, defaultFolder, lists, {
+    themes,
+    palettes,
+  });
   const get = (id) => hierarchy.resolve(hierarchy.raw(id));
+  function copyAccounts(source, target) {
+    const scope = cloneScope(source, target, settings.getSettings());
+    if (scope === 'definition') return 0;
+    const copyPasswords = ['credentials', 'remoteCredentials'].includes(scope);
+    const profiles = hierarchy
+      .allUsers()
+      .filter((item) => item.databaseId === source.id);
+    const parents = new Map();
+    for (const profile of profiles) {
+      if (profile.parentUserId) continue;
+      const user = hierarchy.resolve(profile);
+      const credentials =
+        copyPasswords && user.hasSavedPassword
+          ? { savePassword: true, password: store.getPassword(user.id) }
+          : {};
+      const copy = store.saveUser(
+        target.id,
+        {
+          name: user.userLabel || profile.name,
+          username: user.username,
+          readOnly: user.readOnly,
+          autoCommit: user.autoCommit,
+        },
+        undefined,
+        credentials,
+      );
+      parents.set(user.id, copy.id);
+    }
+    for (const profile of profiles) {
+      if (!profile.parentUserId) continue;
+      const id = parents.get(profile.parentUserId);
+      if (!id) throw hierarchyError('hierarchy.invalidUser');
+      store.addProxy(id, { schema: profile.proxySchema });
+    }
+    return parents.size;
+  }
   function applyProxyChanges(user, changes) {
     if (user.type !== 'oracle') throw hierarchyError('hierarchy.oracleOnly');
     const { add, remove } = changes ?? {};
@@ -54,12 +100,29 @@ export function createStore(directory = dataDir) {
   const store = {
     worksheets: worksheetFiles(db, defaultFolder, settings.getSettings),
     ...groups,
-    saveCategory: categories.saveCategory,
-    removeCategory: categories.removeCategory,
+    saveCategory: lists.categories.save,
+    removeCategory: lists.categories.remove,
+    saveLocation: lists.locations.save,
+    removeLocation: lists.locations.remove,
     ...createProjects(db, connectionKey),
     ...settings,
-    ...createThemes(db),
-    palettes: createThemes(db, true),
+    parameterInfo(port) {
+      return {
+        stored: db
+          .prepare('SELECT name FROM app_settings')
+          .all()
+          .map((row) => row.name),
+        startup: {
+          PORT: { value: port, initial: startupDefaults.PORT },
+          SQLDB_DATA_DIR: {
+            value: resolve(directory),
+            initial: resolve(startupDefaults.SQLDB_DATA_DIR),
+          },
+        },
+      };
+    },
+    ...themes,
+    palettes,
     list: () => hierarchy.allUsers().map(hierarchy.resolve),
     get,
     legacyIds: () => db.prepare('SELECT * FROM legacy_ids').all(),
@@ -165,7 +228,7 @@ export function createStore(directory = dataDir) {
           })),
       }));
     },
-    saveDatabase(input, id) {
+    saveDatabase(input, id, connected = false) {
       const profile = validateProfile(
         { ...input, username: '__database_validation__' },
         id,
@@ -177,15 +240,36 @@ export function createStore(directory = dataDir) {
       const ids = hierarchy.databaseIds(id);
       if (previous && previous.type !== profile.type)
         throw hierarchyError('hierarchy.typeLocked');
+      const defaults =
+        input.userDefaults === undefined
+          ? previous?.userDefaults
+          : input.userDefaults;
+      if (
+        defaults != null &&
+        (typeof defaults.readOnly !== 'boolean' ||
+          typeof defaults.autoCommit !== 'boolean')
+      )
+        throw hierarchyError('error.invalidDefaults');
       let database = {
+        ...(defaults && {
+          userDefaults: {
+            readOnly: defaults.readOnly,
+            autoCommit: !defaults.readOnly && defaults.autoCommit,
+          },
+        }),
         id,
         name: profile.name,
         ...endpoint(profile),
         color: profile.color,
-        categoryId: categories.validateCategoryId(
+        categoryId: lists.categories.validate(
           input.categoryId === undefined
             ? previous?.categoryId
             : input.categoryId,
+        ),
+        locationId: lists.locations.validate(
+          input.locationId === undefined
+            ? previous?.locationId
+            : input.locationId,
         ),
         groupId: groups.validateGroupId(
           input.groupId === undefined ? previous?.groupId : input.groupId,
@@ -193,23 +277,30 @@ export function createStore(directory = dataDir) {
       };
       const metadataOnly =
         previous &&
-        previous.name === database.name &&
-        previous.color === database.color &&
         JSON.stringify(endpoint(previous)) ===
           JSON.stringify(endpoint(database));
+      if (connected && !metadataOnly)
+        throw hierarchyError('hierarchy.disconnectFirst', 409);
       const affectedIds = metadataOnly ? [] : ids;
       let undoFile;
       db.exec('BEGIN');
       try {
+        let source;
+        if (input.cloneFrom !== undefined) {
+          if (id !== undefined) throw hierarchyError('settings.invalid');
+          source = hierarchy.database(input.cloneFrom);
+          if (!source) throw hierarchyError('error.connectionMissing', 404);
+        }
         database = hierarchy.writeDatabase(database);
-        if (createFile) {
+        const copied = source ? copyAccounts(source, database) : 0;
+        if (createFile && !copied) {
           store.saveUser(database.id, {
             name: 'SQLite',
-            readOnly: profile.readOnly,
-            autoCommit: profile.autoCommit,
+            readOnly: database.userDefaults?.readOnly ?? profile.readOnly,
+            autoCommit: database.userDefaults?.autoCommit ?? profile.autoCommit,
           });
-          undoFile = createSqliteFile(profile.filename);
         }
+        if (createFile) undoFile = createSqliteFile(profile.filename);
         if (previous && !sameCredentialTarget(previous, database))
           for (const child of affectedIds)
             db.prepare('DELETE FROM credentials WHERE connection_id=?').run(
@@ -255,7 +346,12 @@ export function createStore(directory = dataDir) {
           ...validateProfile(
             {
               ...database,
-              autoCommit: previous ? get(id).autoCommit : false,
+              ...(previous
+                ? {
+                    readOnly: previous.readOnly,
+                    autoCommit: get(id).autoCommit,
+                  }
+                : database.userDefaults),
               ...input,
               ...endpoint(database),
               name: userLabel,
@@ -316,7 +412,7 @@ export function createStore(directory = dataDir) {
       item.id = String(added.lastInsertRowid);
       db.prepare(
         'DELETE FROM history WHERE id NOT IN (SELECT id FROM history ' +
-          'ORDER BY rowid DESC LIMIT 500)',
+          `ORDER BY rowid DESC LIMIT ${limits.historyRows})`,
       ).run();
       return item;
     },
@@ -329,7 +425,7 @@ export function createStore(directory = dataDir) {
         h.connection_name connectionName, h.sql, h.status, h.duration,
         h.row_count rowCount, h.error, h.created_at createdAt
       FROM history h LEFT JOIN connections c ON c.id=h.connection_id
-      ORDER BY h.id DESC LIMIT 500
+      ORDER BY h.id DESC LIMIT ${limits.historyRows}
     `,
         )
         .all(),
@@ -344,8 +440,7 @@ export function validateProfile(input, id) {
     typeof value === 'string' ? value.trim().slice(0, max) : '';
   const name = text(input.name, 80);
   if (!name) throw new Error(translate('cs', 'error.connectionName'));
-  if (!['sqlite', 'postgres', 'oracle'].includes(input.type))
-    throw new Error(translate('cs', 'error.databaseType'));
+  const adapter = adapterFor(input.type);
   const profile = {
     id,
     name,
@@ -356,74 +451,6 @@ export function validateProfile(input, id) {
       ? input.color
       : 'green',
   };
-  if (input.type === 'sqlite') {
-    if (
-      input.createFile === true &&
-      (typeof input.filename !== 'string' ||
-        !input.filename.trim() ||
-        input.filename.trim().length > 2000)
-    )
-      throw hierarchyError('error.sqliteNewPath');
-    profile.filename = text(input.filename, 2000);
-    if (!profile.filename) throw new Error(translate('cs', 'error.sqlitePath'));
-  } else {
-    profile.host = text(input.host);
-    profile.port = Number(
-      input.port || (input.type === 'postgres' ? 5432 : 1521),
-    );
-    profile.database = text(input.database);
-    profile.username = text(input.username);
-    profile.ssl = input.ssl === true;
-    if (input.type === 'oracle') {
-      if (
-        input.oracleMode !== undefined &&
-        !['thin', 'thick'].includes(input.oracleMode)
-      )
-        throw new Error(translate('cs', 'error.oracleMode'));
-      profile.oracleMode = input.oracleMode || 'thin';
-      profile.oracleClientLibDir = text(input.oracleClientLibDir, 2000);
-      if (
-        input.oracleConnectionType !== undefined &&
-        !['basic', 'tns'].includes(input.oracleConnectionType)
-      )
-        throw new Error(translate('cs', 'error.oracleConnectionType'));
-      profile.oracleConnectionType = input.oracleConnectionType || 'basic';
-      profile.oracleTnsAlias = '';
-      profile.oracleConfigDir = '';
-      if (profile.oracleConnectionType === 'tns') {
-        const alias =
-          typeof input.oracleTnsAlias === 'string'
-            ? input.oracleTnsAlias.trim()
-            : '';
-        if (!validTnsAlias(alias))
-          throw new Error(translate('cs', 'error.oracleTnsAlias'));
-        if (
-          input.oracleConfigDir !== undefined &&
-          (typeof input.oracleConfigDir !== 'string' ||
-            input.oracleConfigDir.length > 2000 ||
-            input.oracleConfigDir.includes('\0'))
-        )
-          throw new Error(translate('cs', 'error.oracleConfigDir'));
-        profile.oracleTnsAlias = alias;
-        profile.oracleConfigDir = text(input.oracleConfigDir, 2000);
-        profile.host = '';
-        profile.database = '';
-        profile.port = 1521;
-        profile.ssl = false;
-      }
-    }
-    if (
-      ((!profile.host || !profile.database) &&
-        profile.oracleConnectionType !== 'tns') ||
-      !profile.username
-    )
-      throw new Error(translate('cs', 'error.connectionFields'));
-    if (
-      !Number.isInteger(profile.port) ||
-      profile.port < 1 ||
-      profile.port > 65535
-    )
-      throw new Error(translate('cs', 'error.port'));
-  }
+  adapter.configure(profile, input, text);
   return profile;
 }

@@ -1,0 +1,114 @@
+.project-files {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  font-size: 0.8125rem;
+}
+.project-files > header {
+  letter-spacing: 0.4px;
+}
+.project-files > header > span {
+  text-transform: uppercase;
+}
+.project-files:not(.collapsed) {
+  container-type: size;
+}
+@container (max-height: 225px) {
+  .project-files > small {
+    display: none;
+  }
+}
+.project-files > select {
+  margin: 0 12px 10px;
+  padding: 6px 8px;
+  width: auto;
+  min-width: 0;
+  font-size: inherit;
+}
+.file-tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 12px;
+}
+.file-tree [role='treeitem'],
+.file-note {
+  padding: 0 10px 0 calc(10px + var(--depth) * 15px);
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  width: 100%;
+  min-width: max-content;
+  min-height: 24px;
+  font-size: inherit;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: nowrap;
+  border-radius: 0;
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--line) 0 1px,
+    transparent 1px 15px
+  );
+  background-repeat: no-repeat;
+  background-position: 16px 0;
+  background-size: calc(var(--depth) * 15px) 100%;
+}
+.file-tree .root {
+  font-weight: 600;
+  background-color: color-mix(in srgb, currentColor 5%, transparent);
+}
+.file-tree [role='treeitem']:hover {
+  background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+.file-tree [aria-selected='true'] {
+  background-color: color-mix(in srgb, var(--green) 22%, transparent);
+  box-shadow: inset 2px 0 var(--green);
+}
+.file-tree [role='treeitem']:focus-visible {
+  outline: 1px solid var(--green);
+  outline-offset: -1px;
+}
+.file-tree .sql {
+  color: var(--green);
+}
+.file-tree .data {
+  color: light-dark(#a24e0b, #edaf75);
+}
+.file-tree .js {
+  color: light-dark(#8f6900, #e3cf55);
+}
+.file-tree .code {
+  color: light-dark(#2461a1, #7bbcff);
+}
+.file-tree .plain,
+.file-note {
+  color: var(--muted);
+}
+.project-files > small {
+  color: var(--muted);
+  padding: 9px 14px;
+  border-top: 1px solid var(--line);
+}
+.modal.file-preview {
+  width: min(920px, 92vw);
+}
+.file-preview .modal-heading {
+  justify-content: space-between;
+}
+.file-preview h2,
+.file-preview small {
+  overflow-wrap: anywhere;
+}
+.file-preview pre {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 14px;
+  max-height: 65dvh;
+  overflow: auto;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  tab-size: 4;
+  user-select: text;
+}

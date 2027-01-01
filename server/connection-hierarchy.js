@@ -4,40 +4,17 @@ import {
   serializeProfile,
 } from './profile-ids.js';
 import { translate } from '../shared/i18n.js';
+import {
+  cloneDatabaseName,
+  databaseNameTaken,
+} from '../shared/database-names.js';
 
-const endpointKeys = [
-  'type',
-  'host',
-  'port',
-  'database',
-  'filename',
-  'ssl',
-  'oracleMode',
-  'oracleClientLibDir',
-  'oracleConnectionType',
-  'oracleTnsAlias',
-  'oracleConfigDir',
-];
+import { endpointFields } from '../shared/database-engines.js';
 export const endpoint = (profile) => ({
-  ...(profile.type === 'oracle'
-    ? {
-        oracleMode: 'thin',
-        oracleClientLibDir: '',
-        oracleConnectionType: 'basic',
-        oracleTnsAlias: '',
-        oracleConfigDir: '',
-      }
-    : {}),
-  ...Object.fromEntries(
-    endpointKeys
-      .filter((key) => profile[key] !== undefined)
-      .map((key) => [key, profile[key]]),
-  ),
+  type: profile.type,
+  ...endpointFields(profile),
 });
-const target = (profile) => {
-  const values = endpoint(profile);
-  return JSON.stringify(endpointKeys.map((key) => values[key] ?? ''));
-};
+const target = (profile) => JSON.stringify(endpoint(profile));
 export function hierarchyError(key, status = 400) {
   return Object.assign(new Error(translate('cs', key)), { status });
 }
@@ -65,6 +42,12 @@ export function createConnectionHierarchy(db) {
       .all()
       .map(deserializeProfile);
   function writeDatabase(profile) {
+    const previous = database(profile.id);
+    if (
+      previous?.name !== profile.name &&
+      databaseNameTaken(databases(), profile.name, previous)
+    )
+      throw hierarchyError('error.databaseNameTaken', 409);
     const row = db
       .prepare(
         'INSERT INTO databases VALUES (?,?) ON CONFLICT(id) DO ' +
@@ -77,11 +60,18 @@ export function createConnectionHierarchy(db) {
     let parent = database(profile.databaseId);
     if (!parent || target(parent) !== target(profile))
       parent = databases().find((item) => target(item) === target(profile));
-    parent ??= writeDatabase({
-      name: profile.name,
-      ...endpoint(profile),
-      color: profile.color || 'green',
-    });
+    if (!parent) {
+      // Legacy accounts supply an account label, not a database name.
+      const catalog = databases();
+      const name = databaseNameTaken(catalog, profile.name)
+        ? cloneDatabaseName(catalog, profile.name)
+        : profile.name;
+      parent = writeDatabase({
+        name,
+        ...endpoint(profile),
+        color: profile.color || 'green',
+      });
+    }
     return { ...profile, databaseId: parent.id };
   }
   // Profiles predating the hierarchy have no databaseId yet.

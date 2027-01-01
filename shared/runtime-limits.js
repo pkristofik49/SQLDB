@@ -1,0 +1,20 @@
+// These limits are informational in the UI, never accepted as settings.
+export const limits = Object.freeze({
+  sessions: 12,
+  windows: 20,
+  idleMinutes: 30,
+  archiveMinutes: 30,
+  loginMs: 20000,
+  historyRows: 500,
+  logRows: 100,
+  resultRows: 1000,
+  maxRows: 10000,
+  sqlLength: 200000,
+  worksheetLength: 4000000,
+  previewBytes: 1048576,
+  monitorRows: 5000,
+  testMinutes: 15,
+  gitTestMs: 30000,
+  gitRemoteMs: 600000,
+  gitLocalMs: 120000,
+});

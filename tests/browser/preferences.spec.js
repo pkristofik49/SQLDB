@@ -267,7 +267,7 @@ test(
       page.getByRole('combobox', { name: 'Language', exact: true }),
     ).toHaveValue('en');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-    await expect(page).toHaveTitle('SQLDB — Database workspace');
+    await expect(page).toHaveTitle('SQLDB Explorer');
     await page.locator('.theme-picker select').selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page

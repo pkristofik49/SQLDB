@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { createThemes } from '../server/themes.js';
 import assert from 'node:assert/strict';
-import { composite, readableColor } from '../src/contrast.js';
+import { composite, readableColor } from '../client/contrast.js';
 import { validSyntax, validAttribute } from '../shared/themes.js';
 
 test('new theme bases preserve old edits, IDs and the sequence', () => {

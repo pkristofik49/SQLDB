@@ -112,6 +112,7 @@ test(
       assert.equal(store.get('1').host, 'localhost');
       store.save({ ...profile(), host: 'another-host' });
       assert.equal(store.getPassword('1'), undefined);
+      assert.equal(store.get('1').databaseName, 'Saved Oracle (1)');
       store.save(profile(), { savePassword: true, password: secret });
       store.save(
         validateProfile(
@@ -205,6 +206,12 @@ test(
       const denied = await request(reveal, 'POST', created.data);
       assert.equal(denied.status, 403);
       assert.equal(denied.data.password, undefined);
+      const change = await request(
+        '/connections/' + id + '/change-password',
+        'POST',
+        { target: created.data, useSavedPassword: true, newPassword: 'test' },
+      );
+      assert.equal(change.status, 403);
       const origin = `http://127.0.0.1:${server.address().port}`;
       const stale = await fetch(origin + '/api' + reveal, {
         method: 'POST',

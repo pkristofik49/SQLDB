@@ -280,8 +280,8 @@ test('projects save accounts and open their connections', async ({ page }) => {
     await button('Save project').click();
     await expect(pane).toContainText('patch_101');
     await button('Edit project ' + name).click();
-    page.once('dialog', (prompt) => prompt.accept());
     await button('Delete project').click();
+    await page.locator('.action-dialog .primary').click();
     await expect(pane.getByText(name)).toHaveCount(0);
     projectId = null;
   } finally {

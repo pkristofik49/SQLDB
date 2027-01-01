@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatStatement } from '../src/format-statement.js';
+import { formatStatement } from '../client/format-statement.js';
 
 test('Oracle jobs keep compact declarations and complete time zones', () => {
   const expected = [

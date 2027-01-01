@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { connectOracle } from '../server/oracle.js';
+import { connectOracle } from '../server/oracle/connection.js';
 import { validateProfile } from '../server/store.js';
 
 const profile = {

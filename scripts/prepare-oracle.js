@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createStore } from '../server/store.js';
-import { connectOracle } from '../server/oracle.js';
+import { connectOracle } from '../server/oracle/connection.js';
 
 const targets = new Map([
   ['19c', ['sqldb-oracle19', 1521, 'ORCLPDB1']],

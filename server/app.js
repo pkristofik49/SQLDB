@@ -1,3 +1,4 @@
+import { limits } from '../shared/runtime-limits.js';
 import { registerActivityHistory } from './activity-routes.js';
 import { projectFiles } from './project-files.js';
 import {
@@ -6,8 +7,12 @@ import {
   repositoryBranch,
   switchRepository,
 } from './project-git.js';
-import { registerHierarchy, closeRelated } from './hierarchy-routes.js';
-import { listOracleTnsAliases } from './oracle-tns.js';
+import {
+  registerHierarchy,
+  closeRelated,
+  requireLocalOrigin,
+} from './hierarchy-routes.js';
+import { listOracleTnsAliases } from './oracle/tns.js';
 import {
   createDirectory,
   listDirectories,
@@ -23,6 +28,11 @@ import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { validateProfile } from './store.js';
+import { probeDatabase } from './database-probe.js';
+import { capabilities } from '../shared/database-engines.js';
+import { validDisabledEngines } from '../shared/database-engines.js';
+import { testConnection } from './connection-test.js';
+import { changeOraclePassword } from './oracle/password.js';
 import { readVersion } from './version.js';
 import {
   validateCredentialOptions,
@@ -73,10 +83,48 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     res.json(store.worksheets.save(req.params.file, req.body)),
   );
   app.get('/api/health', async (req, res) =>
-    res.json({ ok: true, ...(await readVersion()) }),
+    res.json(
+      req.query.ping === '1'
+        ? { ok: true }
+        : { ok: true, ...(await readVersion()) },
+    ),
   );
   app.get('/api/connections', (req, res) => res.json(store.list()));
-  app.get('/api/settings', (req, res) => res.json(store.getSettings()));
+  app.get('/api/settings', (req, res) =>
+    res.json(
+      req.query.overview === '1'
+        ? store.parameterInfo(req.socket.localPort)
+        : store.getSettings(),
+    ),
+  );
+  async function saveSettings(req, res) {
+    const name = req.params.name;
+    const values = name ? { [name]: req.body?.value } : req.body.values;
+    const types = values?.disabledEngines;
+    const affected = validDisabledEngines(types)
+      ? sessions.matchingEngines(types)
+      : [];
+    const confirmed = req.body?.closeSessions;
+    if (
+      affected.length &&
+      (!Array.isArray(confirmed) ||
+        affected.some(({ id }) => !confirmed.includes(id)))
+    ) {
+      return res.status(409).json({
+        error: translate('cs', 'error.confirmRequired'),
+        affected,
+      });
+    }
+    // Validate and commit before disconnecting. No await between the
+    // session snapshot and blocking new connections.
+    const result = name
+      ? store.saveSetting(name, values[name])
+      : store.saveSettings(req.body);
+    if (affected.length)
+      await Promise.all(affected.map(({ id }) => sessions.close(id)));
+    res.json(result);
+  }
+  app.put('/api/settings', saveSettings);
   for (const [path, library] of [
     ['/api/themes', store],
     ['/api/palettes', store.palettes],
@@ -93,13 +141,17 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     );
   }
   app.get('/api/legacy-ids', (req, res) => res.json(store.legacyIds()));
-  app.put('/api/settings/:name', (req, res) =>
-    res.json(store.saveSetting(req.params.name, req.body?.value)),
-  );
+  app.put('/api/settings/:name', saveSettings);
   registerHierarchy(app, store, sessions);
   app.get('/api/projects', (req, res) => res.json(store.listProjects()));
   app.post('/api/projects/directories', async (req, res) =>
-    res.json(await listDirectories(req.body?.path, req.body?.keys === true)),
+    res.json(
+      await listDirectories(
+        req.body?.path,
+        req.body?.keys === true,
+        req.body?.files === true,
+      ),
+    ),
   );
   app.post('/api/projects/test-git', async (req, res) =>
     res.json(await testRepository(req.body)),
@@ -140,6 +192,14 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   app.post('/api/oracle/tns-aliases', async (req, res) =>
     res.json(await listOracleTnsAliases(req.body)),
   );
+  app.post('/api/databases/test', async (req, res) => {
+    if (store.getSettings().disabledEngines.includes(req.body?.type))
+      throw new Error(translate('cs', 'error.engineDisabled'));
+    res.json(await probeDatabase(req.body));
+  });
+  app.post('/api/connections/test', async (req, res) =>
+    res.json(await testConnection(req.body, store, sessions)),
+  );
   app.post('/api/connections', (req, res) =>
     res.status(201).json(
       store.save(
@@ -171,6 +231,12 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     store.remove(req.params.id);
     res.json({ ok: true, affectedIds });
   });
+  app.post('/api/connections/:id/change-password', async (req, res) => {
+    if (req.body?.useSavedPassword === true) requireLocalOrigin(req);
+    res.json(
+      await changeOraclePassword(store, sessions, req.params.id, req.body),
+    );
+  });
   app.post('/api/connections/:id/connect', async (req, res) => {
     const profile = store.get(req.params.id);
     if (!profile)
@@ -201,7 +267,12 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
               savePassword: options.savePassword,
               password,
             });
-      res.json({ sessionId, profile: saved });
+      const schema =
+        store.getSettings?.().autoLoadObjects === false
+          ? await sessions.call(sessionId, 'currentSchema')
+          : undefined;
+      const passwordWarning = sessions.get?.(sessionId)?.passwordWarning;
+      res.json({ sessionId, profile: saved, schema, passwordWarning });
     } catch (error) {
       await sessions.close(sessionId);
       throw error;
@@ -357,20 +428,32 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
     res.json({ ok: true });
   });
   async function runQuery(req, res, exportAll = false) {
-    const { sql, limit = 1000, worksheetId, autoCommit } = req.body;
-    const { serverOutput } = req.body;
+    const {
+      sql,
+      limit = limits.resultRows,
+      worksheetId,
+      autoCommit,
+      readOnly,
+    } = req.body;
+    const { serverOutput, queryId } = req.body;
     if (
+      (queryId !== undefined && !validQueryId(queryId)) ||
       (serverOutput !== undefined && typeof serverOutput !== 'boolean') ||
       (worksheetId !== undefined && !validWorksheet(worksheetId)) ||
+      (readOnly !== undefined &&
+        (typeof readOnly !== 'boolean' || worksheetId === undefined)) ||
       (autoCommit !== undefined &&
         (typeof autoCommit !== 'boolean' || worksheetId === undefined))
     )
       return res
         .status(400)
         .json({ error: translate('cs', 'editor.invalidWindow') });
-    if (typeof sql !== 'string' || !sql.trim() || sql.length > 200000)
+    if (typeof sql !== 'string' || !sql.trim() || sql.length > limits.sqlLength)
       return res.status(400).json({ error: translate('cs', 'error.sqlSize') });
-    if (!exportAll && (!Number.isInteger(limit) || limit < 1 || limit > 10000))
+    if (
+      !exportAll &&
+      (!Number.isInteger(limit) || limit < 1 || limit > limits.maxRows)
+    )
       return res.status(400).json({ error: translate('cs', 'error.rowLimit') });
     const session = sessions.get(req.params.id);
     if (!session)
@@ -387,6 +470,8 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
             worksheetId,
             autoCommit,
             serverOutput,
+            queryId,
+            readOnly,
           );
       const duration = Math.round((performance.now() - start) * 10) / 10;
       const log = store.log({
@@ -418,6 +503,27 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
         });
     }
   }
+  const validQueryId = (id) =>
+    typeof id === 'string' && /^[\da-f-]{36}$/i.test(id);
+  app.post('/api/sessions/:id/cancel', async (req, res) => {
+    const { worksheetId, queryId } = req.body;
+    if (!validWorksheet(worksheetId) || !validQueryId(queryId))
+      return res
+        .status(400)
+        .json({ error: translate('cs', 'editor.invalidWindow') });
+    const session = sessions.get(req.params.id);
+    if (!session)
+      return res.status(410).json({ error: translate('cs', 'error.expired') });
+    if (!capabilities[session.profile.type]?.cancelQuery || !session.busy)
+      return res.json({ requested: false });
+    const requested = await sessions.call(
+      session.id,
+      'cancelQuery',
+      worksheetId,
+      queryId,
+    );
+    res.json({ requested });
+  });
   app.post('/api/sessions/:id/query', (req, res) => runQuery(req, res));
   app.post('/api/sessions/:id/export', (req, res) => runQuery(req, res, true));
   app.get('/api/history', (req, res) => res.json(store.history()));

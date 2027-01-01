@@ -66,7 +66,11 @@ test('Oracle Server Output follows its worksheet and F9 batch', async ({
   await expect(tab).toHaveCount(0);
   await page.setViewportSize({ width: 1100, height: 768 });
   await expect(toggle).toBeInViewport();
-  await page.getByText('Server Output', { exact: true }).click();
+  const icon = page.locator('.transaction-controls .server-output');
+  await expect(icon.locator('svg')).toBeVisible();
+  await expect(icon).toHaveAttribute('title', /Server Output · Vypnuto/);
+  await toggle.click();
+  await expect(icon).toHaveAttribute('title', /Server Output · Zapnuto/);
   await expect(toggle).toBeChecked();
   await expect(page.locator('.transaction-controls')).toBeInViewport();
   await page.setViewportSize({ width: 1366, height: 768 });

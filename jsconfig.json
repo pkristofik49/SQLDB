@@ -9,5 +9,10 @@
     "lib": ["ES2022", "DOM"],
     "types": ["vite/client"]
   },
-  "include": ["src/**/*.js", "src/**/*.vue"]
+  "include": [
+    "client/**/*.js",
+    "client/**/*.vue",
+    "demo/**/*.js",
+    "demo/**/*.vue"
+  ]
 }

@@ -28,7 +28,7 @@ test('SQL palette settings are separate from themes and persist', async ({
     await pick.selectOption('navigator');
     await expect(dialog.locator('#field-sql-editor-background')).toHaveCount(0);
     await expect(bg).toHaveCSS('background-color', 'rgb(17, 26, 21)');
-    await expect(code).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(dialog.locator('.sample-source')).toBeVisible();
     await dialog.getByRole('button', { name: 'Nová varianta' }).click();
     await dialog.getByLabel('Název palety').fill(name);
     await dialog.locator('#field-sql-text').fill('#ffffff');
@@ -36,11 +36,13 @@ test('SQL palette settings are separate from themes and persist', async ({
     await dialog
       .getByRole('button', { name: 'Klíčová slova · Kurzíva' })
       .click();
-    await expect(keyword).toHaveCSS('font-style', 'italic');
-    await expect(keyword).toHaveCSS('color', 'rgb(255, 153, 187)');
+    const preview = dialog.locator('.sample .syntax-keyword').first();
+    await expect(preview).toHaveCSS('font-style', 'italic');
+    await expect(preview).toHaveCSS('color', 'rgb(255, 153, 187)');
+    await expect(keyword).not.toHaveCSS('color', 'rgb(255, 153, 187)');
     await dialog.screenshot({ path: 'test-results/palette.png' });
-    await dialog.getByRole('button', { name: 'Uložit a použít' }).click();
-    await expect(dialog.getByRole('status')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Uložit změny' }).click();
+    await expect(dialog).not.toBeVisible();
     id = await select.inputValue();
     expect(id).toMatch(/^\d+$/);
     await page.keyboard.press('Escape');
@@ -59,8 +61,9 @@ test('SQL palette settings are separate from themes and persist', async ({
     await dialog.getByRole('button', { name: 'SQL editor' }).click();
     await dialog.locator('.syntax-settings').click();
     await expect(dialog.locator('#field-sql-text')).toHaveValue('#ffffff');
-    page.once('dialog', (d) => d.accept());
     await dialog.getByRole('button', { name: 'Smazat paletu' }).click();
+    await page.locator('.action-dialog .primary').click();
+    await dialog.getByRole('button', { name: 'Uložit změny' }).click();
     await expect(select).toHaveValue('navigator');
     id = null;
   } finally {
@@ -97,7 +100,7 @@ test('table settings adjust cells and survive reload', async ({ page }) => {
     );
     await dialog.screenshot({ path: 'test-results/table-settings.png' });
     const save = () =>
-      dialog.getByRole('button', { name: 'Uložit a použít' }).click();
+      dialog.getByRole('button', { name: 'Uložit změny' }).click();
     await save();
     await expect(dialog).toHaveCount(0);
     await expect(cell).toHaveCSS('padding-left', '13px');

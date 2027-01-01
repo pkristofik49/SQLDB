@@ -1,6 +1,12 @@
 import { test, expect } from './fixtures';
 
 async function expectAlignedAccounts(group) {
+  const plugs = group.locator('.connection-toggle');
+  await expect(plugs).toHaveCount(5);
+  const positions = await plugs.evaluateAll((buttons) =>
+    buttons.map((button) => button.getBoundingClientRect().right),
+  );
+  expect(new Set(positions).size).toBe(1);
   const rows = group.locator('.connection-select');
   await expect(rows).toHaveCount(4);
   for (const selector of ['svg:first-child', '.connection-label']) {
@@ -27,7 +33,7 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
       .click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Název databáze', { exact: true }).fill(name);
-    await dialog.locator('.database-option.oracle').click();
+    await dialog.locator('.database-engine select').selectOption('oracle');
     await dialog.getByLabel('Server', { exact: true }).fill('db.test');
     await dialog.getByLabel('Service name', { exact: true }).fill('SERVICE');
     await expect(
@@ -83,6 +89,39 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
     });
     await toggle.click();
     await expect(group.locator('.proxy-connections')).toHaveCount(0);
+    const list = page.getByRole('button', {
+      name: 'Zobrazit seznam připojení',
+    });
+    const tree = page.getByRole('button', {
+      name: 'Zobrazit strom připojení',
+    });
+    const color = (selector) =>
+      group
+        .locator(selector)
+        .first()
+        .evaluate((el) => getComputedStyle(el).color);
+    const iconColor = await color('.database-group-toggle .database-icon');
+    const nameColor = await color('.database-group-toggle strong');
+    await list.click();
+    const icons = group.locator('.connection-select .database-icon');
+    await expect(icons).toHaveCount(4);
+    for (const icon of await icons.all())
+      await expect(icon).toHaveCSS('color', iconColor);
+    for (const label of await group.locator('.database-name').all())
+      await expect(label).toHaveCSS('color', nameColor);
+    await expect(page.locator('.database-folder-heading')).toHaveCount(0);
+    await expect(group.locator('.connection-label').first()).toHaveCSS(
+      'white-space',
+      'normal',
+    );
+    await expect(group.locator('.connection-label')).toHaveText([
+      `${name} · GATEWAY`,
+      `${name} · GATEWAY[HR]`,
+      `${name} · GATEWAY[SALES]`,
+      `${name} · READER`,
+    ]);
+    await tree.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await toggle.click();
     await expect(
       group.locator('.proxy-connections .connection-select'),
@@ -125,8 +164,9 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
       await route.fulfill({ json: { ...connection, profile } });
     });
     for (const schema of ['HR', 'SALES']) {
+      if (schema === 'SALES') await list.click();
       const proxy = group
-        .locator('.proxy-connections .connection-select')
+        .locator('.connection-select')
         .filter({ hasText: schema });
       const count = sessions.length;
       const binding = page.locator('.worksheet-binding');
@@ -148,6 +188,10 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
       ).toBeVisible();
     }
     expect(new Set(sessions).size).toBe(2);
+    await tree.click();
+    await expect(
+      group.locator('.proxy-connections [aria-pressed=true]'),
+    ).toContainText('SALES');
     await expect(group.locator('.proxy-connections .live-dot')).toHaveCount(2);
     await group.locator('.database-group-toggle').click();
     const disconnect = group.getByRole('button', {
@@ -169,9 +213,7 @@ test('database, users and Oracle proxy schemas form a saved tree', async ({
     );
     await expect(page.locator('.connection-select .live-dot')).toHaveCount(1);
     await page.reload();
-    await page
-      .getByRole('button', { name: 'Správa připojení', exact: true })
-      .click();
+
     await expect(
       group.locator('.proxy-connections .connection-select'),
     ).toHaveCount(2);
@@ -201,7 +243,6 @@ test('Oracle user dialog creates and updates proxy schemas', async ({
   try {
     await page.goto('/');
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
-    await page.getByRole('button', { name: 'Správa připojení' }).click();
     const group = page.locator(`[data-database-id="${database.id}"]`);
     const button = (name) => group.getByRole('button', { name, exact: true });
     await button('Přidat uživatele do ' + name).click();
@@ -243,16 +284,12 @@ test('Oracle user dialog creates and updates proxy schemas', async ({
     await save.click();
     await expect(dialog.getByRole('alert')).toContainText('již');
     await schemas.fill('SALES\nREPORTS');
-    page.once('dialog', async (prompt) => {
-      await prompt.dismiss();
-    });
     await save.click();
+    await page.keyboard.press('Escape');
     await expect(schemas).toBeVisible();
-    page.once('dialog', async (prompt) => {
-      expect(prompt.message()).toContain('HR');
-      await prompt.accept();
-    });
     await save.click();
+    await expect(page.locator('.action-dialog')).toContainText('HR');
+    await page.locator('.action-dialog .primary').click();
     await expect(rows).toHaveText(['GATEWAY[REPORTS]', 'GATEWAY[SALES]']);
     await page.reload();
     await edit.click();
@@ -488,7 +525,7 @@ test('database toggle connects all users and proxies in place', async ({
     await expect(connect).toBeEnabled();
     await expect(group.locator('.live-dot')).toHaveCount(0);
     await expect(
-      group.locator('.account-readonly + .account-connect'),
+      group.locator('.account-readonly ~ .account-connect'),
     ).toHaveCount(3);
     rejectProxy = true;
     await connectAll();
@@ -516,7 +553,10 @@ test('database toggle connects all users and proxies in place', async ({
   }
 });
 
-test('database edits isolate sessions and SQL bindings', async ({ page }) => {
+test('database edits preserve sessions and protect active targets', async ({
+  page,
+}) => {
+  test.setTimeout(60000);
   const profiles = await (await page.request.get('/api/connections')).json();
   const demo = profiles.find((item) => item.id === 'demo-sqlite');
   const response = await page.request.post('/api/databases', {
@@ -559,6 +599,17 @@ test('database edits isolate sessions and SQL bindings', async ({ page }) => {
     await expect(page.locator('.worksheet-disconnect')).toBeEnabled();
     await expect(page.locator('.worksheet-binding')).toContainText('Demo');
     await connectBoth();
+    const remove = group.locator('.database-group-heading .danger-hover');
+    await remove.click();
+    await expect(page.locator('.global-error')).toContainText('odpojte');
+    await expect(page.locator('.action-dialog')).toHaveCount(0);
+    const url = '/api/databases/' + database.id;
+    const deleted = await page.request.delete(url, { data: {} });
+    expect(deleted.status()).toBe(409);
+    const changed = await page.request.put(url, {
+      data: { ...database, filename: 'blocked.db' },
+    });
+    expect(changed.status()).toBe(409);
     await group.locator('.database-group-heading').screenshot({
       path: 'test-results/database-actions.png',
     });
@@ -569,18 +620,74 @@ test('database edits isolate sessions and SQL bindings', async ({ page }) => {
       })
       .click();
     const dialog = page.getByRole('dialog');
+    const path = dialog.getByLabel('Cesta k souboru na serveru');
+    await expect(path).toBeDisabled();
+    await expect(dialog.locator('.modal-delete')).toBeDisabled();
+    await expect(dialog.locator('.database-engine select')).toBeDisabled();
+    await expect(dialog.locator('.connection-section')).toHaveCount(2);
+    await dialog
+      .getByLabel('Kategorie databáze')
+      .selectOption({ label: 'DEV' });
+    await dialog.getByLabel('Lokace databáze').selectOption({ label: 'LOCAL' });
     await dialog
       .getByLabel('Název databáze', { exact: true })
       .fill(database.name + ' renamed');
     await dialog.getByRole('button', { name: 'Uložit databázi' }).click();
     await expect(dialog).not.toBeVisible();
     await expect(page.locator('.explorer-pane')).toBeVisible();
-    await expect(group.locator('.connection-select .live-dot')).toHaveCount(0);
-    await expect(page.locator('.connection-select .live-dot')).toHaveCount(1);
+    await expect(group.locator('.connection-select .live-dot')).toHaveCount(2);
+    await expect(page.locator('.connection-select .live-dot')).toHaveCount(3);
     await expect(page.locator('.worksheet-binding')).toContainText(
       'renamed · Second',
     );
-    await expect(page.locator('.run-button')).toBeDisabled();
+    await expect(page.locator('.worksheet-disconnect')).toBeEnabled();
+    const other = await page.context().newPage();
+    try {
+      await other.goto('/');
+      const otherGroup = other.locator(`[data-database-id="${database.id}"]`);
+      await otherGroup
+        .getByRole('button', { name: /Upravit databázi/ })
+        .click();
+      const settings = other.getByRole('dialog');
+      await expect(settings.getByRole('status')).toContainText('odpojte');
+      await expect(settings.locator('.modal-delete')).toBeDisabled();
+      await expect(
+        settings.getByLabel('Cesta k souboru na serveru'),
+      ).toBeDisabled();
+      await settings
+        .getByLabel('Název databáze', { exact: true })
+        .fill(database.name + ' updated');
+      await settings.getByRole('button', { name: 'Uložit databázi' }).click();
+      await expect(page.locator('.worksheet-binding')).toContainText(
+        'updated · Second',
+      );
+      await expect(group.locator('.live-dot')).toHaveCount(2);
+    } finally {
+      await other.close();
+    }
+    await page.locator('.code-input').fill('SELECT 12345');
+    await page.locator('.code-input').press('F8');
+    await expect(page.getByRole('cell', { name: '12345' })).toBeVisible();
+    await disconnect.click();
+    await expect(connect).toBeEnabled();
+    await group.getByRole('button', { name: /Upravit databázi/ }).click();
+    await expect(path).toBeEnabled();
+    await dialog.locator('.modal-delete').click();
+    const confirmation = page.locator('.action-dialog');
+    await confirmation.getByText('Zrušit').click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(dialog.locator('.modal-delete')).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await remove.click();
+    await confirmation.getByText('Zrušit').click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(group.locator('.connection-select')).toHaveCount(2);
+    await remove.click();
+    await confirmation.getByRole('button', { name: 'Smazat' }).click();
+    await expect(group).toHaveCount(0);
+    const remaining = await (await page.request.get('/api/connections')).json();
+    expect(remaining.some((p) => p.databaseId === database.id)).toBe(false);
   } finally {
     await page.request.delete(`/api/databases/${database.id}`, { data: {} });
   }

@@ -50,7 +50,7 @@ test('choose a folder for new worksheets and restore the default', async ({
     await picker.getByRole('button', { name: 'Vytvořit' }).click();
     await picker.getByRole('button', { name: 'Vybrat tuto složku' }).click();
     await expect(folder).toHaveValue(custom);
-    await page.keyboard.press('Escape');
+    await dialog.getByRole('button', { name: 'Uložit změny' }).click();
     await page.locator('.new-tab-button').click();
     await editor.fill('SELECT 981;');
     await saved(page);
@@ -68,7 +68,8 @@ test('choose a folder for new worksheets and restore the default', async ({
     await dialog.screenshot({ path: 'test-results/worksheet-folder.png' });
     await dialog.getByRole('button', { name: 'Obnovit výchozí' }).click();
     await expect(folder).toHaveValue(initial.defaultWorksheetDirectory);
-    await page.keyboard.press('Escape');
+    await dialog.getByRole('button', { name: 'Uložit změny' }).click();
+    await expect(dialog).toBeHidden();
     await editor.fill('SELECT 982;');
     await saved(page);
     expect(await readFile(path, 'utf8')).toBe('SELECT 982;');
@@ -134,10 +135,11 @@ test('file drafts, conflict protection and closing all tab levels', async ({
   await expect(editor).toHaveValue('SELECT 789;');
   await page.locator('.query-tab [role=tab]').first().click();
   await expect(editor).toHaveValue('SELECT 346;');
-  page.on('dialog', (d) => d.accept());
   await page.locator('.query-tab .tab-close').first().click();
+  await page.locator('.action-dialog .primary').click();
   await expect(page.locator('.query-tab')).toHaveCount(1);
   await page.locator('.query-tab .tab-close').click();
+  await page.locator('.action-dialog .primary').click();
   await expect(editor).toHaveCount(0);
   await page.locator('.connection-tabs .tab-close').first().click();
   await expect(page.locator('.connection-tab')).toHaveCount(0);
@@ -209,11 +211,11 @@ test('closing a project keeps other windows and files', async ({ page }) => {
     .locator('.project-tabs .level-tab')
     .filter({ hasText: 'Review' })
     .locator('.tab-close');
-  page.once('dialog', (d) => d.dismiss());
   await close.click();
+  await page.keyboard.press('Escape');
   await expect(editor).toHaveValue('SELECT 20;');
-  page.once('dialog', (d) => d.accept());
   await close.click();
+  await page.locator('.action-dialog .primary').click();
   await expect(editor).toHaveValue(original);
   await expect(close).toHaveCount(0);
   for (const [i, doc] of files.entries()) {
@@ -290,7 +292,7 @@ test('fixed size settings, null visibility and full hex LOB', async ({
     await settings.getByLabel('Zobrazovat náhled BLOB').uncheck();
     await settings.getByLabel('Formát DATE').selectOption('YYYY-MM-DD');
     await settings.screenshot({ path: 'test-results/grid-values.png' });
-    await settings.getByRole('button', { name: 'Uložit a použít' }).click();
+    await settings.getByRole('button', { name: 'Uložit změny' }).click();
     await expect(cells.nth(1)).toHaveText('');
     await expect(cells.nth(2)).toHaveText('...');
     await cells.nth(2).locator('button').click();

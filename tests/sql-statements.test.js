@@ -4,10 +4,12 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   omitOracleEditionClause,
   omitOracleTriggerEnable,
+} from '../client/oracle/definition.js';
+import {
   splitSqlStatements,
   statementAtCursor,
   statementsFromCursorLine,
-} from '../src/sql-statements.js';
+} from '../client/sql-statements.js';
 
 const parts = (sql, dialect) =>
   splitSqlStatements(sql, dialect).map((statement) => statement.sql);

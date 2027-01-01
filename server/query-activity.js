@@ -54,7 +54,10 @@ export function createQueryObserver(publish = () => {}) {
       } catch (error) {
         send({
           ...query,
-          state: 'error',
+          state:
+            error.errorNum === 1013 || error.code === '57014'
+              ? 'cancelled'
+              : 'error',
           endedAt: Date.now(),
           duration: Date.now() - query.startedAt,
           error: error.message,

@@ -1,10 +1,10 @@
+import { postgresStructure } from '../server/postgres/metadata.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   formatOracleType,
   oracleStructure,
-  postgresStructure,
-} from '../server/object-metadata.js';
+} from '../server/oracle/metadata.js';
 
 test(
   'Oracle character types retain declared ' +

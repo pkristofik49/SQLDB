@@ -94,9 +94,10 @@ test('database icons match the engine across both themes', async ({ page }) => {
     await page
       .getByRole('button', { name: 'Nová databáze', exact: true })
       .click();
-    const options = page.locator('.database-options');
+    const options = page.locator('.database-engine');
     for (const { type } of catalog) {
-      await expect(options.locator(`.${type} .database-icon`)).toHaveAttribute(
+      await options.locator('select').selectOption(type);
+      await expect(options.locator('.database-icon')).toHaveAttribute(
         'data-type',
         type,
       );
@@ -213,7 +214,7 @@ test(
       .click();
     const name = `Test Oracle Thick ${Date.now()}`;
     await page.getByLabel('Název databáze', { exact: true }).fill(name);
-    await page.locator('.database-option.oracle').click();
+    await page.locator('.database-engine select').selectOption('oracle');
     await page
       .getByRole('textbox', { name: 'Service name', exact: true })
       .fill('testservice');

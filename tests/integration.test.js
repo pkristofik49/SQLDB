@@ -1,3 +1,4 @@
+import { defaultTypes, queryDefaults } from '../shared/explorer-options.js';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -13,8 +14,9 @@ import http from 'node:http';
 import { createStore, validateProfile } from '../server/store.js';
 import { seedDemo } from '../server/demo.js';
 import { createSessions } from '../server/sessions.js';
+import { testConnection } from '../server/connection-test.js';
 import { createApp } from '../server/app.js';
-import { toCsv, tableQuery } from '../src/utils.js';
+import { toCsv, tableQuery } from '../client/utils.js';
 import { defaultGrid } from '../shared/grid.js';
 
 let directory, store, sessions, server, base, sessionId;
@@ -30,7 +32,7 @@ before(async () => {
   directory = mkdtempSync(join(tmpdir(), 'sqldb-test-'));
   store = createStore(directory);
   seedDemo(directory, store);
-  sessions = createSessions();
+  sessions = createSessions({ getSettings: store.getSettings });
   server = createApp(store, sessions, { serveStatic: false }).listen(
     0,
     '127.0.0.1',
@@ -49,6 +51,65 @@ after(async () => {
     maxRetries: 5,
     retryDelay: 200,
   });
+});
+
+test('connection tests use existing SQLite files without saving', async () => {
+  const path = '/connections/test';
+  const before = store.list();
+  const { filename } = store.get('demo-sqlite');
+  const check = (filename) =>
+    request(path, 'POST', { type: 'sqlite', filename, createFile: true });
+  assert.deepEqual(await check(filename), { status: 200, data: { ok: true } });
+  const missing = join(directory, 'missing.sqlite');
+  assert.equal((await check(missing)).status, 400);
+  assert.equal(existsSync(missing), false);
+  const invalid = join(directory, 'invalid.sqlite');
+  writeFileSync(invalid, 'not a database');
+  assert.equal((await check(invalid)).status, 400);
+  assert.deepEqual(store.list(), before);
+});
+
+test('test credentials stay bound to the saved endpoint', async () => {
+  const input = {
+    type: 'oracle',
+    host: 'db.test',
+    port: 1521,
+    database: 'orcl',
+    username: 'reader',
+    savedUserId: '4',
+  };
+  const user = validateProfile({ ...input, name: 'reader' }, '4');
+  const vault = {
+    get: () => ({ ...user, hasSavedPassword: true }),
+    getPassword: () => 'saved',
+  };
+  const calls = [];
+  const temporary = {
+    open(profile, password) {
+      calls.push(password);
+      return 'temp';
+    },
+    close(id) {
+      calls.push(id);
+    },
+  };
+  for (const changes of [
+    { host: 'other' },
+    { username: 'other' },
+    { oracleMode: 'thick' },
+    { oracleClientLibDir: 'other' },
+  ])
+    await assert.rejects(
+      testConnection({ ...input, ...changes }, vault, temporary),
+    );
+  assert.deepEqual(calls, []);
+  await testConnection(input, vault, temporary);
+  await testConnection(
+    { ...input, savedUserId: undefined, password: 'draft' },
+    vault,
+    temporary,
+  );
+  assert.deepEqual(calls, ['saved', 'temp', 'draft', 'temp']);
 });
 
 test('worksheet files are isolated and detect stale saves', async () => {
@@ -311,7 +372,23 @@ test('palettes persist separately and reject backgrounds', async () => {
 test('SQLite settings persist and validate individual switches', async () => {
   const path = '/settings';
   const initial = {
+    disabledEngines: [],
     worksheetDirectory: '',
+    databaseLocations: [{ id: '1', name: 'LOCAL' }],
+    databaseLabel: '(DATABASE_CATEGORY) DATABASE_NAME (DATABASE_LOCATION)',
+    activityBar: {
+      order: ['connections', 'explorer', 'projects', 'files', 'network', 'sql'],
+      hidden: [],
+    },
+    connectionToolbar: [
+      'category',
+      'location',
+      'view',
+      'folders',
+      'database',
+      'folder',
+      'pane',
+    ],
     databaseCategories: [
       { id: '1', name: 'DEV' },
       { id: '2', name: 'ACC' },
@@ -319,13 +396,65 @@ test('SQLite settings persist and validate individual switches', async () => {
     ],
     defaultWorksheetDirectory: join(directory, 'worksheets'),
     grid: null,
+    ...queryDefaults,
+    explorerTypes: defaultTypes,
+    autoLoadObjects: true,
     example: false,
     showLineNumbers: true,
     separatePackages: true,
     autoConnectOnRun: false,
+    clonePasswordsOnTargetChange: false,
   };
   assert.deepEqual((await request(path)).data, initial);
   const put = (name, value) => request(path + '/' + name, 'PUT', { value });
+  for (const [name, value] of [
+    ['systemBatchSize', 0],
+    ['disabledEngines', null],
+    ['disabledEngines', ['unknown']],
+    ['disabledEngines', ['sqlite', 'sqlite']],
+    ['systemBatchSize', 100001],
+    ['outputRows', -1],
+    ['outputLength', 0.5],
+    ['outputBatch', 0],
+    ['outputBatch', 1001],
+    ['userTimeout', -1],
+    ['systemTimeout', 1.2],
+    ['userTimeout', 2147484],
+    ['explorerTypes', { ...defaultTypes, hidden: ['BAD'] }],
+    ['explorerTypes', { ...defaultTypes, order: [] }],
+    ['activityBar', { ...initial.activityBar, hidden: ['unknown'] }],
+  ])
+    assert.equal((await put(name, value)).status, 400);
+  const databaseLabel = 'DATABASE_NAME [DATABASE_CATEGORY]';
+  const activityBar = {
+    order: ['separator-1', ...initial.activityBar.order].reverse(),
+    hidden: ['projects', 'separator-1'],
+  };
+  assert.equal((await put('activityBar', activityBar)).status, 200);
+  const connectionToolbar = [...initial.connectionToolbar].reverse();
+  connectionToolbar.unshift('separator-2');
+  connectionToolbar.splice(3, 0, 'separator-1');
+  for (const value of [
+    null,
+    [],
+    connectionToolbar.slice(0, -1),
+    ['pane', ...connectionToolbar],
+    ['separator-1', ...connectionToolbar],
+    ['separator-x', ...connectionToolbar],
+    initial.connectionToolbar.slice(1),
+    [...initial.connectionToolbar.slice(1), 'location'],
+    ['unknown', ...connectionToolbar.slice(1)],
+  ])
+    assert.equal((await put('connectionToolbar', value)).status, 400);
+  assert.equal((await put('connectionToolbar', connectionToolbar)).status, 200);
+  for (const value of [
+    '',
+    'DATABASE_LOCATION',
+    null,
+    'DATABASE_NAME'.repeat(21),
+  ])
+    assert.equal((await put('databaseLabel', value)).status, 400);
+  assert.equal((await put('databaseLabel', databaseLabel)).status, 200);
   const legacyGrid = { ...defaultGrid, paddingY: 0, paddingX: 13 };
   delete legacyGrid.fontStyle;
   assert.equal((await put('grid', legacyGrid)).status, 200);
@@ -345,6 +474,9 @@ test('SQLite settings persist and validate individual switches', async () => {
   assert.equal((await put('__proto__', true)).status, 400);
   const saved = {
     ...initial,
+    databaseLabel,
+    activityBar,
+    connectionToolbar,
     grid,
     example: true,
     showLineNumbers: false,
@@ -358,6 +490,37 @@ test('SQLite settings persist and validate individual switches', async () => {
   } finally {
     second.close();
   }
+});
+
+test('settings sections commit or roll back together', async () => {
+  const before = store.getSettings();
+  const themes = store.themes();
+  const values = { example: !before.example, databaseLabel: 'DATABASE_NAME' };
+  const collections = {
+    categories: { remove: [], save: [{ id: 'new-1', name: 'TEST' }] },
+    themes: {
+      remove: [],
+      selected: 'new-blue',
+      save: [{ id: 'new-blue', name: 'Custom', base: 'dark', values: {} }],
+    },
+    locations: { remove: [], save: [{ id: 'new-2', name: 'LOCAL' }] },
+  };
+  const save = () => request('/settings', 'PUT', { values, collections });
+  assert.equal((await save()).status, 409);
+  assert.deepEqual(store.getSettings(), before);
+  assert.deepEqual(store.themes(), themes);
+  collections.locations.save[0].name = 'EU';
+  const { data, status } = await save();
+  assert.equal(status, 200);
+  assert.equal(data.settings.example, values.example);
+  assert.equal(data.settings.databaseLabel, 'DATABASE_NAME');
+  assert.equal(data.settings.databaseCategories.at(-1).name, 'TEST');
+  assert.equal(data.settings.databaseLocations.at(-1).name, 'EU');
+  assert.equal(data.appearance.themes.id, store.themes().at(-1).id);
+  store.deleteTheme(data.appearance.themes.id);
+  store.removeCategory(data.settings.databaseCategories.at(-1).id);
+  store.removeLocation(data.settings.databaseLocations.at(-1).id);
+  for (const key of Object.keys(values)) store.saveSetting(key, before[key]);
 });
 
 test('database category references survive renames and reopens', async () => {
@@ -400,6 +563,56 @@ test('database category references survive renames and reopens', async () => {
     });
     assert.deepEqual(changed.data.affectedIds, []);
     assert.equal(changed.data.database.categoryId, null);
+    assert.equal((await request(path, 'DELETE')).status, 200);
+  } finally {
+    await request(dbPath, 'DELETE');
+  }
+});
+
+test('database locations persist and protect assigned names', async () => {
+  const url = '/settings/database-locations';
+  const add = (name) => request(url, 'POST', { name });
+  assert.equal((await add(' local ')).status, 409);
+  assert.equal((await add(' ')).status, 400);
+  const created = await add(' Praha ');
+  assert.equal(created.status, 201);
+  const location = created.data.at(-1);
+  assert.equal(location.name, 'Praha');
+  const path = url + '/' + location.id;
+  const data = {
+    type: 'postgres',
+    name: 'Location test',
+    host: 'localhost',
+    database: 'test',
+    port: 5432,
+    categoryId: '1',
+  };
+  const post = (locationId) =>
+    request('/databases', 'POST', { ...data, locationId });
+  assert.equal((await post('999')).status, 404);
+  const { database } = (await post(location.id)).data;
+  const dbPath = '/databases/' + database.id;
+  try {
+    store.saveUser(database.id, { name: 'Reader', username: 'reader' });
+    assert.equal((await request(path, 'DELETE')).status, 409);
+    await request(path, 'PUT', { name: 'Brno' });
+    const updated = await request(dbPath, 'PUT', data);
+    assert.equal(updated.data.database.locationId, location.id);
+    const reopened = createStore(directory);
+    try {
+      const saved = reopened.listDatabases().find((d) => d.id === database.id);
+      assert.equal(saved.locationId, location.id);
+      assert.equal(saved.categoryId, '1');
+      assert.equal(
+        reopened.getSettings().databaseLocations.at(-1).name,
+        'Brno',
+      );
+    } finally {
+      reopened.close();
+    }
+    const cleared = await request(dbPath, 'PUT', { ...data, locationId: null });
+    assert.deepEqual(cleared.data.affectedIds, []);
+    assert.equal(cleared.data.database.locationId, null);
     assert.equal((await request(path, 'DELETE')).status, 200);
   } finally {
     await request(dbPath, 'DELETE');
@@ -450,6 +663,40 @@ test('profiles persist, exclude passwords and validate ports', async () => {
     200,
   );
 });
+test('engine changes require confirmation for every live session', async () => {
+  const before = store.list();
+  const connect = () => request('/connections/demo-sqlite/connect', 'POST', {});
+  const values = { disabledEngines: ['sqlite'] };
+  const save = (closeSessions, extra = {}) =>
+    request('/settings', 'PUT', {
+      values: { ...values, ...extra },
+      collections: {},
+      closeSessions,
+    });
+  const one = (await connect()).data.sessionId;
+  const first = await save();
+  assert.equal(first.status, 409);
+  assert.deepEqual(first.data.affected, [{ id: one, type: 'sqlite' }]);
+  const path = '/settings/disabledEngines';
+  const put = (value) => request(path, 'PUT', { value });
+  assert.equal((await put(['sqlite'])).status, 409);
+  const two = (await connect()).data.sessionId;
+  assert.equal((await save([one])).status, 409);
+  assert.equal((await save([one, two], { userTimeout: -1 })).status, 400);
+  assert.ok(sessions.get(one) && sessions.get(two));
+  assert.deepEqual(store.getSettings().disabledEngines, []);
+  assert.equal((await save([one, two])).status, 200);
+  assert.ok(!sessions.get(one) && !sessions.get(two));
+  assert.equal((await connect()).status, 400);
+  const { type, filename } = store.get('demo-sqlite');
+  for (const route of ['/databases/test', '/connections/test']) {
+    const response = await request(route, 'POST', { type, filename });
+    assert.equal(response.status, 400);
+  }
+  assert.deepEqual(store.list(), before);
+  assert.equal((await put([])).status, 200);
+});
+
 test('connects to actual SQLite database and queries seed data', async () => {
   const connected = await request(
     '/connections/demo-sqlite/connect',
@@ -733,6 +980,31 @@ test('writable profile commits DDL and DML, including triggers', async () => {
     410,
   );
 });
+test('database names are unique across engines on save', async () => {
+  const url = '/databases';
+  const data = {
+    name: 'Unique DB',
+    type: 'postgres',
+    host: 'localhost',
+    port: 5432,
+    database: 'test',
+  };
+  const create = (item) => request(url, 'POST', item);
+  const first = (await create(data)).data.database;
+  const second = (await create({ ...data, name: 'Unique DB (1)' })).data
+    .database;
+  try {
+    const conflict = { ...data, type: 'oracle', name: ' UNIQUE db ' };
+    assert.equal((await create(conflict)).status, 409);
+    const edit = (item) => request(url + '/' + second.id, 'PUT', item);
+    assert.equal((await edit(data)).status, 409);
+    assert.equal((await edit(second)).status, 200);
+  } finally {
+    for (const item of [first, second])
+      await request(url + '/' + item.id, 'DELETE');
+  }
+});
+
 test('queries and exports use isolated worksheet transactions', async () => {
   const profile = await request('/connections', 'POST', {
     name: 'Isolated editors',
@@ -747,13 +1019,22 @@ test('queries and exports use isolated worksheet transactions', async () => {
     {},
   );
   const path = '/sessions/' + connected.data.sessionId;
-  const run = (worksheetId, sql, autoCommit) =>
-    request(path + '/query', 'POST', { worksheetId, sql, autoCommit });
+  const run = (worksheetId, sql, autoCommit, readOnly) =>
+    request(path + '/query', 'POST', {
+      worksheetId,
+      sql,
+      autoCommit,
+      readOnly,
+    });
   const read = 'SELECT n FROM worksheet_test ORDER BY n';
   const insert = 'INSERT INTO worksheet_test VALUES (1)';
   try {
     assert.equal((await run(1, 'CREATE TABLE worksheet_test(n)')).status, 200);
     assert.equal((await run(1, insert, false)).data.transactionActive, true);
+    assert.equal((await run(1, read, false, true)).status, 400);
+    assert.equal((await run(2, read, false, 'true')).status, 400);
+    assert.equal((await run(2, insert, true, true)).status, 400);
+    assert.deepEqual((await run(2, read, false, true)).data.rows, []);
     assert.equal((await run(1, 'BAD SQL', false)).data.transactionActive, true);
     assert.equal((await run(1, read, true)).status, 400);
     assert.deepEqual((await run(2, read, true)).data.rows, []);
@@ -823,6 +1104,42 @@ test('CSV escapes formula cells, delimiters, quotes and nulls', () => {
     'SELECT *\nFROM "strange""schema"."table name";',
   );
 });
+test('active sessions use separate system and user limits', async () => {
+  const options = { ...queryDefaults, userTimeout: 0, systemTimeout: 1 };
+  const live = createSessions({ getSettings: () => options });
+  try {
+    const id = await live.open(store.get('demo-sqlite'), '');
+    function timer() {
+      const pending = live.get(id).pending;
+      return [...pending.values()][0].timer;
+    }
+    const query = live.call(id, 'execute', 'SELECT 1', 1);
+    assert.ok(!timer());
+    await query;
+    const catalog = live.call(id, 'objects');
+    assert.ok(timer());
+    await catalog;
+    options.systemTimeout = 0;
+    options.userTimeout = 1;
+    const next = live.call(id, 'objects');
+    assert.ok(!timer());
+    await next;
+    await assert.rejects(
+      live.call(
+        id,
+        'execute',
+        'WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n) ' +
+          'SELECT sum(x) FROM n',
+        100,
+      ),
+      /časový limit/,
+    );
+    assert.equal(live.get(id), undefined);
+  } finally {
+    await live.shutdown();
+  }
+});
+
 test(
   'query timeout terminates native SQLite work ' +
     'while API remains ' +

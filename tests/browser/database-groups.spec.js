@@ -1,5 +1,106 @@
 import { test, expect } from './fixtures';
 
+test('connection toolbar order persists and folders toggle', async ({
+  page,
+}) => {
+  const path = '/api/settings/connectionToolbar';
+  const settings = await (await page.request.get('/api/settings')).json();
+  const header = page.locator('.connection-toolbar');
+  const buttons = header.getByRole('button');
+  const collapse = 'Sbalit všechny složky';
+  const modal = page.getByRole('dialog');
+  const button = (name) => modal.getByRole('button', { name, exact: true });
+  const open = async () => {
+    await page
+      .locator('.activity-bottom')
+      .getByRole('button', {
+        name: 'Nastavení',
+        exact: true,
+      })
+      .click();
+    await button('Připojení').click();
+  };
+  try {
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await open();
+    await button('Přidat oddělovač').click();
+    await modal.getByLabel('Šablona názvu databáze').fill('DB: DATABASE_NAME');
+    await button('Kategorie databází').click();
+    await modal.getByLabel('Název kategorie').fill('UNSAVED');
+    await button('Přidat kategorii').click();
+    await button('Připojení').click();
+    await expect(button('Oddělovač 1')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(modal).not.toBeVisible();
+    expect(await (await page.request.get('/api/settings')).json()).toEqual(
+      settings,
+    );
+    await open();
+    await expect(button('Oddělovač 1')).toHaveCount(0);
+    await expect(modal.getByLabel('Šablona názvu databáze')).toHaveValue(
+      settings.databaseLabel,
+    );
+    await button(collapse).dragTo(button('Zobrazovat kategorii databáze'));
+    await expect(modal.locator('.order button').first()).toHaveAttribute(
+      'title',
+      collapse,
+    );
+    await expect(buttons.first()).not.toHaveAttribute('title', collapse);
+    await button('Posunout ikonu doprava').click();
+    await expect(modal.locator('.order button').nth(1)).toHaveAttribute(
+      'title',
+      collapse,
+    );
+    const items = modal.locator('.order button');
+    const lines = header.locator('.toolbar-separator');
+    await button('Přidat oddělovač').click();
+    await expect(items.first()).toHaveAttribute('title', 'Oddělovač 1');
+    await button('Přidat oddělovač').click();
+    await expect(items.first()).toHaveAttribute('title', 'Oddělovač 2');
+    await button('Oddělovač 1').dragTo(button('Zobrazovat lokaci databáze'));
+    await expect(items.nth(4)).toHaveAttribute('title', 'Oddělovač 1');
+    await button('Oddělovač 2').dragTo(button('Zobrazovat kategorii databáze'));
+    await expect(items.nth(1)).toHaveAttribute('title', 'Oddělovač 2');
+    await expect(lines).toHaveCount(0);
+    await modal.screenshot({ path: 'test-results/toolbar.png' });
+    await button('Uložit změny').click();
+    await expect(lines).toHaveCount(2);
+    await page.reload();
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await expect(lines).toHaveCount(2);
+    await expect(header.locator(':scope > :nth-child(2)')).toHaveRole(
+      'separator',
+    );
+    await expect(header.locator(':scope > :nth-child(5)')).toHaveRole(
+      'separator',
+    );
+    await page.locator('.connections-pane').screenshot({
+      path: 'test-results/separators.png',
+    });
+    await expect(buttons.nth(1)).toHaveAttribute('title', collapse);
+    await buttons.nth(1).click();
+    await expect(page.locator('.folder-databases')).toHaveCount(0);
+    await header.getByTitle('Rozbalit všechny složky').click();
+    await expect(page.locator('.folder-databases').first()).toBeVisible();
+    await header.getByTitle('Zobrazit seznam připojení').click();
+    await expect(header.getByTitle(collapse)).toBeDisabled();
+    await open();
+    await button('Oddělovač 1').click();
+    await button('Odebrat oddělovač').click();
+    await expect(items).toHaveCount(8);
+    await expect(button('Oddělovač 2')).toBeVisible();
+    await button('Obnovit pořadí').click();
+    await button('Uložit změny').click();
+    await expect(lines).toHaveCount(0);
+    await expect(buttons.nth(3)).toHaveAttribute('title', collapse);
+  } finally {
+    await page.request.put(path, {
+      data: { value: settings.connectionToolbar },
+    });
+  }
+});
+
 test('the Connections header has two creation icons', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Dotaz dokončen')).toBeVisible();
@@ -48,12 +149,6 @@ test('dismissing creation dialogs preserves the sidebar', async ({ page }) => {
     await expect(projects.locator('.projects-content')).toBeVisible();
     expect(await explorer.boundingBox()).toEqual(bounds);
   }
-  await page.getByRole('button', { name: 'Správa připojení' }).click();
-  await header.getByRole('button', { name: 'Nová databáze' }).click();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(page.locator('.connection-guide')).toBeVisible();
-  await expect(explorer).toBeHidden();
 });
 
 test('custom folders organize live databases without reconnecting', async ({
@@ -95,6 +190,19 @@ test('custom folders organize live databases without reconnecting', async ({
         exact: true,
       });
     await chooseGroup().selectOption(groupIds[0]);
+    const actions = (row) =>
+      row
+        .locator('.hierarchy-actions > button')
+        .evaluateAll((buttons) =>
+          buttons.map((button) => button.getBoundingClientRect().right),
+        );
+    const folderActions = await actions(
+      first.locator('.database-folder-heading'),
+    );
+    const dbActions = await actions(
+      database.locator('.database-group-heading'),
+    );
+    expect(folderActions).toEqual([dbActions[0], ...dbActions.slice(2)]);
     await expect(
       first.locator(`[data-database-id="${demo.databaseId}"]`),
     ).toHaveCount(1);
@@ -114,13 +222,13 @@ test('custom folders organize live databases without reconnecting', async ({
     await expect(
       second.locator(`[data-database-id="${demo.databaseId}"]`),
     ).toHaveCount(1);
-    page.once('dialog', (confirmation) => confirmation.accept());
     await second
       .getByRole('button', {
         name: `Odstranit složku ${secondName}`,
         exact: true,
       })
       .click();
+    await page.locator('.action-dialog .primary').click();
     await expect(
       page
         .locator('[data-group-id="ungrouped"]')
@@ -148,7 +256,7 @@ test('custom folders organize live databases without reconnecting', async ({
     await dialog
       .getByLabel('Název databáze', { exact: true })
       .fill(`Grouped database ${suffix}`);
-    await dialog.locator('.database-option.sqlite').click();
+    await dialog.locator('.database-engine select').selectOption('sqlite');
     await expect(
       dialog.getByLabel('Složka databáze', { exact: true }),
     ).toHaveValue(groupIds[0]);

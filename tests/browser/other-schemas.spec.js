@@ -61,8 +61,12 @@ test('joined packages, selection, compile and confirmed drop', async ({
       },
     });
   });
-  await page.route('**/api/settings/separatePackages', (r) =>
-    r.fulfill({ json: { separatePackages: false } }),
+  await page.route('**/api/settings', (r) =>
+    r.request().method() === 'PUT'
+      ? r.fulfill({
+          json: { settings: { separatePackages: false }, appearance: {} },
+        })
+      : r.fallback(),
   );
   await select();
   const button = (name) => page.getByRole('button', { name, exact: true });
@@ -80,7 +84,7 @@ test('joined packages, selection, compile and confirmed drop', async ({
   await toggle.click();
   await expect(toggle).toBeEnabled();
   await expect(toggle).not.toBeChecked();
-  await page.keyboard.press('Escape');
+  await button('Uložit změny').click();
   await expect(button('Těla balíčků 1')).toHaveCount(0);
   await button('Balíčky 2').click();
   await expect(button('PKG').locator('.invalid')).toBeVisible();
@@ -168,6 +172,58 @@ test('Oracle links, public synonyms and dropped versions', async ({ page }) => {
   }
 });
 
+test('manual schema refresh is scoped to the selected branch', async ({
+  page,
+}) => {
+  await page.route('**/api/settings', async (route) => {
+    const data = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...data, autoLoadObjects: false } });
+  });
+  const { base, select } = await mockOracle(page, (route) =>
+    route.fulfill({ json: ['REPORTS'] }),
+  );
+  const calls = [];
+  await page.route(base + '/objects**', (route) => {
+    const url = new URL(route.request().url());
+    calls.push(url.search);
+    const schema = url.searchParams.get('schema') || 'APP';
+    const type = url.searchParams.get('type') || 'TABLE';
+    return route.fulfill({ json: [{ schema, type, name: schema + '_ROW' }] });
+  });
+  await select();
+  const click = (name) =>
+    page.getByRole('button', { name, exact: true }).click();
+  await click('Připojit');
+  await click('Ostatní schémata');
+  await click('REPORTS');
+  const other = page.locator('.other-schemas');
+  await expect(other.locator('.object-group-heading')).toHaveCount(29);
+  expect(calls).toEqual([]);
+  await click('Obnovit Pohledy ve schématu REPORTS');
+  await expect(other.locator('.schema-heading small')).toHaveText('1');
+  await expect(other.getByText('REPORTS_ROW')).toHaveCount(0);
+  await other.getByRole('button', { name: 'Pohledy 1' }).click();
+  await expect(other.getByText('REPORTS_ROW')).toBeVisible();
+  await click('Obnovit Pohledy ve schématu APP');
+  const main = page.locator('.database-tree > .schema-group .schema-heading');
+  await expect(main.locator('small')).toHaveText('1');
+  await expect(page.getByText('APP_ROW')).toHaveCount(0);
+  await click('Obnovit schéma APP');
+  await expect(page.getByRole('button', { name: 'Tabulky 1' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expect(other.getByText('REPORTS_ROW')).toBeVisible();
+  await click('Obnovit schéma REPORTS');
+  await expect(other.getByRole('button', { name: 'Tabulky 1' })).toBeVisible();
+  expect(calls).toEqual([
+    '?schema=REPORTS&type=VIEW',
+    '?schema=APP&type=VIEW',
+    '',
+    '?schema=REPORTS',
+  ]);
+});
+
 test('other schemas load lazily and preserve cached navigation', async ({
   page,
 }) => {
@@ -214,7 +270,7 @@ test('other schemas load lazily and preserve cached navigation', async ({
   expect(lists).toBe(0);
   expect(calls).toEqual([null]);
   await other.click();
-  const schema = page.getByRole('button', { name: 'Report & Co Schéma' });
+  const schema = page.getByRole('button', { name: 'Report & Co', exact: true });
   await expect(schema).toBeVisible();
   expect(calls).toEqual([null]);
   await schema.click();
@@ -255,7 +311,7 @@ test('other schemas load lazily and preserve cached navigation', async ({
   await other.click();
   expect(lists).toBe(1);
   expect(calls).toEqual([null, 'Report & Co']);
-  await page.getByRole('button', { name: 'EMPTY Schéma' }).click();
+  await page.getByRole('button', { name: 'EMPTY', exact: true }).click();
   await expect(
     page
       .locator('.other-schemas')

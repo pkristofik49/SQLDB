@@ -1,5 +1,35 @@
 import { test, expect } from './fixtures';
 
+test('editor tabs scroll and close without switching queries', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+  const row = page.locator('.query-tabs');
+  const tabs = row.locator('.query-tab');
+  await row.evaluate((el) => (el.style.maxWidth = '240px'));
+  for (let i = 0; i < 3; i++) await page.locator('.new-tab-button').click();
+  await expect(tabs).toHaveCount(4);
+  const editor = page.locator('.code-input');
+  await editor.fill('SELECT 42');
+  const scroll = () => row.evaluate((el) => el.scrollLeft);
+  await expect.poll(scroll).toBeGreaterThan(0);
+  await row.hover();
+  await page.mouse.wheel(0, -600);
+  await expect.poll(scroll).toBe(0);
+  const close = tabs.first().locator('.tab-close');
+  await tabs.first().hover();
+  await expect(close).toHaveCSS('opacity', '1');
+  await tabs.first().getByRole('tab').click({ button: 'middle' });
+  await page.locator('.action-dialog .primary').click();
+  await expect(tabs).toHaveCount(3);
+  await expect(editor).toHaveValue('SELECT 42');
+  await expect(tabs.last().getByRole('tab')).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+});
+
 test('settings persist in SQLite and apply to every SQL editor', async ({
   page,
 }) => {
@@ -38,8 +68,16 @@ test('settings persist in SQLite and apply to every SQL editor', async ({
     await expect(numbers).toBeChecked();
     await change(numbers);
     await expect(numbers).not.toBeChecked();
+    await expect(gutter).toContainText('123');
+    await dialog.getByRole('button', { name: 'Zrušit' }).click();
+    await button.click();
+    await expect(example).not.toBeChecked();
+    await change(example);
+    await editorTab.click();
+    await expect(numbers).toBeChecked();
+    await change(numbers);
     await dialog.screenshot({ path: 'test-results/settings-editor.png' });
-    await page.keyboard.press('Escape');
+    await dialog.getByRole('button', { name: 'Uložit změny' }).click();
     await expect(dialog).not.toBeVisible();
     await expect(gutter).toHaveText('');
     expect((await gutter.boundingBox()).width).toBeLessThan(before.width);
@@ -61,7 +99,7 @@ test('settings persist in SQLite and apply to every SQL editor', async ({
     await editorTab.click();
     await expect(numbers).not.toBeChecked();
     await change(numbers);
-    await dialog.locator('footer button').click();
+    await dialog.getByRole('button', { name: 'Uložit změny' }).click();
     await expect(gutter).toContainText('5152');
     await page.locator('.query-tab').first().getByRole('tab').click();
     await expect(gutter).toContainText('123');
@@ -70,7 +108,7 @@ test('settings persist in SQLite and apply to every SQL editor', async ({
   }
 });
 
-test('failed settings changes restore the saved value', async ({ page }) => {
+test('failed save keeps the draft without applying it', async ({ page }) => {
   await page.goto('/');
   await page
     .locator('.activity-bottom')
@@ -85,12 +123,13 @@ test('failed settings changes restore the saved value', async ({ page }) => {
     name: 'Zobrazovat čísla řádků',
   });
   await expect(numbers).toBeChecked();
-  await page.route('**/api/settings/showLineNumbers', (route) =>
+  await page.route('**/api/settings', (route) =>
     route.fulfill({ status: 400, json: { error: 'Cannot save' } }),
   );
   await numbers.click();
+  await dialog.getByRole('button', { name: 'Uložit změny' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Cannot save');
-  await expect(numbers).toBeChecked();
+  await expect(numbers).not.toBeChecked();
   await expect(page.locator('.line-numbers')).toBeVisible();
 });
 
@@ -111,20 +150,23 @@ test('edit locks the engine and confirms both deletions', async ({ page }) => {
     const remove = modal.getByRole('button', { name: 'Smazat', exact: true });
     const button = (name) => page.getByRole('button', { name, exact: true });
     await button('Nová databáze').click();
-    await expect(modal.locator('.database-option:enabled')).toHaveCount(3);
+    const engine = modal.getByRole('combobox', { name: 'Databázový systém' });
+    await expect(engine).toBeEnabled();
+    await expect(engine).toHaveValue('postgres');
+    await expect(engine.locator('option')).toHaveText([
+      'PostgreSQL',
+      'Oracle',
+      'SQLite',
+    ]);
     await expect(remove).toHaveCount(0);
     await page.keyboard.press('Escape');
     const edit = button('Upravit ' + name + ' · Gateway');
     const check = async (label) => {
       for (const accept of [false, true]) {
-        let prompt;
-        page.once('dialog', async (d) => {
-          prompt = d.message();
-          if (accept) await d.accept();
-          else await d.dismiss();
-        });
         await remove.click();
-        expect(prompt).toContain(label);
+        const question = page.locator('.action-dialog');
+        await expect(question).toContainText(label);
+        await question.locator(accept ? '.primary' : '.secondary').click();
         await expect(modal).toBeVisible({ visible: !accept });
       }
     };
@@ -133,8 +175,8 @@ test('edit locks the engine and confirms both deletions', async ({ page }) => {
     await expect(edit).toHaveCount(0);
     const editDb = button('Upravit databázi ' + name);
     await editDb.click();
-    await expect(modal.locator('.database-option.oracle')).toBeEnabled();
-    await expect(modal.locator('.database-option:disabled')).toHaveCount(2);
+    await expect(engine).toBeDisabled();
+    await expect(engine).toHaveValue('oracle');
     await modal.screenshot({ path: 'test-results/locked-engine.png' });
     await check(name);
     await expect(editDb).toHaveCount(0);

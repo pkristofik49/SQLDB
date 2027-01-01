@@ -17,10 +17,11 @@ test('browse project and Git roots, navigate and preview files', async ({
     for (const dir of [
       '.tools',
       '.vscode',
+      'client',
       'data',
+      'demo',
       'dist',
       'server',
-      'src',
       'tests',
     ])
       mkdirSync(join(gitDirectory, dir));
@@ -48,6 +49,12 @@ test('browse project and Git roots, navigate and preview files', async ({
     page.setDefaultTimeout(5000);
     await button('Procházet soubory projektu ' + name).click();
     await expect(item('test.sql')).toBeVisible();
+    const split = page.getByRole('separator', {
+      name: 'Poměr průzkumníku souborů a projektů',
+    });
+    const before = Number(await split.getAttribute('aria-valuenow'));
+    await split.press('ArrowUp');
+    await expect(split).toHaveAttribute('aria-valuenow', String(before - 10));
     await expect(item('orders.sql')).toHaveCount(0);
     await item('server').click();
     await item('orders.sql').click();
@@ -66,13 +73,17 @@ test('browse project and Git roots, navigate and preview files', async ({
     await button('Obnovit soubory').click();
     await expect(item('added.sql')).toBeVisible();
     await expect(item('orders.sql')).toHaveAttribute('aria-selected', 'true');
-    await button('Sbalit všechny složky').click();
+    await button('Sbalit všechny složky souborů').click();
     await expect(item('server')).toHaveCount(0);
     await button('Obnovit soubory').click();
     await expect(item('server')).toBeVisible();
-    await button('Zpět do databázového průzkumníku').click();
+    const files = page.locator('[data-item="files"]');
+    await expect(files).toHaveAttribute('aria-pressed', 'true');
     await expect(button(name)).toBeVisible();
-    await button('Průzkumník souborů').click();
+    await files.click();
+    await expect(item('server')).toHaveCount(0);
+    await expect(button(name)).toBeVisible();
+    await files.click();
     await expect(item('server')).toBeVisible();
   } finally {
     if (id) await page.request.delete('/api/projects/' + id, { data: {} });

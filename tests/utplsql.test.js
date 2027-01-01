@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import oracledb from 'oracledb';
-import { unitTests, testTimeout } from '../server/utplsql.js';
+import { unitTests, testTimeout } from '../server/oracle/utplsql.js';
 import { createQueryObserver } from '../server/query-activity.js';
 
 const oracle = { type: 'oracle', readOnly: false };

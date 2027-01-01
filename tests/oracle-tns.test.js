@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { oracleConfigDir, listOracleTnsAliases } from '../server/oracle-tns.js';
-import { connectOracle } from '../server/oracle.js';
+import { oracleConfigDir, listOracleTnsAliases } from '../server/oracle/tns.js';
+import { connectOracle } from '../server/oracle/connection.js';
 import { createStore, validateProfile } from '../server/store.js';
 import { sameCredentialTarget } from '../server/credentials.js';
-import { connectionTarget } from '../src/workspace.js';
+import { connectionTarget } from '../client/workspace.js';
 import { createApp } from '../server/app.js';
 
 const tns = {
@@ -224,6 +224,7 @@ test('TNS changes isolate users and saved secrets', (context) => {
   const proxy = store.addProxy(user.id, { schema: 'HR' });
   const other = store.saveDatabase({
     ...tns,
+    name: 'Other TNS',
     oracleTnsAlias: 'OTHER',
   }).database;
   store.saveUser(other.id, { username: 'GATEWAY' });

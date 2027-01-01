@@ -1,3 +1,4 @@
+import { limits } from '../shared/runtime-limits.js';
 import {
   lstatSync,
   mkdirSync,
@@ -12,7 +13,7 @@ import { translate } from '../shared/i18n.js';
 import { validWorksheetName } from '../shared/worksheet-name.js';
 import { checkDirectory } from './project-directory.js';
 
-const maxChars = 4_000_000;
+const maxChars = limits.worksheetLength;
 const legacy = /^query-\d{13}-[a-f0-9]{16}\.sql$/;
 const writeOptions = { flag: 'wx', mode: 0o600, flush: true };
 

@@ -1,10 +1,14 @@
 import { fork } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export default async function setup() {
+  const directory = await mkdtemp(join(tmpdir(), 'sqldb-browser-tests-'));
   const server = fork(new URL('../server/index.js', import.meta.url), [], {
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     windowsHide: true,
-    env: { ...process.env, PORT: '3011', SQLDB_DATA_DIR: 'data/browser-tests' },
+    env: { ...process.env, PORT: '3011', SQLDB_DATA_DIR: directory },
   });
   let stderr = '';
   server.stderr.on('data', (data) => (stderr += data));
@@ -34,5 +38,6 @@ export default async function setup() {
     server.send({ shutdown: true });
     await exit;
     clearTimeout(timer);
+    await rm(directory, { recursive: true, force: true, maxRetries: 5 });
   };
 }

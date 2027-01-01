@@ -5,14 +5,44 @@ import {
   buildObjectTree,
   mergeCatalogs,
   replaceObjectGroup,
-} from '../src/explorer.js';
+} from '../client/explorer.js';
 import {
   listOracleObjects,
   oracleExplorerDetail,
   oracleObjectExists,
-} from '../server/oracle-catalog.js';
+} from '../server/oracle/catalog.js';
 
 const table = { schema: 'APP', name: 'CUSTOMERS', type: 'TABLE' };
+
+test('catalog pages honor size and skip hidden types', async () => {
+  const pages = [];
+  const read = async (sql, binds, limit) => {
+    assert.equal(limit, 2);
+    assert.match(sql, /object_type NOT IN \(:2\)/);
+    assert.doesNotMatch(sql, /all_synonyms/);
+    pages.push(binds);
+    return pages.length === 1 ? [table, table] : [table];
+  };
+  const rows = await listOracleObjects(read, 'APP', undefined, 2, [
+    'INDEX',
+    'PUBLIC SYNONYM',
+  ]);
+  assert.equal(rows.length, 3);
+  assert.deepEqual(pages, [
+    ['APP', 'INDEX', 0, 2],
+    ['APP', 'INDEX', 2, 4],
+  ]);
+});
+
+test('order and visibility apply to objects and empty groups', () => {
+  const tree = buildObjectTree([table, { ...table, type: 'VIEW' }], {
+    databaseType: 'oracle',
+    explorerTypes: { order: ['VIEW', 'TABLE'], hidden: ['INDEX'] },
+  });
+  const types = tree[0].groups.map((group) => group.type);
+  assert.deepEqual(types.slice(0, 2), ['VIEW', 'TABLE']);
+  assert.ok(!types.includes('INDEX'));
+});
 
 test('joined packages preserve schema, source and body search', () => {
   const spec = { ...table, type: 'PACKAGE' };

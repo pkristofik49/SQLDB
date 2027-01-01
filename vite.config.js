@@ -13,7 +13,7 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
       manifest: {
-        name: 'SQLDB — Databázový workspace',
+        name: 'SQLDB Explorer',
         short_name: 'SQLDB',
         description: 'Prohlížeč databází Oracle, PostgreSQL a SQLite',
         lang: 'cs',

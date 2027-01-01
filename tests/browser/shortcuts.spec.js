@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { bindWorksheet, createWorksheet } from '../../src/workspace.js';
+import { bindWorksheet, createWorksheet } from '../../client/workspace.js';
 
 async function open(page) {
   await page.goto('/');
@@ -15,6 +15,39 @@ async function caret(editor, position, end = position) {
     [position, end],
   );
 }
+
+test('F9 pauses before marked SQL and resumes without replay', async ({
+  page,
+}) => {
+  const editor = await open(page);
+  const sent = [];
+  page.on('request', (request) => {
+    if (/\/sessions\/[^/]+\/query$/.test(request.url()))
+      sent.push(request.postDataJSON().sql);
+  });
+  const queries = ['SELECT 751;', 'SELECT\n  752;', 'SELECT 753;'];
+  const script = queries.join('\n');
+  await editor.fill(script);
+  await caret(editor, 0);
+  const stops = page.locator('.breakpoint');
+  for (const i of [0, 2, 3]) await stops.nth(i).click();
+  for (const [index, row] of [0, 2, 3].entries()) {
+    await editor.press('F9');
+    await expect(stops.nth(row)).toHaveClass(/paused/);
+    await expect(editor).toHaveJSProperty(
+      'selectionStart',
+      script.split('\n').slice(0, row).join('\n').length + Number(row > 0),
+    );
+    expect(sent).toEqual(queries.slice(0, index));
+  }
+  await editor.press('F9');
+  await expect(page.getByRole('cell', { name: '753' })).toBeVisible();
+  expect(sent).toEqual(queries);
+  await stops.nth(0).click();
+  await expect(stops.nth(0)).toHaveAttribute('aria-pressed', 'false');
+  await editor.fill('\n' + script);
+  await expect(stops.nth(4)).toHaveAttribute('aria-pressed', 'true');
+});
 
 test('Ctrl+D inserts an indented output line and supports undo', async ({
   page,
@@ -397,6 +430,8 @@ test('automatic reconnect runs only the requested SQL on the bound DB', async ({
     await expect(auto).toBeEnabled();
     await expect(auto).toBeChecked();
     await dialog.screenshot({ path: 'test-results/auto-connect.png' });
+    await dialog.getByRole('button', { name: 'Uložit změny' }).click();
+    await expect(dialog).not.toBeVisible();
     await page.reload();
     await expect(page.getByText('Dotaz dokončen')).toBeVisible();
     const sent = [];
@@ -433,7 +468,7 @@ test('automatic reconnect runs only the requested SQL on the bound DB', async ({
     await button.click();
     await dialog.getByRole('button', { name: 'SQL editor' }).click();
     await auto.click();
-    await dialog.locator('footer button').click();
+    await dialog.getByRole('button', { name: 'Uložit změny' }).click();
     await page.locator('.run-button').click();
     await expect(page.locator('#run-connect-title')).toBeVisible();
     await page.keyboard.press('Escape');

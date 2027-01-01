@@ -12,8 +12,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createStore, validateProfile } from '../server/store.js';
 import { createApp } from '../server/app.js';
-import { connectOracle } from '../server/oracle.js';
-import { connectionTarget } from '../src/workspace.js';
+import { connectOracle } from '../server/oracle/connection.js';
+import { connectionTarget } from '../client/workspace.js';
 
 const database = {
   name: 'Production',
@@ -32,6 +32,108 @@ function fixture(context) {
   });
   return { store, directory };
 }
+test('cloning gives accounts, proxies and passwords independent IDs', (t) => {
+  const { store } = fixture(t);
+  const source = store.saveDatabase(database).database;
+  const account = store.saveUser(
+    source.id,
+    { name: 'Gateway', username: 'GW', readOnly: false, autoCommit: true },
+    undefined,
+    { savePassword: true, password: 'sample-password' },
+  );
+  store.addProxies(account.id, { schemas: ['HR', 'SALES'] });
+  store.saveUser(source.id, { username: 'GUEST', readOnly: true });
+  const clone = { ...source, cloneFrom: source.id, name: 'Copy' };
+  const { database: copy } = store.saveDatabase(clone);
+  const users = (id) => store.listDatabases().find((d) => d.id === id).users;
+  const [gateway, guest] = users(copy.id);
+  assert.notEqual(gateway.id, account.id);
+  assert.equal(gateway.userLabel, 'Gateway');
+  assert.equal(gateway.readOnly, false);
+  assert.equal(gateway.autoCommit, true);
+  assert.equal(guest.readOnly, true);
+  assert.equal(guest.hasSavedPassword, false);
+  assert.equal(store.getPassword(gateway.id), 'sample-password');
+  assert.deepEqual(
+    gateway.proxies.map((p) => p.proxySchema),
+    ['HR', 'SALES'],
+  );
+  for (const proxy of gateway.proxies) {
+    assert.equal(proxy.parentUserId, gateway.id);
+    assert.equal(proxy.databaseId, copy.id);
+    assert.equal(store.getPassword(proxy.id), 'sample-password');
+  }
+  const changed = store.saveDatabase({
+    ...clone,
+    name: 'Remote',
+    host: 'different.test',
+  }).database;
+  const [remote] = users(changed.id);
+  assert.equal(remote.proxies.length, 2);
+  assert.equal(store.getPassword(remote.id), undefined);
+  store.saveSetting('clonePasswordsOnTargetChange', true);
+  const trusted = store.saveDatabase({
+    ...clone,
+    name: 'Trusted',
+    host: 'trusted.test',
+  }).database;
+  const [copied, unsaved] = users(trusted.id);
+  assert.equal(store.getPassword(copied.id), 'sample-password');
+  assert.equal(copied.proxies.length, 2);
+  assert.equal(store.getPassword(copied.proxies[0].id), 'sample-password');
+  assert.equal(unsaved.hasSavedPassword, false);
+  assert.equal(store.getPassword(remote.id), undefined);
+  store.removeDatabase(source.id);
+  assert.equal(store.getPassword(gateway.proxies[0].id), 'sample-password');
+  assert.throws(() => store.saveDatabase({ ...clone, name: 'Gone' }), {
+    status: 404,
+  });
+});
+
+test('credential errors roll back the entire clone', (t) => {
+  const { store, directory } = fixture(t);
+  const source = store.saveDatabase(database).database;
+  store.saveUser(source.id, { username: 'FIRST' });
+  store.saveUser(source.id, { username: 'SECOND' }, undefined, {
+    savePassword: true,
+    password: 'test',
+  });
+  const before = store.listDatabases();
+  writeFileSync(join(directory, 'credentials.key'), 'invalid');
+  assert.throws(
+    () =>
+      store.saveDatabase({
+        ...source,
+        cloneFrom: source.id,
+        name: 'Copy',
+      }),
+    /credentials.key/,
+  );
+  assert.deepEqual(store.listDatabases(), before);
+  assert.equal(store.list().length, 2);
+});
+
+test('SQLite clones reuse access settings without an extra account', (t) => {
+  const { store, directory } = fixture(t);
+  const source = store.saveDatabase({
+    type: 'sqlite',
+    filename: join(directory, 'one.db'),
+    name: 'First',
+  }).database;
+  store.saveUser(source.id, { name: 'Local', readOnly: true });
+  const { database: copy } = store.saveDatabase({
+    ...source,
+    cloneFrom: source.id,
+    name: 'Second',
+    createFile: true,
+    filename: join(directory, 'two.db'),
+  });
+  const users = store.list().filter((user) => user.databaseId === copy.id);
+  assert.equal(users.length, 1);
+  assert.equal(users[0].userLabel, 'Local');
+  assert.equal(users[0].readOnly, true);
+});
+
 test('a saved database keeps its engine even without users', (t) => {
   const { store } = fixture(t);
   const { database: saved } = store.saveDatabase(database);
@@ -41,6 +143,55 @@ test('a saved database keeps its engine even without users', (t) => {
   assert.equal(store.listDatabases()[0].type, 'oracle');
   store.saveDatabase({ ...saved, name: 'Updated' }, saved.id);
   assert.equal(store.listDatabases()[0].name, 'Updated');
+});
+test('active databases can change defaults without editing users', (t) => {
+  const { store } = fixture(t);
+  const { database: db } = store.saveDatabase(database);
+  const old = store.saveUser(db.id, { username: 'OLD', readOnly: true });
+  const userDefaults = { readOnly: false, autoCommit: true };
+  const update = store.saveDatabase({ ...db, userDefaults }, db.id, true);
+  assert.deepEqual(update.affectedIds, []);
+  const fresh = store.saveUser(db.id, { username: 'NEW' });
+  assert.equal(fresh.readOnly, false);
+  assert.equal(fresh.autoCommit, true);
+  const edited = store.saveUser(db.id, { username: 'OLD' }, old.id);
+  assert.equal(edited.readOnly, true);
+  store.saveDatabase({ ...db, userDefaults: null }, db.id, true);
+  assert.equal(store.saveUser(db.id, { username: 'LAST' }).readOnly, true);
+});
+test('active databases allow labels but lock technical fields', (t) => {
+  const { store } = fixture(t);
+  for (const type of ['oracle', 'postgres', 'sqlite']) {
+    const { database: db } = store.saveDatabase({
+      ...database,
+      type,
+      filename: 'test.sqlite',
+    });
+    const name = 'Updated ' + type;
+    const saved = store.saveDatabase({ ...db, name }, db.id, true);
+    assert.deepEqual(saved.affectedIds, []);
+    const changes =
+      type === 'sqlite'
+        ? [{ filename: 'other.sqlite' }]
+        : [
+            { host: 'other.test' },
+            { port: 9000 },
+            { database: 'OTHER' },
+            { ssl: true },
+          ];
+    if (type === 'oracle')
+      changes.push(
+        { oracleMode: 'thick' },
+        { oracleClientLibDir: 'other' },
+        { oracleConnectionType: 'tns', oracleTnsAlias: 'TEST' },
+      );
+    for (const change of changes)
+      assert.throws(
+        () => store.saveDatabase({ ...db, ...change }, db.id, true),
+        { status: 409 },
+      );
+    assert.equal(store.listDatabases().find((d) => d.id === db.id).name, name);
+  }
 });
 test('SQLite creation saves a real file and one access only once', (t) => {
   const { directory, store } = fixture(t);

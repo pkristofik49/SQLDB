@@ -16,7 +16,7 @@ import {
   gitFailure,
   testRepository,
 } from '../server/project-git.js';
-import { projectAccountLabel } from '../src/connection-tree.js';
+import { projectAccountLabel } from '../client/connection-tree.js';
 import {
   createDirectory,
   listDirectories,
