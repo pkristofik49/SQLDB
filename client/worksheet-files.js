@@ -14,7 +14,7 @@ async function offlineFile(file, create = false) {
   const dir = await root.getDirectoryHandle('worksheets', { create });
   return dir.getFileHandle(file, { create });
 }
-async function cacheFile(file, sql) {
+export async function cacheFile(file, sql) {
   if (demoMode) return;
   try {
     const handle = await offlineFile(file, true);
@@ -112,12 +112,17 @@ export function useWorksheetFiles(worksheets, active, notify) {
     );
   }
   async function renameTab(doc) {
+    if (doc.fileReadOnly) return notify('editor.readOnly');
     if (!doc.file || doc.fileError) return notify('workspace.loadFailed');
+    const extension = doc.fileName?.match(/\.[^.]+$/)?.[0] || '.sql';
     await requestText(
-      t('workspace.renameHint'),
+      t('workspace.renameHint', { extension }),
       'workspace.rename',
       async (value) => {
-        const title = value.trim().replace(/\.sql$/i, '');
+        const name = value.trim();
+        const title = name.toLowerCase().endsWith(extension.toLowerCase())
+          ? name.slice(0, -extension.length)
+          : name;
         if (!validTitle(title)) return t('workspace.invalidTitle');
         if (title === worksheetTitle(doc)) return '';
         if (duplicate(doc, title)) return t('workspace.nameTaken');
@@ -128,7 +133,7 @@ export function useWorksheetFiles(worksheets, active, notify) {
             method: 'POST',
             body: { ...metadata(doc), title },
           });
-          doc.fileName = title + '.sql';
+          doc.fileName = data.fileName ?? title + extension;
           doc.customName = true;
           doc.filePath = data.filePath;
           if (doc.saving) await flush(doc);
@@ -181,7 +186,10 @@ export function useWorksheetFiles(worksheets, active, notify) {
       if (doc.saving && !doc.saveFailed) return flush(doc);
       return;
     }
-    if (!state.connectionId && doc.connectionId) fork(doc, state);
+    if (!state.connectionId && doc.connectionId) {
+      if (doc.fromExplorer) state.connectionId = doc.connectionId;
+      else fork(doc, state);
+    }
     if (!doc.revision && !doc.sql.trim()) state.saved = doc.sql;
     if (state.saved === doc.sql) {
       doc.saveFailed = false;

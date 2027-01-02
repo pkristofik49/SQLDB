@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -32,11 +33,35 @@ test('File Explorer 2 browses the SQL folder without a project', async ({
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toContainText('select 42;');
     await page.keyboard.press('Escape');
+    const editor = page.locator('.code-input');
+    await item('example.sql').dblclick();
+    await expect(editor).toHaveValue('select 42;');
+    await expect(editor).toBeFocused();
+    await expect(page.locator('.query-tab.active')).toHaveText('example');
+    await editor.fill('select 123;');
+    await item('example.sql').dblclick();
+    await expect(editor).toHaveValue('select 123;');
+    await expect(page.locator('.query-tab')).toHaveCount(1);
+    const file = join(root, 'scripts', 'example.sql');
+    await expect.poll(() => readFile(file, 'utf8')).toBe('select 123;');
+    await page.locator('.worksheet-binding select').selectOption('demo-sqlite');
+    await expect(page.locator('.worksheet-binding select')).toHaveCount(0);
+    await editor.fill('select 124;');
+    await expect.poll(() => readFile(file, 'utf8')).toBe('select 124;');
+    await item('a.txt').dblclick();
+    await expect(editor).toHaveValue('notes');
+    await expect(editor).not.toBeEditable();
+    await item('example.sql').dblclick();
+    await expect(editor).toHaveValue('select 124;');
+    await expect(page.locator('.worksheet-binding')).toContainText('Demo');
     await pane.locator('.pane-maximize').click();
     await pane.screenshot({ path: 'test-results/locations.png' });
     await pane.getByTitle('Sbalit všechny složky souborů').click();
     await expect(item('scripts')).toHaveCount(0);
     await page.reload();
+    await expect(page.locator('.query-tab.active')).toHaveText('example');
+    await expect(editor).toHaveValue('select 124;');
+    await expect(page.locator('.worksheet-binding')).toContainText('Demo');
     await expect(item('a.txt')).toBeVisible();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
   } finally {
@@ -109,8 +134,20 @@ test('browse project and Git roots, navigate and preview files', async ({
     await page.keyboard.press('ArrowRight');
     await expect(item('app.js')).toBeFocused();
     await item('orders.sql').dblclick();
-    await expect(page.getByRole('dialog')).toContainText('select 42;');
-    await page.keyboard.press('Escape');
+    const editor = page.locator('.code-input');
+    await expect(editor).toHaveValue('select 42;');
+    await expect(page.locator('.query-tab.active')).toHaveText('orders');
+    await expect(page.locator('.project-tabs [aria-selected=true]')).toHaveText(
+      name,
+    );
+    await editor.fill('select 777;');
+    const file = join(gitDirectory, 'server', 'orders.sql');
+    await expect.poll(() => readFile(file, 'utf8')).toBe('select 777;');
+    await item('test.sql').dblclick();
+    await expect(editor).toHaveValue('select 0;');
+    await item('orders.sql').dblclick();
+    await expect(page.locator('.query-tab')).toHaveCount(2);
+    await expect(editor).toHaveValue('select 777;');
     writeFileSync(join(gitDirectory, 'server', 'added.sql'), 'select 2;');
     await button('Obnovit soubory').click();
     await expect(item('added.sql')).toBeVisible();
@@ -127,6 +164,11 @@ test('browse project and Git roots, navigate and preview files', async ({
     await expect(button(name)).toBeVisible();
     await files.click();
     await expect(item('server')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('.project-tabs [aria-selected=true]')).toHaveText(
+      name,
+    );
+    await expect(editor).toHaveValue('select 777;');
   } finally {
     if (id) await page.request.delete('/api/projects/' + id, { data: {} });
     rmSync(root, { recursive: true, force: true });

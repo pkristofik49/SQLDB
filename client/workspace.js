@@ -90,6 +90,8 @@ export function restoreWorksheets(saved, defaultSql) {
       file: tab.file,
       fileName: typeof tab.fileName === 'string' ? tab.fileName : undefined,
       customName: tab.customName === true,
+      fromExplorer: tab.fromExplorer === true,
+      fileReadOnly: tab.fileReadOnly === true,
       filePath: tab.filePath,
       revision: tab.revision,
       pending: tab.pending,
@@ -118,6 +120,8 @@ export function saveWorksheets(tabs) {
       projectId: tab.projectId,
       fileName: tab.fileName,
       customName: tab.customName,
+      fromExplorer: tab.fromExplorer,
+      fileReadOnly: tab.fileReadOnly,
       ...(tab.file && (tab.revision || (tab.sql.trim() && !tab.noBackup))
         ? { file: tab.file, revision: tab.revision }
         : { sql: tab.sql }),

@@ -272,6 +272,7 @@ const {
   selectTab,
   selectConnection,
   newTab,
+  openFile,
   openMonitor,
   openTests,
   openComparison,
@@ -389,6 +390,7 @@ const runProfile = computed(() =>
   ),
 );
 const queryBlocked = computed(() => {
+  if (tab.value.fileReadOnly) return true;
   if (!querySession.value)
     return (
       initializing.value ||
@@ -1092,6 +1094,12 @@ function schemaError(error, session) {
   );
   if (state) handleError(error, state.profile.id, session);
 }
+async function openExplorerFile(data, id, path) {
+  if (!openFile(data, id, path)) return;
+  if (window.innerWidth <= 680) sidebarOpen.value = false;
+  await nextTick();
+  editor.value?.focus();
+}
 function newQuery() {
   if (tab.value.connectionId && !queryProfile.value)
     return notify('editor.connectionChanged');
@@ -1697,6 +1705,7 @@ onMounted(async () => {
       !disabledEngines.value.includes(demo.type) &&
       !restored.empty &&
       !restored.fileError &&
+      !restored.fromExplorer &&
       ((restored.connectionId === demo.id &&
         restored.target === connectionTarget(demo)) ||
         (!restored.connectionId && restored.sql === defaultSql))
@@ -2085,6 +2094,9 @@ onBeforeUnmount(() => {
           <ProjectFiles
             v-model="fileProject"
             v-model:collapsed="filesCollapsed"
+            :paths="tabs.map((doc) => doc.filePath)"
+            @open-file="openExplorerFile"
+            @notify="notify"
             :style="paneStyle"
             :projects="projects"
           />
@@ -2092,6 +2104,8 @@ onBeforeUnmount(() => {
         <template #locations="{ paneStyle }">
           <ProjectFiles
             v-model:collapsed="locationsCollapsed"
+            @open-file="openExplorerFile"
+            @notify="notify"
             :style="paneStyle"
             :locations="fileLocations"
             :paths="tabs.map((doc) => doc.filePath)"
@@ -2644,7 +2658,10 @@ onBeforeUnmount(() => {
             :style="{ height: editorHeight + 'px' }"
           >
             <div class="worksheet-binding">
-              <template v-if="tab.connectionId">
+              <strong v-if="tab.fileReadOnly">{{
+                t('editor.readOnly')
+              }}</strong>
+              <template v-else-if="tab.connectionId">
                 <strong>{{ worksheetLabel }}</strong>
                 <span
                   v-if="queryProfile"
@@ -2903,7 +2920,7 @@ onBeforeUnmount(() => {
               :show-line-numbers="settings?.showLineNumbers ?? true"
               :viewport="tab.viewport"
               :batch-cursor="tab.batchCursor"
-              :disabled="busy"
+              :disabled="busy || tab.fileReadOnly"
               @update:model-value="updateSql"
               @run="run()"
               @run-current="runCurrent"

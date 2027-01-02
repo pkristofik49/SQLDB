@@ -2,10 +2,12 @@
 import { ref, reactive, computed, watch, nextTick } from 'vue';
 import { t, locale, messageText } from '../preferences';
 import { api } from '../api';
+import { isSqlFile } from '../../shared/worksheet-name';
 import Icon from './AppIcon.vue';
 import PaneToggle from './PaneToggle.vue';
 import '../project-files.css';
 
+const emit = defineEmits(['open-file', 'notify']);
 const props = defineProps({
   projects: { type: Array, default: () => [] },
   locations: Array,
@@ -63,13 +65,13 @@ function entry(parent, item) {
     parentId: parent.id,
   };
 }
-function request(node, read = false) {
+function request(node, read = false, editor = false) {
   if (node.location)
     return api('/locations/' + node.location + '/files', {
       method: 'POST',
-      body: { path: node.path, read },
+      body: { path: node.path, read, editor },
     });
-  const body = { git: node.git, path: node.path, read };
+  const body = { git: node.git, path: node.path, read, editor };
   return api('/projects/' + project.value.id + '/files', {
     method: 'POST',
     body,
@@ -207,6 +209,25 @@ function key(event, node, index) {
   event.preventDefault();
   event.stopPropagation();
 }
+async function openFile(node) {
+  if (node.folder || node.loading) return;
+  const projectId = project.value?.id ?? '';
+  node.loading = true;
+  try {
+    const data = await request(node, false, true);
+    if (typeof data.sql !== 'string' || !data.file) throw new Error();
+    emit('open-file', data, projectId, node.path);
+  } catch (error) {
+    emit(
+      'notify',
+      error.status === 400
+        ? 'projects.filesOpenFailed'
+        : 'projects.filesUnavailable',
+    );
+  } finally {
+    node.loading = false;
+  }
+}
 async function show(node) {
   if (node.folder) return;
   const state = reactive({
@@ -228,8 +249,7 @@ async function show(node) {
 }
 function kind(name) {
   const ext = name.split('.').pop().toLowerCase();
-  if (/^(sql|pks|pkb|pls|plsql|fnc|prc|trg|ddl|dml|pkg)$/.test(ext))
-    return 'sql';
+  if (isSqlFile(name)) return 'sql';
   if (/^(js|mjs|ts)$/.test(ext)) return 'js';
   if (/^(xml|html|json|yaml|yml)$/.test(ext)) return 'data';
   if (/^(vue|css|py|java|sh)$/.test(ext)) return 'code';
@@ -320,7 +340,7 @@ const icons = {
             :class="{ root: node.level === 1 }"
             @keydown="key($event, node, index)"
             @click="select(node)"
-            @dblclick="show(node)"
+            @dblclick="openFile(node)"
           >
             <Icon
               v-if="node.folder"

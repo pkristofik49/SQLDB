@@ -1,7 +1,8 @@
 import { adapterFor } from './adapters.js';
 import { confirmAction } from './dialog';
 import { computed, ref, watch, inject } from 'vue';
-import { useWorksheetFiles } from './worksheet-files';
+import { cacheFile, useWorksheetFiles } from './worksheet-files';
+import { worksheetFolders } from '../shared/worksheet-name';
 import {
   bindWorksheet,
   connectionTarget,
@@ -106,6 +107,39 @@ export function useWorkspaceTabs({
     selectTab(item);
     return tab.value;
   }
+  function openFile(data, id, path) {
+    const existing = worksheets.value.find(
+      (doc) => doc.file === data.file || doc.filePath === data.filePath,
+    );
+    if (existing) {
+      selectTab(existing);
+      return true;
+    }
+    if (worksheets.value.length >= 20) return notify('editor.maxTabs');
+    const project = projects.value.find((item) => item.id === id);
+    const item = createWorksheet(nextId++, data.sql, project?.id);
+    const folder = path.split('/').slice(-3, -1).join('/');
+    const matches = connections.value.filter(
+      (profile) =>
+        (!project || project.connectionIds.includes(profile.id)) &&
+        worksheetFolders(profile).join('/') === folder,
+    );
+    if (!data.fileReadOnly && matches.length === 1)
+      bindWorksheet(item, matches[0]);
+    Object.assign(item, {
+      file: data.file,
+      filePath: data.filePath,
+      fileName: data.fileName,
+      revision: data.revision,
+      fileReadOnly: data.fileReadOnly,
+      fromExplorer: true,
+      customName: true,
+    });
+    tabs.value.push(item);
+    selectTab(item);
+    cacheFile(data.file, item.sql);
+    return true;
+  }
   function selectConnection(profile, preferredId, id = '') {
     let item = tabs.value.find((entry) => entry.id === preferredId);
     if (preferredId != null && !item) return false;
@@ -126,6 +160,7 @@ export function useWorkspaceTabs({
     item ??= group.find(
       (doc) =>
         !doc.fileError &&
+        !doc.fromExplorer &&
         !doc.connectionId &&
         (!doc.sql.trim() || doc.sql === defaultSql),
     );
@@ -402,6 +437,7 @@ export function useWorkspaceTabs({
     for (const doc of tabs.value) {
       if (!doc.projectId) continue;
       const entry = items.find((item) => item.id === doc.projectId);
+      if (entry && doc.fromExplorer && !doc.connectionId) continue;
       if (!entry?.connectionIds.includes(doc.connectionId)) doc.projectId = '';
     }
     if (tab.value.empty && tab.value.projectId && !project.value)
@@ -443,6 +479,7 @@ export function useWorkspaceTabs({
     selectTab,
     selectConnection,
     newTab,
+    openFile,
     openMonitor,
     openTests,
     openComparison,

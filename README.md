@@ -162,16 +162,22 @@ konfliktu Git přepnutí odmítne.
 
 **Průzkumník souborů** otevřete ikonou dvou listů v levé liště nebo u názvu
 projektu. Zobrazí místní složku a kořen repozitáře. Kliknutím rozbalíte složku,
-šipkami procházíte strom a dvojklikem nebo Enterem otevřete náhled textového
-souboru do 1 MB. Náhled je jen pro čtení. Průzkumník vynechává symbolické odkazy
-a adresáře `.git`.
+šipkami procházíte strom a Enterem otevřete náhled textového souboru do 1 MB.
+Náhled je jen pro čtení. Průzkumník vynechává symbolické odkazy a adresáře
+`.git`.
 
 **File Explorer 2** otevřete ikonou stromu složek v levé liště. Umístění
 **SQLDB** ukazuje výchozí složku pro SQL okna z nastavení SQL editoru (i bez
 vybraného projektu). Složky jsou ve stromu před soubory. Šipka vpravo rozbalí
 složku nebo přejde na první položku, šipka vlevo ji sbalí nebo přejde na
-nadřazenou složku. Dvojklik nebo Enter otevře náhled souboru jen pro čtení.
-Tlačítko Obnovit soubory načte změny na disku.
+nadřazenou složku. Tlačítko Obnovit soubory načte změny na disku.
+
+V obou průzkumnících **dvojklik** otevře soubor v SQL editoru bez spuštění.
+Pokud už je soubor otevřený, aktivuje jeho záložku a zachová rozepsané změny.
+Úpravy SQL a PL/SQL se ukládají do původního souboru, a to i po přiřazení
+připojení. Ostatní podporované texty se otevřou jen pro čtení. Editor přijímá
+UTF-8 do 4 milionů znaků. Připojení se předvolí, jen když složky databáze a účtu
+odpovídají právě jednomu připojení. Jinak ho vyberete v editoru.
 
 Použijte HTTPS, HTTP nebo SSH, například `git@example.org:team/app.git`. Do
 adresy nevkládejte hesla ani tokeny. Klonování používá Git na počítači se

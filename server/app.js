@@ -167,13 +167,22 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   );
   app.post('/api/locations/sqldb/files', async (req, res) => {
     const root = store.worksheets.defaultDirectory();
-    if (!req.body?.path && !req.body?.read && !existsSync(root))
+    if (
+      !req.body?.path &&
+      !req.body?.read &&
+      !req.body?.editor &&
+      !existsSync(root)
+    )
       return res.json({ entries: [] });
-    res.json(await projectFiles(root, req.body ?? {}));
+    res.json(
+      await projectFiles(root, req.body ?? {}, store.worksheets.openFile),
+    );
   });
   app.post('/api/projects/:id/files', async (req, res) => {
     const root = store.projectDirectory(req.params.id, req.body?.git === true);
-    res.json(await projectFiles(root, req.body ?? {}));
+    res.json(
+      await projectFiles(root, req.body ?? {}, store.worksheets.openFile),
+    );
   });
   app.post('/api/projects/:id/open-directory', async (req, res) => {
     await openDirectory(

@@ -1,15 +1,16 @@
 import { limits } from '../shared/runtime-limits.js';
+import { sqlExtensions } from '../shared/worksheet-name.js';
 import { lstat, open, readdir, realpath } from 'node:fs/promises';
 import { join, relative, isAbsolute, sep, extname } from 'node:path';
 import { hierarchyError } from './connection-hierarchy.js';
 
 const limit = limits.previewBytes;
-const textTypes = new Set(
-  (
-    'sql pls plsql pks pkb pkg fnc prc trg tps tpb ddl dml vw tab spc bdy ' +
-    'md txt csv xml json js mjs ts vue css html yaml yml py java sh log'
-  ).split(' '),
-);
+const textTypes = new Set([
+  ...sqlExtensions,
+  ...'md txt csv xml json js mjs ts vue css html yaml yml py java sh log'.split(
+    ' ',
+  ),
+]);
 
 function validName(name) {
   return (
@@ -64,9 +65,18 @@ async function preview(file) {
   }
 }
 
-export async function projectFiles(directory, { path = '', read = false }) {
+export async function projectFiles(
+  directory,
+  { path = '', read = false, editor = false },
+  openWorksheet,
+) {
   try {
     const file = await resolveEntry(directory, path);
+    if (editor === true) {
+      if (!textTypes.has(extname(file).slice(1).toLowerCase()))
+        throw hierarchyError('projects.filesUnsupported');
+      return openWorksheet(file);
+    }
     if (read === true) return await preview(file);
     const children = await readdir(file, { withFileTypes: true });
     const entries = children

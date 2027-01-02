@@ -4,15 +4,18 @@ import {
   linkSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   readdirSync,
   writeFileSync,
   renameSync,
   unlinkSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, relative, resolve } from 'node:path';
+import { isUtf8 } from 'node:buffer';
 import { createHash, randomUUID } from 'node:crypto';
 import { translate } from '../shared/i18n.js';
 import {
+  isSqlFile,
   validWorksheetName,
   validTitle,
   worksheetFolders,
@@ -104,6 +107,10 @@ export function worksheetFiles(db, defaultFolder, getSettings, getProfile) {
     'SELECT folder, project_id, filename FROM worksheet_locations ' +
       'WHERE file = ?',
   );
+  const byPath = db.prepare(`
+    SELECT file FROM worksheet_locations
+    WHERE folder = ? AND COALESCE(filename, file) = ?
+  `);
   const bind = db.prepare(`
     INSERT INTO worksheet_locations(file, folder, project_id, filename)
     VALUES (?, ?, ?, ?)
@@ -149,7 +156,20 @@ export function worksheetFiles(db, defaultFolder, getSettings, getProfile) {
       invalid();
     const folder = binding?.folder || defaultFolder;
     prepare(folder);
+    if (binding?.filename && relative(folder, realpathSync(folder))) invalid();
     return join(folder, binding?.filename || file);
+  }
+  function openFile(target) {
+    const folder = dirname(target);
+    const fileName = basename(target);
+    const data = readTarget(target);
+    if (!data) invalid(404);
+    let file = byPath.get(folder, fileName)?.file;
+    if (!file) {
+      file = 'w-' + randomUUID().replaceAll('-', '');
+      bind.run(file, folder, null, fileName);
+    }
+    return { ...data, file, fileName, fileReadOnly: !isSqlFile(fileName) };
   }
   function read(file) {
     const binding = location.get(file);
@@ -161,7 +181,9 @@ export function worksheetFiles(db, defaultFolder, getSettings, getProfile) {
     const stat = lstatSync(target, { throwIfNoEntry: false });
     if (!stat) return null;
     if (!stat.isFile() || stat.size > maxChars * 4) invalid();
-    const sql = readFileSync(target, 'utf8');
+    const bytes = readFileSync(target);
+    if (bytes.includes(0) || !isUtf8(bytes)) invalid();
+    const sql = bytes.toString('utf8');
     if (sql.length > maxChars) invalid();
     return { sql, revision: revision(sql), filePath: target };
   }
@@ -245,7 +267,8 @@ export function worksheetFiles(db, defaultFolder, getSettings, getProfile) {
     const pending = !binding && documentKey.test(file) && !body.revision;
     const source = pending ? null : locate(file, binding);
     const folder = source ? dirname(source) : newFolder(body, false);
-    const fileName = body.title + '.sql';
+    if (source && !isSqlFile(source)) invalid();
+    const fileName = body.title + (source ? extname(source) : '.sql');
     const target = join(folder, fileName);
     if (source !== target && lstatSync(target, { throwIfNoEntry: false }))
       invalid(409);
@@ -285,6 +308,7 @@ export function worksheetFiles(db, defaultFolder, getSettings, getProfile) {
       return create(file, sql, getProject(body.projectId));
     const binding = stored;
     const target = locate(file, binding);
+    if (!isSqlFile(target)) invalid();
     const previous = readTarget(target);
     if (previous?.sql === sql)
       return { revision: previous.revision, filePath: target };
@@ -316,6 +340,7 @@ export function worksheetFiles(db, defaultFolder, getSettings, getProfile) {
     save,
     rename,
     suggest,
+    openFile,
     defaultDirectory: () => destination(null, null, false),
   };
 }

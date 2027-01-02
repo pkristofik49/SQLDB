@@ -171,6 +171,43 @@ test('same-second worksheets never share a file', async () => {
     assert.equal((await save(bad, 'bad')).status, 400);
 });
 
+test('explorer edits SQL scripts and protects other text', async () => {
+  const root = mkdtempSync(join(directory, 'scripts-'));
+  const open = (path) =>
+    request('/locations/sqldb/files', 'POST', { editor: true, path });
+  const url = (doc) => '/worksheet-files/' + doc.file;
+  const save = (doc) =>
+    request(url(doc), 'PUT', { sql: 'updated', revision: doc.revision });
+  const rename = (doc) =>
+    request(url(doc) + '/rename', 'POST', {
+      title: 'renamed',
+      revision: doc.revision,
+    });
+  store.saveSetting('worksheetDirectory', root);
+  try {
+    writeFileSync(join(root, 'report.pkb'), 'BEGIN null; END;');
+    writeFileSync(join(root, 'notes.txt'), 'original');
+    writeFileSync(join(root, 'binary.sql'), Buffer.from([255, 0]));
+    assert.equal((await open('../outside.sql')).status, 400);
+    assert.equal((await open('binary.sql')).status, 400);
+    const notes = (await open('notes.txt')).data;
+    assert.equal(notes.fileReadOnly, true);
+    assert.equal((await save(notes)).status, 400);
+    assert.equal((await rename(notes)).status, 400);
+    assert.equal(readFileSync(join(root, 'notes.txt'), 'utf8'), 'original');
+    const doc = (await open('report.pkb')).data;
+    assert.equal(doc.sql, 'BEGIN null; END;');
+    assert.equal(doc.fileReadOnly, false);
+    assert.equal((await open('report.pkb')).data.file, doc.file);
+    assert.equal((await rename(doc)).data.fileName, 'renamed.pkb');
+    assert.equal((await save(doc)).status, 200);
+    assert.equal(readFileSync(join(root, 'renamed.pkb'), 'utf8'), 'updated');
+    assert.equal((await open('renamed.pkb')).data.file, doc.file);
+  } finally {
+    store.saveSetting('worksheetDirectory', '');
+  }
+});
+
 test('lazy SQL folders and stable file identity after rename', async () => {
   const root = mkdtempSync(join(directory, 'sql-root-'));
   const api = (n) => '/worksheet-files/w-' + String(n).padStart(32, '0');

@@ -311,6 +311,14 @@ function answer(path, params, method, body, empty) {
       };
     }
     if (action === 'files') {
+      if (body.editor)
+        return {
+          sql: sql + ';',
+          file: 'demo-' + body.path.replaceAll('/', '-'),
+          filePath: '/demo/' + body.path,
+          fileName: body.path.split('/').pop(),
+          revision: 'demo',
+        };
       if (body.read) return { text: sql + ';' };
       return {
         entries: empty

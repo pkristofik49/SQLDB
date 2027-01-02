@@ -45,8 +45,18 @@ export function validTitle(name) {
   );
 }
 
+export const sqlExtensions = new Set(
+  'sql pls plsql pks pkb pkg fnc prc trg tps tpb ddl dml vw tab spc bdy'.split(
+    ' ',
+  ),
+);
+
+export function isSqlFile(name) {
+  return sqlExtensions.has(name.split('.').pop().toLowerCase());
+}
+
 export function worksheetTitle(doc) {
-  if (doc.fileName) return doc.fileName.slice(0, -4);
+  if (doc.fileName) return doc.fileName.replace(/\.[^.]+$/, '');
   if (doc.file?.endsWith('.sql')) return doc.file.slice(0, -4);
   return 'sqleditor_1';
 }
