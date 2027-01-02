@@ -173,8 +173,9 @@ složku nebo přejde na první položku, šipka vlevo ji sbalí nebo přejde na
 nadřazenou složku. Tlačítko Obnovit soubory načte změny na disku.
 
 V obou průzkumnících **dvojklik** otevře soubor v SQL editoru bez spuštění.
-Pokud už je soubor otevřený, aktivuje jeho záložku a zachová rozepsané změny.
-Úpravy SQL a PL/SQL se ukládají do původního souboru, a to i po přiřazení
+Tečka u názvu označuje soubor otevřený v SQL editoru, i když je aktivní jiná
+záložka. Dvojklik na otevřený soubor aktivuje jeho záložku a zachová rozepsané
+změny. Úpravy SQL a PL/SQL se ukládají do původního souboru, a to i po přiřazení
 připojení. Ostatní podporované texty se otevřou jen pro čtení. Editor přijímá
 UTF-8 do 4 milionů znaků. Připojení se předvolí, jen když složky databáze a účtu
 odpovídají právě jednomu připojení. Jinak ho vyberete v editoru.

@@ -93,6 +93,7 @@
   "projects.filesProject": "File Explorer project",
   "projects.filesEmpty": "Empty folder",
   "projects.filesHint": "Double-click to open in the SQL editor. Press Enter to preview.",
+  "projects.fileOpen": "Open in the SQL editor",
   "projects.filesOpenFailed": "Choose a supported UTF-8 text file of up to 4 million characters.",
   "projects.filesSetup": "Choose a local folder or repository destination in project settings.",
   "projects.filesUnavailable": "File or folder unavailable.",

@@ -102,12 +102,12 @@ test('unassigned SQL stays in the root and updates File Explorer 2', async ({
   const [doc] = await index(page);
   expect(await readFile(join(root, doc.fileName), 'utf8')).toBe('SELECT 7;');
   const item = (name) => tree.getByRole('treeitem', { name, exact: true });
-  await expect(item(doc.fileName)).toBeVisible();
+  await expect(item(doc.fileName).locator('.live-dot')).toBeVisible();
   await tab.dblclick();
   const name = 'Unbound ' + Date.now();
   await page.locator('.action-dialog input').fill(name);
   await page.keyboard.press('Enter');
-  await expect(item(name + '.sql')).toBeVisible();
+  await expect(item(name + '.sql').locator('.live-dot')).toBeVisible();
   await expect(item(doc.fileName)).toHaveCount(0);
   await page.reload();
   await expect(tab).toHaveText(name);

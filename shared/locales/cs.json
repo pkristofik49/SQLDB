@@ -93,6 +93,7 @@
   "projects.filesProject": "Projekt pro průzkumník souborů",
   "projects.filesEmpty": "Prázdná složka",
   "projects.filesHint": "Dvojklik otevře soubor v SQL editoru, Enter zobrazí náhled.",
+  "projects.fileOpen": "Otevřeno v SQL editoru",
   "projects.filesOpenFailed": "Vyberte podporovaný textový soubor v UTF-8 do 4 milionů znaků.",
   "projects.filesSetup": "V nastavení projektu vyberte místní složku nebo cílovou složku repozitáře.",
   "projects.filesUnavailable": "Soubor nebo složka nejsou dostupné.",

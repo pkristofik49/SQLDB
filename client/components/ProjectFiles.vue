@@ -41,6 +41,19 @@ const sort = computed(
     }),
 );
 
+function pathKey(path) {
+  const full = path.replaceAll('\\', '/');
+  return /^(?:[a-z]:\/|\/\/)/i.test(full) ? full.toLowerCase() : full;
+}
+const openFiles = computed(
+  () => new Set(props.paths?.filter(Boolean).map(pathKey)),
+);
+function isOpen(node) {
+  return (
+    !node.folder &&
+    (openFiles.value.has(node.pathKey) || openFiles.value.has(node.resolvedKey))
+  );
+}
 function root(path, git) {
   const name = path.split(/[\\/]/).filter(Boolean).pop() || path;
   return {
@@ -50,14 +63,21 @@ function root(path, git) {
     id: git ? 'git:' : 'local:',
     folder: true,
     full: path,
+    pathKey: pathKey(path).replace(/\/$/, ''),
     level: 1,
   };
 }
-function entry(parent, item) {
+function childKey(directory, name) {
+  return pathKey(directory.replace(/[\\/]$/, '') + '/' + name);
+}
+function entry(parent, item, directory) {
   const path = parent.path ? parent.path + '/' + item.name : item.name;
   return {
     ...item,
     path,
+    pathKey: childKey(parent.pathKey, item.name),
+    // Windows can expand a short path when opening an existing file.
+    resolvedKey: directory && childKey(directory, item.name),
     git: parent.git,
     location: parent.location,
     id: parent.id + '/' + item.name,
@@ -83,7 +103,7 @@ async function expand(node, reload = false) {
   node.error = '';
   node.loading = true;
   try {
-    const { entries } = await request(node);
+    const { entries, directory } = await request(node);
     entries.sort(
       (a, b) =>
         Number(b.folder) - Number(a.folder) ||
@@ -95,7 +115,8 @@ async function expand(node, reload = false) {
         .map((item) => [item.name, item]),
     );
     node.children = entries.map(
-      (item) => (item.folder && open.get(item.name)) || entry(node, item),
+      (item) =>
+        (item.folder && open.get(item.name)) || entry(node, item, directory),
     );
   } catch (error) {
     node.children = null;
@@ -334,6 +355,9 @@ const icons = {
             :aria-level="node.level"
             :aria-expanded="node.folder ? !!node.open : undefined"
             :aria-selected="node.id === active"
+            :aria-description="
+              isOpen(node) ? t('projects.fileOpen') : undefined
+            "
             :tabindex="node.id === active ? 0 : -1"
             :style="{ '--depth': node.level - 1 }"
             :title="node.full || node.path"
@@ -353,6 +377,12 @@ const icons = {
               :class="kind(node.name)"
               :size="14"
             />
+            <i
+              v-if="isOpen(node)"
+              class="live-dot"
+              aria-hidden="true"
+              :title="t('projects.fileOpen')"
+            ></i>
             <span>{{ node.name }}</span>
             <Icon
               v-if="node.git && node.level === 1"

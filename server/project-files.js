@@ -84,7 +84,7 @@ export async function projectFiles(
         (item) => validName(item.name) && (item.isFile() || item.isDirectory()),
       )
       .map((item) => ({ name: item.name, folder: item.isDirectory() }));
-    return { entries };
+    return { entries, directory: file };
   } catch (error) {
     if (error.status) throw error;
     throw hierarchyError('projects.filesUnavailable', 404);
