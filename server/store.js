@@ -98,7 +98,7 @@ export function createStore(directory = dataDir) {
     }
   }
   const store = {
-    worksheets: worksheetFiles(db, defaultFolder, settings.getSettings),
+    worksheets: worksheetFiles(db, defaultFolder, settings.getSettings, get),
     ...groups,
     saveCategory: lists.categories.save,
     removeCategory: lists.categories.remove,

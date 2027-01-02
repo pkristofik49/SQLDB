@@ -222,7 +222,9 @@ test(
     await expect(
       page.getByRole('button', { name: 'Views 2', exact: true }),
     ).toBeVisible();
-    await expect(page.getByRole('tab', { name: /Query 1/ })).toBeVisible();
+    await expect(
+      page.getByRole('tab', { name: /sqleditor_\d+/ }),
+    ).toBeVisible();
     await expect(
       page.getByRole('textbox', { name: 'Filter results', exact: true }),
     ).toBeVisible();

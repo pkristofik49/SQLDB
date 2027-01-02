@@ -32,7 +32,7 @@ test('a late detail response updates only its own tab', async ({ page }) => {
       })
       .click();
     await expect.poll(() => count).toBe(1);
-    await tabs.getByRole('tab', { name: /Dotaz/ }).click();
+    await tabs.getByRole('tab', { name: /sqleditor_/ }).click();
     const done = page.waitForResponse((res) => res.url().endsWith('/details'));
     release();
     await done;

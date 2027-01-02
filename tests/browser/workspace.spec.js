@@ -50,6 +50,10 @@ test('editor scrollbars keep SQL highlighting aligned', async ({ page }) => {
 });
 
 test('database icons match the engine across both themes', async ({ page }) => {
+  // Leave room for the label and the folder assignment on a single row.
+  await page.addInitScript(() => {
+    localStorage.setItem('sqldb-layout', JSON.stringify({ sidebarWidth: 410 }));
+  });
   const demo = (await (await page.request.get('/api/connections')).json()).find(
     (item) => item.id === 'demo-sqlite',
   );
@@ -83,7 +87,7 @@ test('database icons match the engine across both themes', async ({ page }) => {
       await expect(heading).toHaveText(name, { useInnerText: true });
       expect((await heading.boundingBox()).height).toBeLessThanOrEqual(32);
       if (type !== 'sqlite')
-        await expect(group).toHaveText(name, { useInnerText: true });
+        await expect(group.locator('.connection-item')).toHaveCount(0);
       const icon = heading.locator('.database-icon');
       await expect(icon).toHaveAttribute('data-type', type);
       const color = await icon.evaluate((el) => getComputedStyle(el).color);
@@ -104,7 +108,7 @@ test('database icons match the engine across both themes', async ({ page }) => {
     }
     await options.screenshot({ path: `test-results/icons-${theme}.png` });
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Databázový průzkumník' }).click();
+    await page.locator('[data-item="explorer"]').click();
   }
 });
 

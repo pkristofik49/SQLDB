@@ -73,6 +73,7 @@ import TableObjects from './components/TableObjects.vue';
 import { api } from './api';
 import { gridStyles } from '../shared/grid';
 import { connectionTarget, worksheetConnection } from './workspace';
+import { worksheetTitle } from '../shared/worksheet-name';
 import { useWorkspaceTabs } from './workspace-tabs';
 import WorkspaceTabs from './components/WorkspaceTabs.vue';
 import AppSettings from './components/AppSettings.vue';
@@ -276,6 +277,7 @@ const {
   openComparison,
   openDetail,
   closeTab,
+  renameTab,
   closeDetails,
 } = useWorkspaceTabs({
   defaultSql,
@@ -1010,7 +1012,7 @@ async function disconnectAll(ids, database) {
 function transactionLabel(doc) {
   const profile = databases.value.get(doc.connectionId)?.profile;
   const name = profile ? projectAccountLabel(profile) : doc.connectionName;
-  return name + ' · ' + t('editor.tab', { number: doc.id });
+  return name + ' · ' + worksheetTitle(doc);
 }
 async function refreshObjects(
   id = active.value?.id,
@@ -1697,8 +1699,7 @@ onMounted(async () => {
       !restored.fileError &&
       ((restored.connectionId === demo.id &&
         restored.target === connectionTarget(demo)) ||
-        (!restored.connectionId &&
-          (!restored.sql.trim() || restored.sql === defaultSql)))
+        (!restored.connectionId && restored.sql === defaultSql))
     ) {
       await connect(demo, undefined, undefined, { tabId: restored.id });
       if (
@@ -2093,6 +2094,7 @@ onBeforeUnmount(() => {
             v-model:collapsed="locationsCollapsed"
             :style="paneStyle"
             :locations="fileLocations"
+            :paths="tabs.map((doc) => doc.filePath)"
           />
         </template>
         <template #projects="{ paneStyle }">
@@ -2413,6 +2415,7 @@ onBeforeUnmount(() => {
           @group="selectGroup"
           @select="selectTab"
           @close="closeTab"
+          @rename="renameTab"
           @close-project="closeProject"
           @close-group="closeGroup"
           @new="newQuery"

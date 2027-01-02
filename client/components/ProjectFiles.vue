@@ -9,6 +9,7 @@ import '../project-files.css';
 const props = defineProps({
   projects: { type: Array, default: () => [] },
   locations: Array,
+  paths: Array,
 });
 const pane = computed(() => (props.locations ? 'locations' : 'files'));
 const title = computed(() =>
@@ -149,6 +150,12 @@ async function refresh() {
   if (!rows.value.some((node) => node.id === active.value))
     active.value = roots.value[0]?.id ?? '';
 }
+watch(
+  () => props.paths?.filter(Boolean).sort().join('\n'),
+  () => {
+    if (roots.value.some((node) => node.open)) refresh();
+  },
+);
 function select(node) {
   active.value = node.id;
   if (!node.folder) return;

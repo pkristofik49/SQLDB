@@ -1,8 +1,9 @@
 import { watch, onBeforeUnmount } from 'vue';
 import { api } from './api';
 import { demoMode } from '../demo/mode';
-import { worksheetName } from '../shared/worksheet-name';
-import { connectionTarget } from './workspace';
+import { validTitle, worksheetTitle } from '../shared/worksheet-name';
+import { requestText } from './dialog';
+import { t } from './preferences';
 
 const path = (file) => '/worksheet-files/' + encodeURIComponent(file);
 const journal = (file) => 'sqldb-pending:' + file;
@@ -56,20 +57,65 @@ export async function readWorksheets() {
   return null;
 }
 
-export function useWorksheetFiles(worksheets, active, notify, connections) {
+export function useWorksheetFiles(worksheets, active, notify) {
   const entries = new Map();
-  function newFile(doc) {
-    const profile = connections.value.find(
-      (item) =>
-        item.id === doc.connectionId && connectionTarget(item) === doc.target,
+  // A UUID with dashes in the tab index triggers legacy ID migration.
+  const newFile = () => 'w-' + crypto.randomUUID().replaceAll('-', '');
+  function metadata(doc) {
+    return {
+      projectId: doc.projectId,
+      connectionId: doc.connectionId,
+      revision: doc.revision,
+      title: worksheetTitle(doc),
+      custom: doc.customName,
+      reserved: doc.revision ? undefined : siblings(doc).map(worksheetTitle),
+    };
+  }
+  function siblings(doc) {
+    return worksheets.value.filter(
+      (other) =>
+        other !== doc &&
+        other.projectId === doc.projectId &&
+        other.connectionId === doc.connectionId,
     );
-    const date = new Date();
-    let order = doc.id;
-    let file;
-    do {
-      file = worksheetName(profile, order++, date);
-    } while (worksheets.value.some((other) => other.file === file));
-    return file;
+  }
+  function duplicate(doc, name) {
+    return siblings(doc).some(
+      (other) => worksheetTitle(other).toLowerCase() === name.toLowerCase(),
+    );
+  }
+  async function renameTab(doc) {
+    if (!doc.file || doc.fileError) return notify('workspace.loadFailed');
+    await requestText(
+      t('workspace.renameHint'),
+      'workspace.rename',
+      async (value) => {
+        const title = value.trim().replace(/\.sql$/i, '');
+        if (!validTitle(title)) return t('workspace.invalidTitle');
+        if (title === worksheetTitle(doc)) return '';
+        if (duplicate(doc, title)) return t('workspace.nameTaken');
+        await flush(doc);
+        if (doc.saving && doc.revision) return t('workspace.saveFailed');
+        try {
+          const data = await api(path(doc.file) + '/rename', {
+            method: 'POST',
+            body: { ...metadata(doc), title },
+          });
+          doc.fileName = title + '.sql';
+          doc.customName = true;
+          doc.filePath = data.filePath;
+          if (doc.saving) await flush(doc);
+          return '';
+        } catch (error) {
+          return t(
+            error.status === 409
+              ? 'workspace.nameTaken'
+              : 'workspace.renameFailed',
+          );
+        }
+      },
+      { initial: worksheetTitle(doc), label: 'workspace.fileName' },
+    );
   }
   function backup(doc) {
     try {
@@ -82,7 +128,11 @@ export function useWorksheetFiles(worksheets, active, notify, connections) {
   }
   function fork(doc, state) {
     const old = doc.file;
-    doc.file = newFile(doc);
+    doc.file = newFile();
+    if (state.connectionId === doc.connectionId) {
+      doc.customName = false;
+      doc.fileName = undefined;
+    }
     doc.filePath = undefined;
     doc.revision = null;
     state.saved = undefined;
@@ -104,6 +154,7 @@ export function useWorksheetFiles(worksheets, active, notify, connections) {
       return;
     }
     if (!state.connectionId && doc.connectionId) fork(doc, state);
+    if (!doc.revision && !doc.sql.trim()) state.saved = doc.sql;
     if (state.saved === doc.sql) {
       doc.saveFailed = false;
       doc.saving = false;
@@ -119,12 +170,13 @@ export function useWorksheetFiles(worksheets, active, notify, connections) {
       try {
         const data = await api(path(file), {
           method: 'PUT',
-          body: { sql, revision: doc.revision, projectId: doc.projectId },
+          body: { sql, ...metadata(doc) },
           signal: AbortSignal.timeout(10000),
         });
         if (!data.revision) throw new Error();
         doc.revision = data.revision;
         doc.filePath = data.filePath;
+        if (data.fileName) doc.fileName = data.fileName;
         if (data.file && data.file !== file) {
           doc.file = data.file;
           if (sql !== doc.sql && backup(doc)) {
@@ -145,7 +197,11 @@ export function useWorksheetFiles(worksheets, active, notify, connections) {
           } catch {}
         }
       } catch (error) {
-        if (error.status === 409 && !state.forked) {
+        if (
+          error.status === 409 &&
+          !state.forked &&
+          (doc.revision || !doc.customName)
+        ) {
           state.forked = true;
           fork(doc, state);
           notify('workspace.fileConflict');
@@ -175,11 +231,16 @@ export function useWorksheetFiles(worksheets, active, notify, connections) {
         let entry = entries.get(doc);
         if (!entry) {
           const saved = doc.revision && !doc.pending ? sql : undefined;
-          doc.file ||= newFile(doc);
+          if (!doc.file && !doc.customName) {
+            let number = doc.id;
+            while (duplicate(doc, 'sqleditor_' + number)) number++;
+            doc.fileName = 'sqleditor_' + number + '.sql';
+          }
+          doc.file ||= newFile();
           doc.revision ??= null;
           entry = { saved, connectionId };
           entries.set(doc, entry);
-          if (saved === undefined) doc.noBackup = !backup(doc);
+          if (doc.pending && doc.revision) doc.noBackup = !backup(doc);
         }
         if (!entry.connectionId && connectionId) {
           doc.saving = true;
@@ -189,6 +250,11 @@ export function useWorksheetFiles(worksheets, active, notify, connections) {
         if (entry.last === sql) continue;
         entry.last = sql;
         clearTimeout(entry.timer);
+        if (!doc.revision && !sql.trim() && !entry.writing) {
+          flush(doc);
+          continue;
+        }
+        if (!doc.revision && sql.trim()) doc.noBackup = !backup(doc);
         doc.saving = entry.saved !== sql || !!entry.writing;
         if (!doc.saving && doc.saveFailed) flush(doc);
         if (doc.saving) {
@@ -196,7 +262,7 @@ export function useWorksheetFiles(worksheets, active, notify, connections) {
           const now = Date.now();
           entry.dirtySince ??= now;
           const delay = Math.min(650, entry.dirtySince + 5000 - now);
-          const firstSave = entry.saved === undefined && !doc.saveFailed;
+          const firstSave = !doc.revision && !doc.saveFailed;
           entry.timer = setTimeout(() => flush(doc), firstSave ? 0 : delay);
         } else entry.dirtySince = null;
       }
@@ -232,5 +298,5 @@ export function useWorksheetFiles(worksheets, active, notify, connections) {
     for (const state of entries.values()) clearTimeout(state.timer);
     entries.clear();
   });
-  return flush;
+  return { flush, renameTab };
 }

@@ -23,7 +23,8 @@ test('File Explorer 2 browses the SQL folder without a project', async ({
     const pane = page.getByRole('region', { name: 'File Explorer 2' });
     const item = (name) => pane.getByRole('treeitem', { name, exact: true });
     await expect(item('SQLDB')).toHaveAttribute('title', root);
-    await expect(pane.getByRole('treeitem').nth(1)).toHaveText('scripts');
+    await expect(item('Demo_·_E-shop')).toBeVisible();
+    await expect(pane.getByRole('treeitem').nth(2)).toHaveText('scripts');
     await item('scripts').press('ArrowRight');
     await expect(item('example.sql')).toBeVisible();
     await item('scripts').press('ArrowRight');

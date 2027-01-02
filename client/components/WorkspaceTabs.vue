@@ -2,6 +2,7 @@
 import { capabilities } from '../../shared/database-engines';
 import { computed, ref, watchPostEffect } from 'vue';
 import { t } from '../preferences';
+import { worksheetTitle } from '../../shared/worksheet-name';
 import { useTabOrder } from '../tab-order';
 import { objectKinds } from '../explorer';
 import { databaseNames } from '../connection-tree';
@@ -20,6 +21,7 @@ const emit = defineEmits([
   'project',
   'group',
   'select',
+  'rename',
   'close',
   'close-project',
   'close-group',
@@ -41,11 +43,11 @@ function label(doc) {
   if (doc.monitor) return t('monitor.title');
   if (doc.object?.label)
     return [doc.object.label, doc.object.hint].filter(Boolean).join(' · ');
-  return doc.object?.name ?? t('editor.tab', { number: doc.id });
+  return doc.object?.name ?? worksheetTitle(doc);
 }
 function title(doc) {
   if (doc.file)
-    return [doc.connectionName, doc.filePath || doc.file]
+    return [doc.connectionName, doc.filePath || worksheetTitle(doc) + '.sql']
       .filter(Boolean)
       .join(' · ');
   if (!doc.object) return doc.connectionName || t('editor.unassigned');
@@ -221,6 +223,7 @@ watchPostEffect(() => {
             :tabindex="tab === doc ? 0 : -1"
             :title="title(doc)"
             @click="$emit('select', doc)"
+            @dblclick="typeof doc.sql === 'string' && $emit('rename', doc)"
           >
             <Icon
               :name="
@@ -244,7 +247,7 @@ watchPostEffect(() => {
               :size="12"
             />
             <span
-              v-else-if="doc.file"
+              v-else-if="doc.revision || doc.saving || doc.fileError"
               class="unsaved-dot"
               :class="{
                 saving: doc.saving,

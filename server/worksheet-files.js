@@ -1,6 +1,7 @@
 import { limits } from '../shared/runtime-limits.js';
 import {
   lstatSync,
+  linkSync,
   mkdirSync,
   readFileSync,
   writeFileSync,
@@ -10,9 +11,14 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { translate } from '../shared/i18n.js';
-import { validWorksheetName } from '../shared/worksheet-name.js';
+import {
+  validWorksheetName,
+  validTitle,
+  worksheetFolders,
+} from '../shared/worksheet-name.js';
 import { checkDirectory } from './project-directory.js';
 
+const documentKey = /^w-[a-f0-9]{32}$/;
 const maxChars = limits.worksheetLength;
 const legacy = /^query-\d{13}-[a-f0-9]{16}\.sql$/;
 const writeOptions = { flag: 'wx', mode: 0o600, flush: true };
@@ -64,7 +70,7 @@ export function checkWorksheetDirectory(value) {
   return folder;
 }
 
-export function worksheetFiles(db, defaultFolder, getSettings) {
+export function worksheetFiles(db, defaultFolder, getSettings, getProfile) {
   // Keep the original file binding even after a project is renamed or deleted.
   db.exec(`
     CREATE TABLE IF NOT EXISTS worksheet_locations (
@@ -76,12 +82,20 @@ export function worksheetFiles(db, defaultFolder, getSettings) {
   const columns = db.prepare('PRAGMA table_info(worksheet_locations)').all();
   if (!columns.some((column) => column.name === 'project_id'))
     db.exec('ALTER TABLE worksheet_locations ADD COLUMN project_id INTEGER');
+  if (!columns.some((column) => column.name === 'filename'))
+    db.exec('ALTER TABLE worksheet_locations ADD COLUMN filename TEXT');
   const projectById = db.prepare(
     'SELECT id, name, directory FROM projects WHERE id = ?',
   );
   const location = db.prepare(
-    'SELECT folder, project_id FROM worksheet_locations WHERE file = ?',
+    'SELECT folder, project_id, filename FROM worksheet_locations ' +
+      'WHERE file = ?',
   );
+  const bind = db.prepare(`
+    INSERT INTO worksheet_locations(file, folder, project_id, filename)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(file) DO UPDATE SET filename=excluded.filename
+  `);
   const remember = db.prepare(`
     INSERT INTO worksheet_locations (file, folder, project_id) VALUES (?, ?, ?)
     ON CONFLICT(file) DO UPDATE SET
@@ -98,29 +112,37 @@ export function worksheetFiles(db, defaultFolder, getSettings) {
       mkdirSync(folder, { recursive: true, mode: 0o700 });
     if (!lstatSync(folder).isDirectory()) invalid();
   }
-  function destination(project) {
-    if (project?.directory) {
-      const folder = resolve(checkDirectory(project.directory));
-      prepare(folder);
-      return folder;
+  function destination(project, profile = null, create = true) {
+    const base = project?.directory
+      ? resolve(checkDirectory(project.directory))
+      : getSettings().worksheetDirectory || defaultFolder;
+    if (create || lstatSync(base, { throwIfNoEntry: false })) prepare(base);
+    const parts = worksheetFolders(profile);
+    if (project && !project.directory)
+      parts.unshift(projectFolderName(project.name));
+    let folder = base;
+    for (const part of parts) {
+      const child = join(folder, part);
+      if (dirname(child) !== folder) invalid();
+      const stat = lstatSync(child, { throwIfNoEntry: false });
+      if (stat && !stat.isDirectory()) invalid();
+      if (!stat && create) mkdirSync(child, { mode: 0o700 });
+      folder = child;
     }
-    const root = getSettings().worksheetDirectory || defaultFolder;
-    prepare(root);
-    if (!project) return root;
-    const folder = join(root, projectFolderName(project.name));
-    if (dirname(folder) !== root) invalid();
-    mkdirSync(folder, { recursive: true, mode: 0o700 });
-    prepare(folder);
     return folder;
   }
   function locate(file, binding) {
-    if (!legacy.test(file) && !validWorksheetName(file)) invalid();
+    if (!binding?.filename && !legacy.test(file) && !validWorksheetName(file))
+      invalid();
     const folder = binding?.folder || defaultFolder;
     prepare(folder);
-    return join(folder, file);
+    return join(folder, binding?.filename || file);
   }
   function read(file) {
-    return readTarget(locate(file, location.get(file)));
+    const binding = location.get(file);
+    const data = readTarget(locate(file, binding));
+    if (data && binding?.filename) data.fileName = binding.filename;
+    return data;
   }
   function readTarget(target) {
     const stat = lstatSync(target, { throwIfNoEntry: false });
@@ -159,18 +181,99 @@ export function worksheetFiles(db, defaultFolder, getSettings) {
     }
     invalid(legacy.test(file) ? 409 : 400);
   }
+  function newFolder(body, create) {
+    const profile = body.connectionId ? getProfile(body.connectionId) : null;
+    if (body.connectionId && !profile) invalid();
+    const project = profile ? getProject(body.projectId) : null;
+    return destination(project, profile, create);
+  }
+  function createDocument(file, body) {
+    const { sql, title, custom } = body;
+    if (!sql.trim() || !validTitle(title)) invalid();
+    if (!custom && !/^sqleditor_[1-9]\d{0,9}$/.test(title)) invalid();
+    const folder = newFolder(body, true);
+    const names = custom ? [title + '.sql'] : candidates(title + '.sql');
+    const reserved = new Set(
+      (body.reserved ?? []).map((value) => value.toLowerCase() + '.sql'),
+    );
+    for (const name of names) {
+      if (reserved.has(name.toLowerCase())) continue;
+      const target = join(folder, name);
+      try {
+        writeFileSync(target, sql, writeOptions);
+      } catch (error) {
+        if (error.code === 'EEXIST') continue;
+        throw error;
+      }
+      try {
+        bind.run(
+          file,
+          folder,
+          (body.connectionId && body.projectId) || null,
+          name,
+        );
+      } catch (error) {
+        unlinkSync(target);
+        throw error;
+      }
+      return { fileName: name, revision: revision(sql), filePath: target };
+    }
+    invalid(409);
+  }
+  function rename(file, body) {
+    if (!validTitle(body?.title)) invalid();
+    const binding = location.get(file);
+    const pending = !binding && documentKey.test(file) && !body.revision;
+    const source = pending ? null : locate(file, binding);
+    const folder = source ? dirname(source) : newFolder(body, false);
+    const fileName = body.title + '.sql';
+    const target = join(folder, fileName);
+    if (source !== target && lstatSync(target, { throwIfNoEntry: false }))
+      invalid(409);
+    if (!source) return { fileName };
+    const previous = readTarget(source);
+    if (!previous || previous.revision !== body.revision) invalid(412);
+    if (source !== target) {
+      // Create without replacing a file that appeared after the check.
+      try {
+        linkSync(source, target);
+      } catch (error) {
+        if (error.code === 'EEXIST') invalid(409);
+        throw error;
+      }
+      try {
+        db.exec('SAVEPOINT rename_worksheet');
+        bind.run(file, folder, binding?.project_id ?? null, fileName);
+        unlinkSync(source);
+      } catch (error) {
+        db.exec('ROLLBACK TO rename_worksheet; RELEASE rename_worksheet');
+        unlinkSync(target);
+        throw error;
+      }
+      db.exec('RELEASE rename_worksheet');
+    }
+    return { fileName, filePath: target };
+  }
   function save(file, body) {
     const sql = body?.sql;
     if (typeof sql !== 'string' || sql.length > maxChars) invalid();
-    if (body.revision === null && validWorksheetName(file))
+    const stored = location.get(file);
+    if (!stored && documentKey.test(file)) {
+      if (body.revision !== null) invalid(409);
+      return createDocument(file, body);
+    }
+    if (!stored?.filename && body.revision === null && validWorksheetName(file))
       return create(file, sql, getProject(body.projectId));
-    const binding = location.get(file);
+    const binding = stored;
     const target = locate(file, binding);
     const previous = readTarget(target);
     if (previous?.sql === sql)
       return { revision: previous.revision, filePath: target };
     if ((previous?.revision ?? null) !== body.revision) invalid(409);
-    const project = binding?.project_id ? null : getProject(body.projectId);
+    const project =
+      binding?.filename || binding?.project_id
+        ? null
+        : getProject(body.projectId);
     if (!previous && !binding) return create(file, sql, project);
     if (project) {
       // Adopt pre-existing project drafts on their next real edit.
@@ -189,5 +292,10 @@ export function worksheetFiles(db, defaultFolder, getSettings) {
     }
     return { revision: revision(sql), filePath: target };
   }
-  return { read, save, defaultDirectory: () => destination(null) };
+  return {
+    read,
+    save,
+    rename,
+    defaultDirectory: () => destination(null, null, false),
+  };
 }

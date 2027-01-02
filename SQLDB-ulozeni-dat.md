@@ -29,9 +29,16 @@ pro SQL okna**. Volba **Obnovit výchozí** vrátí ukládání do podsložky
 | V projektu bez vlastní složky | Podsložka podle názvu projektu, například `data/worksheets/Měsíční uzávěrka/`. |
 | V projektu s vlastní složkou  | Přímo ve složce projektu. Ta se může lišit od složky klonu Git.                |
 
-Název souboru má tvar `databáze_uživatel_sqleditor_YYYYMMDD_HHMMSS_pořadí.sql`.
-Čas je místní, mezery se nahrazují podtržítky. U proxy účtu Oracle se uvádí
-`uživatel[schéma]`. Při shodě názvů SQLDB vybere další volné číslo.
+Pod uvedenou základní složkou vzniká při prvním neprázdném zápisu cesta
+`databáze/uživatel/sqleditor_číslo.sql`. Pro Oracle proxy je uživatelská složka
+`uživatel[schéma]`. Mezery v názvech složek se nahrazují podtržítky. Nepřiřazené
+okno ukládá soubor přímo do kořene výchozí složky. Číslo vychází z pořadí okna.
+Při kolizi SQLDB vybere další volné číslo.
+
+Dvojklikem na záložku přejmenujete okno a existující soubor. Příponu `.sql`
+SQLDB doplní samo. Název zvolený před prvním zápisem se uchová v prohlížeči.
+Ručně zadaný název nesmí být obsazený. Každé nové okno má vlastní identifikátor,
+takže stejný název souboru v různých složkách nevede k záměně obsahu.
 
 **Zavřením SQL okna se soubor nesmaže.** Změna výchozí složky ani přejmenování
 projektu už přiřazené soubory nepřesune. U starších projektových oken bez vazby
@@ -40,7 +47,8 @@ projektu. Původní soubor zůstane na disku.
 
 ### Kdy se změny uloží
 
-- Nové okno se ukládá hned. Další zápis se plánuje po 650 ms nečinnosti, při
+- Nové okno se ukládá až po zadání obsahu. Samotné mezery a prázdné řádky k
+  vytvoření souboru nestačí. Další zápis se plánuje po 650 ms nečinnosti, při
   nepřetržitém psaní nejpozději po 5 sekundách. SQLDB se pokusí změny uložit
   také při přepnutí okna a opuštění stránky.
 - Soubory jsou v UTF-8. Limit jednoho okna je 4 000 000 znaků. Při konfliktu s

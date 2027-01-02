@@ -137,7 +137,9 @@ test('project tabs isolate SQL and object tabs on a shared session', async ({
     await expect(editor).toHaveValue('SELECT 2;');
     await expect(editor).toHaveJSProperty('selectionStart', 2);
     await expect(editor).toHaveJSProperty('selectionEnd', 5);
-    await doc(/Dotaz/).first().click();
+    await doc(/sqleditor_/)
+      .first()
+      .click();
     await expect(value(page, 'First')).toBeVisible();
     await project('Import').click();
     await expect(page.locator('.query-tab')).toHaveCount(0);
@@ -460,6 +462,10 @@ test('UUID drafts keep the original project and connection', async ({
     );
     await connect(page, 'ALPHA');
     await page.locator('.code-input').fill('SELECT 42;');
+    // Finish the first save before simulating an older browser index.
+    await expect(
+      page.locator('.query-tab.active .unsaved-dot'),
+    ).toHaveAttribute('title', /Uloženo v .*\.sql/);
     await page.evaluate(
       ({ user, project, id }) => {
         const tab = JSON.parse(localStorage.getItem('sqldb-tabs')).find(

@@ -232,8 +232,10 @@ test('drag all three tab levels and restore order and SQL', async ({
     await editor.fill('SELECT 2');
     await page.locator('.new-tab-button').click();
     await editor.fill('SELECT 3');
+    await expect(page.locator('.query-tab .saving')).toHaveCount(0);
+    const expected = (await docs.allTextContents()).reverse();
     await docs.last().dragTo(docs.first());
-    await expect(docs).toHaveText(['Dotaz 3', 'Dotaz 2']);
+    await expect(docs).toHaveText(expected);
     await expect(editor).toHaveValue('SELECT 3');
     await docs.first().dragTo(projects.last());
     await expect(projects).toHaveText(['Two', 'Bez projektu', 'One']);
@@ -244,7 +246,7 @@ test('drag all three tab levels and restore order and SQL', async ({
     await page.reload();
     await expect(projects).toHaveText(['Two', 'Bez projektu', 'One']);
     await expect(connections).toHaveText(reversed);
-    await expect(docs).toHaveText(['Dotaz 3', 'Dotaz 2']);
+    await expect(docs).toHaveText(expected);
     await expect(editor).toHaveValue('SELECT 3');
     await docs.last().click();
     await expect(editor).toHaveValue('SELECT 2');

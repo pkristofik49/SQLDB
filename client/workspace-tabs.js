@@ -80,7 +80,7 @@ export function useWorkspaceTabs({
       ? worksheets.value.filter((doc) => doc.file)
       : worksheets.value,
   );
-  const flush = useWorksheetFiles(ready, tab, notify, connections);
+  const { flush, renameTab } = useWorksheetFiles(ready, tab, notify);
 
   function projectFor(profile) {
     return project.value?.connectionIds.includes(profile.id)
@@ -448,6 +448,7 @@ export function useWorkspaceTabs({
     openComparison,
     openDetail,
     closeTab,
+    renameTab,
     closeDetails,
   };
 }

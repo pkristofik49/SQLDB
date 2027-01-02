@@ -157,8 +157,65 @@ test('same-second worksheets never share a file', async () => {
   assert.equal((await save(second, 'edited', other.data.revision)).status, 200);
   assert.equal((await request(path(second))).data.sql, 'edited');
   assert.equal((await request(path(name))).data.sql, 'same');
+  const moved = await request(path(name) + '/rename', 'POST', {
+    revision: first.data.revision,
+    title: 'Legacy worksheet',
+  });
+  assert.equal(moved.status, 200);
+  assert.equal(
+    (await request(path(name))).data.fileName,
+    'Legacy worksheet.sql',
+  );
+  assert.equal((await request(path(name))).data.sql, 'same');
   for (const bad of ['../' + name, 'C:' + name, 'sub\\' + name, ' ' + name])
     assert.equal((await save(bad, 'bad')).status, 400);
+});
+
+test('lazy SQL folders and stable file identity after rename', async () => {
+  const root = mkdtempSync(join(directory, 'sql-root-'));
+  const api = (n) => '/worksheet-files/w-' + String(n).padStart(32, '0');
+  const save = (n, data) => request(api(n), 'PUT', data);
+  const rename = (n, data) => request(api(n) + '/rename', 'POST', data);
+  const draft = {
+    connectionId: 'demo-sqlite',
+    revision: null,
+    title: 'sqleditor_1',
+  };
+  const db = join(root, 'Demo_·_E-shop');
+  const folder = join(db, 'SQLite');
+  store.saveSetting('worksheetDirectory', root);
+  try {
+    assert.equal((await rename(1, draft)).status, 200);
+    assert.equal((await save(1, { ...draft, sql: ' ' })).status, 400);
+    assert.equal(existsSync(db), false);
+    const sql = 'select 1';
+    const saved = (await save(1, { ...draft, sql })).data;
+    assert.equal(saved.filePath, join(folder, 'sqleditor_1.sql'));
+    const unbound = await save(2, { ...draft, sql, connectionId: null });
+    assert.equal(unbound.data.filePath, join(root, 'sqleditor_1.sql'));
+    const other = await save(3, { ...draft, sql });
+    assert.equal(other.data.fileName, 'sqleditor_2.sql');
+    const revision = saved.revision;
+    const move = (title) => rename(1, { title, revision });
+    assert.equal((await move('../invalid')).status, 400);
+    assert.equal((await move('sqleditor_2')).status, 409);
+    assert.equal((await move('Report 1')).status, 200);
+    assert.equal(existsSync(saved.filePath), false);
+    assert.equal(
+      (await request(api(1))).data.filePath,
+      join(folder, 'Report 1.sql'),
+    );
+    assert.equal((await request(api(2))).data.filePath, unbound.data.filePath);
+    const update = await save(1, { sql: 'select 2', revision });
+    assert.equal(update.status, 200);
+    assert.equal(
+      readFileSync(join(folder, 'Report 1.sql'), 'utf8'),
+      'select 2',
+    );
+    assert.equal(readFileSync(unbound.data.filePath, 'utf8'), sql);
+  } finally {
+    store.saveSetting('worksheetDirectory', '');
+  }
 });
 
 test('only new worksheets use the selected folder', async () => {

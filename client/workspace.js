@@ -88,6 +88,8 @@ export function restoreWorksheets(saved, defaultSql) {
         !!capabilities[tab.databaseType]?.dbmsOutput &&
         tab.serverOutput === true,
       file: tab.file,
+      fileName: typeof tab.fileName === 'string' ? tab.fileName : undefined,
+      customName: tab.customName === true,
       filePath: tab.filePath,
       revision: tab.revision,
       pending: tab.pending,
@@ -114,7 +116,9 @@ export function saveWorksheets(tabs) {
     .map((tab) => ({
       id: tab.id,
       projectId: tab.projectId,
-      ...(tab.file && (!tab.noBackup || tab.revision)
+      fileName: tab.fileName,
+      customName: tab.customName,
+      ...(tab.file && (tab.revision || (tab.sql.trim() && !tab.noBackup))
         ? { file: tab.file, revision: tab.revision }
         : { sql: tab.sql }),
       stopOnError: tab.stopOnError,

@@ -6,15 +6,30 @@ import Icon from './AppIcon.vue';
 const props = defineProps({ request: { type: Object, required: true } });
 const dialog = ref(null);
 const field = ref(null);
-const value = ref('');
+const value = ref(props.request.initial ?? '');
+const pending = ref(false);
+const title = props.request.label
+  ? props.request.action
+  : props.request.validate
+    ? 'export.insert'
+    : 'dialog.confirm';
 const error = ref('');
 let answer = null;
 
-onMounted(() => dialog.value.showModal());
+onMounted(() => {
+  dialog.value.showModal();
+  field.value?.select();
+});
 
-function submit() {
+async function submit() {
+  if (pending.value) return;
   if (props.request.validate) {
-    error.value = props.request.validate(value.value);
+    pending.value = true;
+    try {
+      error.value = await props.request.validate(value.value);
+    } finally {
+      pending.value = false;
+    }
     if (error.value) {
       field.value.focus();
       return;
@@ -33,6 +48,7 @@ function submit() {
     class="modal action-dialog"
     aria-labelledby="question-title"
     aria-describedby="action-message"
+    @cancel="pending && $event.preventDefault()"
     @close="request.finish(answer)"
   >
     <header class="modal-heading">
@@ -42,9 +58,10 @@ function submit() {
         :size="21"
       />
       <h2 id="question-title">
-        {{ t(request.validate ? 'export.insert' : 'dialog.confirm') }}
+        {{ t(title) }}
       </h2>
       <button
+        :disabled="pending"
         class="icon-button"
         :aria-label="t('common.close')"
         @click="dialog.close()"
@@ -61,10 +78,11 @@ function submit() {
         v-if="request.validate"
         class="field"
       >
-        {{ t('dialog.table') }}
+        {{ t(request.label || 'dialog.table') }}
         <input
           ref="field"
           v-model="value"
+          :readonly="pending"
           autofocus
           autocomplete="off"
           :aria-invalid="!!error"
@@ -80,6 +98,7 @@ function submit() {
       </p>
       <footer class="modal-footer">
         <button
+          :disabled="pending"
           type="button"
           class="button secondary"
           :autofocus="!request.validate"
@@ -88,6 +107,7 @@ function submit() {
           {{ t('common.cancel') }}
         </button>
         <button
+          :disabled="pending"
           class="button primary"
           :class="{ destructive: request.danger }"
           type="submit"

@@ -17,22 +17,38 @@ function part(value) {
   return result;
 }
 
-export function worksheetName(profile, order, date = new Date()) {
-  const database = profile?.databaseName || profile?.name || 'unassigned';
-  const user =
-    profile?.username ||
-    profile?.userLabel ||
-    (profile?.type === 'sqlite' ? 'SQLite' : 'local');
-  const account = profile?.proxySchema
+export function worksheetFolders(profile) {
+  if (!profile) return [];
+  const database = profile.databaseName || profile.name;
+  const user = profile.username || profile.userLabel || 'SQLite';
+  const account = profile.proxySchema
     ? user + '[' + profile.proxySchema + ']'
     : user;
-  let prefix = part(database) + '_' + part(account);
-  if (reserved.test(prefix) || prefix.startsWith('.')) prefix = '_' + prefix;
-  const pad = (n) => String(n).padStart(2, '0');
-  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()];
-  const time = [date.getHours(), date.getMinutes(), date.getSeconds()];
-  const stamp = day.map(pad).join('') + '_' + time.map(pad).join('');
-  return prefix + '_sqleditor_' + stamp + '_' + order + '.sql';
+  return [database, account].map((value) => {
+    const name = part(value).replace(/[.]+$/, '_');
+    return reserved.test(name + '.') || name.startsWith('.')
+      ? '_' + name
+      : name;
+  });
+}
+
+export function validTitle(name) {
+  return (
+    typeof name === 'string' &&
+    name.length > 0 &&
+    name === name.trim() &&
+    !/[<>:"/\\|?*\x00-\x1f]/.test(name) &&
+    !name.startsWith('.') &&
+    !name.endsWith('.') &&
+    !reserved.test(name + '.') &&
+    encoder.encode(name).length <= 180
+  );
+}
+
+export function worksheetTitle(doc) {
+  if (doc.fileName) return doc.fileName.slice(0, -4);
+  if (doc.file?.endsWith('.sql')) return doc.file.slice(0, -4);
+  return 'sqleditor_' + doc.id;
 }
 
 export function validWorksheetName(file) {

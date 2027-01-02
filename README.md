@@ -1027,21 +1027,23 @@ verze se aktivuje po zavření všech oken aplikace.
 - **Nastavení → SQL editor → Výchozí složka pro SQL okna** umožňuje vybrat nebo
   vytvořit místní složku pro nová okna. Volba **Obnovit výchozí** vrátí ukládání
   do `data/worksheets` (případně `SQLDB_DATA_DIR/worksheets`).
-- Okna bez projektu se ukládají přímo do výchozí složky. Pro projekt bez vlastní
-  složky SQLDB při prvním uložení vytvoří podsložku s názvem projektu, například
-  `data/worksheets/Měsíční uzávěrka/`. Má-li projekt vlastní místní složku,
-  SQLDB ukládá nové soubory přímo do ní.
+- Prázdné okno ani samotné mezery nevytvářejí soubor nebo složky. Při prvním
+  zápisu SQL vznikne například `data/worksheets/PROD/SCOTT/sqleditor_1.sql`. Bez
+  připojení se soubor uloží přímo do výchozí složky. Projekt používá vlastní
+  složku nebo podsložku pojmenovanou podle projektu jako základ pro stejnou
+  strukturu databáze a účtu.
 - U dříve otevřených projektových oken se při první úpravě uloží aktuální verze
   do složky projektu. Původní soubor zůstane na disku. Po přejmenování projektu
   nebo změně nastavení už přiřazené soubory zůstávají na svém místě. Úplnou
   cestu ukáže záložka po najetí myší. Vazbu souboru na složku si SQLDB pamatuje
   v tabulce `worksheet_locations` v SQLite.
-- Nové soubory mají název
-  `databáze_uživatel_sqleditor_YYYYMMDD_HHMMSS_pořadí.sql`. Čas je místní,
-  pořadí vychází z čísla editoru. Při shodě názvu se použije další volné číslo.
-  Mezery se nahradí podtržítky. Oracle proxy se zapisuje jako
-  `uživatel[schéma]`. SQLite používá název přístupu nebo `SQLite`. Starší
-  soubory `query-…sql` se dál otevírají pod původním názvem.
+- Název `sqleditor_číslo.sql` vychází z čísla okna. Při kolizi SQLDB zvolí další
+  volné číslo. V názvech složek nahradí mezery podtržítky. Oracle proxy používá
+  `uživatel[schéma]`, SQLite název přístupu nebo `SQLite`.
+- Záložka ukazuje název souboru bez přípony. Dvojklikem na její název
+  přejmenujete okno i jeho soubor. Přípona `.sql` se doplní automaticky.
+  Obsazený název nelze použít. Prázdné okno si nový název pamatuje i před prvním
+  zápisem. Starší soubory si ponechají své původní názvy.
 - Soubory `.sql` v UTF-8 zůstávají na disku i po zavření okna. Jejich obsah není
   šifrovaný. Do dotazů nevkládejte hesla.
 - `sqldb-tabs` v prohlížeči drží vazby na soubory, připojení a projekty. Změny

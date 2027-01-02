@@ -490,7 +490,10 @@ test('Oracle monitor groups, filters and refreshes sessions', async ({
   await expect.poll(() => calls.length, { timeout: 8500 }).toBe(count + 2);
   await expect(formatEnglish).toBeChecked();
   expect(await code.textContent()).toContain('\nFROM\n');
-  await page.getByRole('tab', { name: /Query/ }).first().click();
+  await page
+    .getByRole('tab', { name: /sqleditor_/ })
+    .first()
+    .click();
   await expect(pane).toHaveCount(0);
   await page.clock.fastForward(6000);
   expect(calls).toHaveLength(count + 2);

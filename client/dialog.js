@@ -23,6 +23,6 @@ export function confirmAction(
   return ask({ message, action, danger });
 }
 
-export function requestText(message, action, validate) {
-  return ask({ message, action, validate });
+export function requestText(message, action, validate, options = {}) {
+  return ask({ message, action, validate, ...options });
 }

@@ -82,6 +82,9 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   app.put('/api/worksheet-files/:file', (req, res) =>
     res.json(store.worksheets.save(req.params.file, req.body)),
   );
+  app.post('/api/worksheet-files/:file/rename', (req, res) =>
+    res.json(store.worksheets.rename(req.params.file, req.body)),
+  );
   app.get('/api/health', async (req, res) =>
     res.json(
       req.query.ping === '1'
@@ -161,6 +164,8 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   );
   app.post('/api/locations/sqldb/files', async (req, res) => {
     const root = store.worksheets.defaultDirectory();
+    if (!req.body?.path && !req.body?.read && !existsSync(root))
+      return res.json({ entries: [] });
     res.json(await projectFiles(root, req.body ?? {}));
   });
   app.post('/api/projects/:id/files', async (req, res) => {

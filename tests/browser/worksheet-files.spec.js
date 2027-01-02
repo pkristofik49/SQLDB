@@ -1,8 +1,11 @@
 import { test, expect } from './fixtures';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const demoFile = /^Demo_·_E-shop_SQLite_sqleditor_\d{8}_\d{6}_\d+\.sql$/;
+const demoFile = /^sqleditor_\d+\.sql$/;
+const demoPath = (root, doc) =>
+  join(root, 'Demo_·_E-shop', 'SQLite', doc.fileName);
 
 async function open(page) {
   await page.goto('/');
@@ -55,8 +58,8 @@ test('choose a folder for new worksheets and restore the default', async ({
     await editor.fill('SELECT 981;');
     await saved(page);
     const [, doc] = await index(page);
-    expect(doc.file).toMatch(demoFile);
-    const path = join(custom, doc.file);
+    expect(doc.fileName).toMatch(demoFile);
+    const path = demoPath(custom, doc);
     expect(await readFile(path, 'utf8')).toBe('SELECT 981;');
     await page.reload();
     await expect(editor).toHaveValue('SELECT 981;');
@@ -78,6 +81,39 @@ test('choose a folder for new worksheets and restore the default', async ({
   }
 });
 
+test('unassigned SQL stays in the root and updates File Explorer 2', async ({
+  page,
+}) => {
+  const config = await (await page.request.get('/api/settings')).json();
+  const root = config.worksheetDirectory || config.defaultWorksheetDirectory;
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('sqldb-tabs'))
+      localStorage.setItem('sqldb-tabs', JSON.stringify([{ sql: '' }]));
+  });
+  await page.goto('/');
+  const tab = page.locator('.query-tab.active [role=tab]');
+  const editor = page.locator('.code-input');
+  await expect(page.locator('.worksheet-binding select')).toBeVisible();
+  await page.locator('[data-item="locations"]').click();
+  const tree = page.locator('.location-files');
+  await expect(tree.getByRole('treeitem', { name: 'SQLDB' })).toBeVisible();
+  await editor.fill('SELECT 7;');
+  await saved(page);
+  const [doc] = await index(page);
+  expect(await readFile(join(root, doc.fileName), 'utf8')).toBe('SELECT 7;');
+  const item = (name) => tree.getByRole('treeitem', { name, exact: true });
+  await expect(item(doc.fileName)).toBeVisible();
+  await tab.dblclick();
+  const name = 'Unbound ' + Date.now();
+  await page.locator('.action-dialog input').fill(name);
+  await page.keyboard.press('Enter');
+  await expect(item(name + '.sql')).toBeVisible();
+  await expect(item(doc.fileName)).toHaveCount(0);
+  await page.reload();
+  await expect(tab).toHaveText(name);
+  await expect(editor).toHaveValue('SELECT 7;');
+});
+
 test('binding an unassigned draft gives it a database filename', async ({
   page,
 }) => {
@@ -91,12 +127,13 @@ test('binding an unassigned draft gives it a database filename', async ({
   await page.goto('/');
   await saved(page);
   const [unbound] = await index(page);
-  expect(unbound.file).toContain('unassigned_local_sqleditor_');
+  expect(unbound.fileName).toMatch(demoFile);
   await page.locator('.worksheet-binding select').selectOption('demo-sqlite');
   await expect(page.locator('.worksheet-binding select')).toHaveCount(0);
   await saved(page);
   const [bound] = await index(page);
-  expect(bound.file).toMatch(demoFile);
+  expect(bound.fileName).toMatch(demoFile);
+  expect(bound.file).not.toBe(unbound.file);
   await page.reload();
   await expect(page.locator('.code-input')).toHaveValue('SELECT 94;');
   await saved(page);
@@ -118,7 +155,7 @@ test('file drafts, conflict protection and closing all tab levels', async ({
   await saved(page);
   expect(puts).toEqual(['SELECT 345;']);
   const [first] = await index(page);
-  expect(first.file).toMatch(demoFile);
+  expect(first.fileName).toMatch(demoFile);
   expect(first).not.toHaveProperty('sql');
   const path = '/api/worksheet-files/' + first.file;
   expect((await (await page.request.get(path)).json()).sql).toBe('SELECT 345;');
@@ -151,6 +188,60 @@ test('file drafts, conflict protection and closing all tab levels', async ({
   await page.locator('.result-empty .button').click();
   await expect(editor).toBeVisible();
 });
+test('rename empty and saved SQL tabs without overwriting files', async ({
+  page,
+}) => {
+  const config = await (await page.request.get('/api/settings')).json();
+  const root = config.worksheetDirectory || config.defaultWorksheetDirectory;
+  const name = 'Rename ' + Date.now();
+  const response = await page.request.post('/api/projects', {
+    data: { name, connectionIds: ['demo-sqlite'] },
+  });
+  const project = await response.json();
+  try {
+    const editor = await open(page);
+    await page.getByRole('tab', { name, exact: true }).click();
+    const tab = page.locator('.query-tab.active [role=tab]');
+    const dialog = page.locator('.action-dialog');
+    const input = dialog.getByRole('textbox');
+    const enter = async (value) => {
+      await input.fill(value);
+      await input.press('Enter');
+    };
+    await expect(tab).toHaveText('sqleditor_2');
+    await editor.fill('   ');
+    await tab.dblclick();
+    await expect(input).toHaveValue('sqleditor_2');
+    await enter('../bad');
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await enter('Přehled.sql');
+    await expect(tab).toHaveText('Přehled');
+    await page.reload();
+    await expect(tab).toHaveText('Přehled');
+    expect(existsSync(join(root, name))).toBe(false);
+    await editor.fill('SELECT 110;');
+    await saved(page);
+    const file = (fileName) => demoPath(join(root, name), { fileName });
+    expect(await readFile(file('Přehled.sql'), 'utf8')).toBe('SELECT 110;');
+    await writeFile(file('existing.sql'), 'untouched');
+    await tab.dblclick();
+    await enter('existing');
+    await expect(dialog.getByRole('alert')).toContainText('už používá');
+    expect(await readFile(file('existing.sql'), 'utf8')).toBe('untouched');
+    await enter('Report');
+    await expect(tab).toHaveText('Report');
+    expect(existsSync(file('Přehled.sql'))).toBe(false);
+    await page.reload();
+    await expect(tab).toHaveText('Report');
+    await expect(editor).toHaveValue('SELECT 110;');
+    await editor.fill('SELECT 111;');
+    await saved(page);
+    expect(await readFile(file('Report.sql'), 'utf8')).toBe('SELECT 111;');
+  } finally {
+    await page.request.delete('/api/projects/' + project.id, { data: {} });
+  }
+});
+
 test('project worksheets use their project folder after reload', async ({
   page,
 }) => {
@@ -170,7 +261,7 @@ test('project worksheets use their project folder after reload', async ({
     await editor.fill('SELECT 921;');
     await saved(page);
     const doc = (await index(page)).find((d) => d.projectId === project.id);
-    const path = join(root, name, doc.file);
+    const path = demoPath(join(root, name), doc);
     expect(await readFile(path, 'utf8')).toBe('SELECT 921;');
     await page.route('**/api/connections', async (route) => {
       await startup.promise;
