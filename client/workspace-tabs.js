@@ -1,8 +1,8 @@
 import { adapterFor } from './adapters.js';
-import { confirmAction } from './dialog';
+import { confirmAction, requestText } from './dialog';
 import { computed, ref, watch, inject } from 'vue';
 import { cacheFile, useWorksheetFiles } from './worksheet-files';
-import { worksheetFolders } from '../shared/worksheet-name';
+import { validTitle, worksheetFolders } from '../shared/worksheet-name';
 import {
   bindWorksheet,
   connectionTarget,
@@ -401,6 +401,72 @@ export function useWorkspaceTabs({
     for (const doc of docs) if (typeof doc.sql === 'string') onClose?.(doc);
     removeTabs((doc) => docs.includes(doc) || doc === placeholder, level);
   }
+  const fileChange = ref(0);
+  async function manageFile(action, name, matches, request) {
+    const doc = worksheets.value.find((item) => matches(item.filePath));
+    const busy = () => doc?.execution || doc?.transactionActive;
+    if (busy()) return notify('projects.fileBusy');
+    if (doc) {
+      await flush(doc);
+      if (doc.saving || doc.saveFailed || !matches(doc.filePath))
+        return notify('workspace.saveFailed');
+    }
+    const info = await request({ action: 'inspect' });
+    if (!matches(info.filePath)) return notify('projects.filesUnavailable');
+    const apply = async (title) => {
+      if (busy() || doc?.saving) throw new Error();
+      const result = await request({
+        action,
+        title,
+        stamp: info.stamp,
+        revision: doc?.revision,
+      });
+      if (doc && result.deleted) {
+        onClose?.(doc);
+        removeTabs((item) => item === doc);
+      } else if (doc && result.fileName) {
+        doc.fileName = result.fileName;
+        doc.filePath = result.filePath;
+        doc.customName = true;
+      }
+      fileChange.value++;
+      return result;
+    };
+    if (action === 'delete') {
+      if (
+        await confirmAction(t('projects.fileDelete', { path: info.filePath }))
+      )
+        await apply();
+      return;
+    }
+    const dot = name.lastIndexOf('.');
+    const extension = dot > 0 ? name.slice(dot) : '';
+    const initial = extension ? name.slice(0, dot) : name;
+    await requestText(
+      t('projects.fileRename', { name }),
+      'workspace.rename',
+      async (value) => {
+        const input = value.trim();
+        const title =
+          extension && input.toLowerCase().endsWith(extension.toLowerCase())
+            ? input.slice(0, -extension.length)
+            : input;
+        if (title === initial) return '';
+        if (!validTitle(title)) return t('workspace.invalidTitle');
+        try {
+          await apply(title);
+          return '';
+        } catch (error) {
+          return t(
+            error.status === 409
+              ? 'workspace.nameTaken'
+              : 'workspace.renameFailed',
+          );
+        }
+      },
+      { initial, label: 'workspace.fileName' },
+    );
+  }
   function closeTab(item) {
     return closeMatching((doc) => doc === item, 'document');
   }
@@ -480,6 +546,8 @@ export function useWorkspaceTabs({
     selectConnection,
     newTab,
     openFile,
+    manageFile,
+    fileChange,
     openMonitor,
     openTests,
     openComparison,

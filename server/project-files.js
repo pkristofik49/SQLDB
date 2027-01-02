@@ -65,17 +65,15 @@ async function preview(file) {
   }
 }
 
-export async function projectFiles(
-  directory,
-  { path = '', read = false, editor = false },
-  openWorksheet,
-) {
+export async function projectFiles(directory, body, worksheets) {
+  const { path = '', read = false, editor = false, action } = body;
   try {
     const file = await resolveEntry(directory, path);
+    if (action) return worksheets.fileAction(file, body);
     if (editor === true) {
       if (!textTypes.has(extname(file).slice(1).toLowerCase()))
         throw hierarchyError('projects.filesUnsupported');
-      return openWorksheet(file);
+      return worksheets.openFile(file);
     }
     if (read === true) return await preview(file);
     const children = await readdir(file, { withFileTypes: true });

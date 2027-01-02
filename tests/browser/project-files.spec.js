@@ -4,6 +4,109 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+test('file menu opens, renames and confirms delete in File Explorer 2', async ({
+  page,
+}) => {
+  const config = await (await page.request.get('/api/settings')).json();
+  const root = mkdtempSync(join(tmpdir(), 'sqldb-menu-'));
+  const set = (value) =>
+    page.request.put('/api/settings/worksheetDirectory', { data: { value } });
+  try {
+    writeFileSync(join(root, 'first.sql'), 'select 1;');
+    writeFileSync(join(root, 'taken.sql'), 'select 2;');
+    expect((await set(root)).ok()).toBe(true);
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await page.locator('[data-item="locations"]').click();
+    const item = (name) => page.getByRole('treeitem', { name, exact: true });
+    const menu = page.getByRole('menu');
+    const actions = menu.getByRole('menuitem');
+    const dialog = page.locator('.action-dialog');
+    const tab = page.locator('.query-tab.active');
+    const open = (name) => item(name).click({ button: 'right' });
+    await open('first.sql');
+    await expect(actions).toHaveText(['Otevřít', 'Smazat', 'Přejmenovat']);
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await item('first.sql').press('Shift+F10');
+    await expect(actions.first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(tab).toHaveText('first');
+    await page.locator('.code-input').fill('select 99;');
+    await open('first.sql');
+    await actions.last().click();
+    const input = dialog.getByRole('textbox');
+    await expect(input).toHaveValue('first');
+    await input.fill('taken');
+    await input.press('Enter');
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await input.fill('report');
+    await input.press('Enter');
+    await expect(tab).toHaveText('report');
+    await expect(item('report.sql').locator('.live-dot')).toBeVisible();
+    await expect(item('first.sql')).toHaveCount(0);
+    const file = join(root, 'report.sql');
+    expect(await readFile(file, 'utf8')).toBe('select 99;');
+    await open('report.sql');
+    await actions.nth(1).click();
+    await expect(dialog).toContainText('report.sql');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    expect(await readFile(file, 'utf8')).toBe('select 99;');
+    await open('report.sql');
+    await actions.nth(1).click();
+    await dialog.locator('.primary').click();
+    await expect(item('report.sql')).toHaveCount(0);
+    await expect(
+      page.locator('.query-tab').filter({ hasText: 'report' }),
+    ).toHaveCount(0);
+    await expect(readFile(file)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await readFile(join(root, 'taken.sql'), 'utf8')).toBe('select 2;');
+  } finally {
+    await set(config.worksheetDirectory);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('English file menu manages a closed project file', async ({ page }) => {
+  const directory = mkdtempSync(join(tmpdir(), 'sqldb-closed-menu-'));
+  const name = 'Menu ' + Date.now();
+  let id;
+  try {
+    writeFileSync(join(directory, 'notes.txt'), 'notes');
+    const response = await page.request.post('/api/projects', {
+      data: { name, directory },
+    });
+    id = (await response.json()).id;
+    await page.goto('/');
+    await page.locator('.language-control select').selectOption('en');
+    await page.locator('[data-item="files"]').click();
+    const pane = page.locator('.project-files');
+    await pane.locator('select').selectOption(id);
+    const item = (name) => pane.getByRole('treeitem', { name, exact: true });
+    const menu = page.getByRole('menu');
+    const actions = menu.getByRole('menuitem');
+    const dialog = page.locator('.action-dialog');
+    await item('notes.txt').click({ button: 'right' });
+    await expect(actions).toHaveText(['Open', 'Delete', 'Rename']);
+    await menu.screenshot({ path: 'test-results/file-menu.png' });
+    await page.keyboard.press('ArrowUp');
+    await expect(actions.last()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await dialog.locator('input').fill('Review notes');
+    await dialog.locator('.primary').click();
+    await item('Review notes.txt').click({ button: 'right' });
+    await actions.nth(1).click();
+    await dialog.locator('.primary').click();
+    await expect(item('Review notes.txt')).toHaveCount(0);
+    await expect(page.locator('.query-tab')).toHaveCount(1);
+  } finally {
+    if (id) await page.request.delete('/api/projects/' + id, { data: {} });
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('File Explorer 2 browses the SQL folder without a project', async ({
   page,
 }) => {
@@ -159,7 +262,8 @@ test('browse project and Git roots, navigate and preview files', async ({
     await expect(item('server')).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(item('app.js')).toBeFocused();
-    await item('orders.sql').dblclick();
+    await item('orders.sql').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Otevřít' }).click();
     const editor = page.locator('.code-input');
     await expect(editor).toHaveValue('select 42;');
     await expect(page.locator('.query-tab.active')).toHaveText('orders');

@@ -174,15 +174,11 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
       !existsSync(root)
     )
       return res.json({ entries: [] });
-    res.json(
-      await projectFiles(root, req.body ?? {}, store.worksheets.openFile),
-    );
+    res.json(await projectFiles(root, req.body ?? {}, store.worksheets));
   });
   app.post('/api/projects/:id/files', async (req, res) => {
     const root = store.projectDirectory(req.params.id, req.body?.git === true);
-    res.json(
-      await projectFiles(root, req.body ?? {}, store.worksheets.openFile),
-    );
+    res.json(await projectFiles(root, req.body ?? {}, store.worksheets));
   });
   app.post('/api/projects/:id/open-directory', async (req, res) => {
     await openDirectory(

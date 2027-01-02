@@ -103,6 +103,30 @@
   padding: 9px 14px;
   border-top: 1px solid var(--line);
 }
+.file-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: 164px;
+  padding: 4px;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 6px 22px #0004;
+}
+.file-menu button {
+  justify-content: flex-start;
+  width: 100%;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 3px;
+  font-size: 0.8125rem;
+}
+.file-menu button:hover,
+.file-menu button:focus-visible {
+  background: color-mix(in srgb, var(--green) 15%, transparent);
+}
 .modal.file-preview {
   width: min(920px, 92vw);
 }

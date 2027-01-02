@@ -180,6 +180,12 @@ připojení. Ostatní podporované texty se otevřou jen pro čtení. Editor př
 UTF-8 do 4 milionů znaků. Připojení se předvolí, jen když složky databáze a účtu
 odpovídají právě jednomu připojení. Jinak ho vyberete v editoru.
 
+Pravým tlačítkem na souboru nebo zkratkou `Shift+F10` otevřete nabídku
+**Otevřít**, **Smazat** a **Přejmenovat**. Přejmenování zachová příponu i
+otevřenou záložku. Smazání po potvrzení trvale odstraní soubor z disku a zavře
+jeho záložku. Při spuštěném dotazu nebo otevřené transakci nejprve dokončete
+práci v editoru.
+
 Použijte HTTPS, HTTP nebo SSH, například `git@example.org:team/app.git`. Do
 adresy nevkládejte hesla ani tokeny. Klonování používá Git na počítači se
 serverem SQLDB. Pro soukromé repozitáře předem nastavte přístup ve správci

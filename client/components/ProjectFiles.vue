@@ -12,6 +12,8 @@ const props = defineProps({
   projects: { type: Array, default: () => [] },
   locations: Array,
   paths: Array,
+  manageFile: Function,
+  fileChange: Number,
 });
 const pane = computed(() => (props.locations ? 'locations' : 'files'));
 const title = computed(() =>
@@ -85,16 +87,15 @@ function entry(parent, item, directory) {
     parentId: parent.id,
   };
 }
+function endpoint(node) {
+  return node.location
+    ? '/locations/' + node.location + '/files'
+    : '/projects/' + project.value.id + '/files';
+}
 function request(node, read = false, editor = false) {
-  if (node.location)
-    return api('/locations/' + node.location + '/files', {
-      method: 'POST',
-      body: { path: node.path, read, editor },
-    });
-  const body = { git: node.git, path: node.path, read, editor };
-  return api('/projects/' + project.value.id + '/files', {
+  return api(endpoint(node), {
     method: 'POST',
-    body,
+    body: { git: node.git, path: node.path, read, editor },
   });
 }
 async function expand(node, reload = false) {
@@ -174,7 +175,10 @@ async function refresh() {
     active.value = roots.value[0]?.id ?? '';
 }
 watch(
-  () => props.paths?.filter(Boolean).sort().join('\n'),
+  [
+    () => props.paths?.filter(Boolean).sort().join('\n'),
+    () => props.fileChange,
+  ],
   () => {
     if (roots.value.some((node) => node.open)) refresh();
   },
@@ -229,6 +233,65 @@ function key(event, node, index) {
   }
   event.preventDefault();
   event.stopPropagation();
+}
+const menu = ref(null);
+const context = ref(null);
+const actions = [
+  ['open', 'projects.fileOpenAction', 'FileCode2'],
+  ['delete', 'common.delete', 'Trash2'],
+  ['rename', 'workspace.rename', 'Pencil'],
+];
+function showMenu(event, node) {
+  if (node.folder) return;
+  event.preventDefault();
+  active.value = node.id;
+  context.value = node;
+  const popup = menu.value;
+  const rect = event.currentTarget.getBoundingClientRect();
+  const x = event.clientX || rect.left + 20;
+  const y = event.clientY || rect.bottom;
+  popup.showPopover();
+  const left = Math.min(x, window.innerWidth - popup.offsetWidth - 6);
+  const top = Math.min(y, window.innerHeight - popup.offsetHeight - 6);
+  popup.style.left = Math.max(6, left) + 'px';
+  popup.style.top = Math.max(6, top) + 'px';
+  popup.querySelector('button').focus({ preventScroll: true });
+}
+function menuKey(event) {
+  const buttons = [...menu.value.querySelectorAll('button')];
+  const index = buttons.indexOf(event.target);
+  const count = buttons.length;
+  const next = {
+    ArrowDown: (index + 1) % count,
+    ArrowUp: (index + count - 1) % count,
+    Home: 0,
+    End: count - 1,
+  }[event.key];
+  if (next !== undefined) {
+    event.preventDefault();
+    buttons[next].focus();
+  } else if (event.key === 'Escape' || event.key === 'Tab') {
+    menu.value.hidePopover();
+    focus(context.value);
+  }
+}
+async function choose(action) {
+  menu.value.hidePopover();
+  const node = context.value;
+  if (action === 'open') return openFile(node);
+  const url = endpoint(node);
+  const matches = (path) =>
+    path && [node.pathKey, node.resolvedKey].includes(pathKey(path));
+  const send = (data) =>
+    api(url, {
+      method: 'POST',
+      body: { git: node.git, path: node.path, ...data },
+    });
+  try {
+    await props.manageFile(action, node.name, matches, send);
+  } catch {
+    emit('notify', 'projects.fileActionFailed');
+  }
 }
 async function openFile(node) {
   if (node.folder || node.loading) return;
@@ -365,6 +428,8 @@ const icons = {
             @keydown="key($event, node, index)"
             @click="select(node)"
             @dblclick="openFile(node)"
+            @contextmenu="showMenu($event, node)"
+            @keydown.shift.f10="showMenu($event, node)"
           >
             <Icon
               v-if="node.folder"
@@ -420,6 +485,29 @@ const icons = {
     >
       {{ t(locations ? 'projects.filesUnavailable' : 'projects.filesSetup') }}
     </p>
+    <div
+      ref="menu"
+      popover="auto"
+      role="menu"
+      class="file-menu"
+      :aria-label="context?.name"
+      @keydown.stop="menuKey"
+    >
+      <button
+        v-for="[action, label, icon] in actions"
+        :key="action"
+        role="menuitem"
+        tabindex="-1"
+        :class="{ 'danger-hover': action === 'delete' }"
+        @click="choose(action)"
+      >
+        <Icon
+          :name="icon"
+          :size="15"
+        />
+        {{ t(label) }}
+      </button>
+    </div>
     <dialog
       ref="dialog"
       class="modal file-preview"

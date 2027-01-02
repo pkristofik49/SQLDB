@@ -111,6 +111,7 @@ export function worksheetFiles(db, defaultFolder, getSettings, getProfile) {
     SELECT file FROM worksheet_locations
     WHERE folder = ? AND COALESCE(filename, file) = ?
   `);
+  const forget = db.prepare('DELETE FROM worksheet_locations WHERE file = ?');
   const bind = db.prepare(`
     INSERT INTO worksheet_locations(file, folder, project_id, filename)
     VALUES (?, ?, ?, ?)
@@ -275,6 +276,35 @@ export function worksheetFiles(db, defaultFolder, getSettings, getProfile) {
     if (!source) return { fileName };
     const previous = readTarget(source);
     if (!previous || previous.revision !== body.revision) invalid(412);
+    return moveFile(source, target, file, binding);
+  }
+  function fileAction(source, body) {
+    const stat = lstatSync(source, { bigint: true });
+    if (!stat.isFile()) invalid();
+    const folder = dirname(source);
+    const name = basename(source);
+    const file = byPath.get(folder, name)?.file;
+    const stamp = revision(
+      [source, stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(
+        '\0',
+      ),
+    );
+    if (body.action === 'inspect') return { file, stamp, filePath: source };
+    if (body.stamp !== stamp) invalid(412);
+    if (body.revision && readTarget(source)?.revision !== body.revision)
+      invalid(412);
+    if (body.action === 'delete') {
+      unlinkSync(source);
+      if (file) forget.run(file);
+      return { deleted: true };
+    }
+    if (body.action !== 'rename' || !validTitle(body.title)) invalid();
+    const target = join(folder, body.title + extname(name));
+    return moveFile(source, target, file, file && location.get(file));
+  }
+  function moveFile(source, target, file, binding) {
+    const folder = dirname(source);
+    const fileName = basename(target);
     if (source !== target) {
       // Create without replacing a file that appeared after the check.
       try {
@@ -285,7 +315,7 @@ export function worksheetFiles(db, defaultFolder, getSettings, getProfile) {
       }
       try {
         db.exec('SAVEPOINT rename_worksheet');
-        bind.run(file, folder, binding?.project_id ?? null, fileName);
+        if (file) bind.run(file, folder, binding?.project_id ?? null, fileName);
         unlinkSync(source);
       } catch (error) {
         db.exec('ROLLBACK TO rename_worksheet; RELEASE rename_worksheet');
@@ -341,6 +371,7 @@ export function worksheetFiles(db, defaultFolder, getSettings, getProfile) {
     rename,
     suggest,
     openFile,
+    fileAction,
     defaultDirectory: () => destination(null, null, false),
   };
 }

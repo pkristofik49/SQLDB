@@ -171,6 +171,34 @@ test('same-second worksheets never share a file', async () => {
     assert.equal((await save(bad, 'bad')).status, 400);
 });
 
+test('file menu acts only on the confirmed file inside a project', async () => {
+  const root = mkdtempSync(join(directory, 'file-menu-'));
+  const project = store.saveProject({ name: 'File menu', directory: root });
+  const api = '/projects/' + project.id + '/files';
+  const inspect = (path) => request(api, 'POST', { action: 'inspect', path });
+  const file = join(root, 'test.txt');
+  writeFileSync(file, 'original');
+  try {
+    assert.equal((await inspect('')).status, 400);
+    assert.equal((await inspect('../test.txt')).status, 400);
+    const path = 'test.txt';
+    const { stamp } = (await inspect(path)).data;
+    const change = (title) =>
+      request(api, 'POST', { action: 'rename', title, path, stamp });
+    assert.equal((await change('../outside')).status, 400);
+    writeFileSync(file, 'changed elsewhere');
+    const remove = (stamp) =>
+      request(api, 'POST', { action: 'delete', path, stamp });
+    assert.equal((await remove(stamp)).status, 412);
+    assert.equal((await change('other')).status, 412);
+    assert.equal(readFileSync(file, 'utf8'), 'changed elsewhere');
+    assert.equal((await remove((await inspect(path)).data.stamp)).status, 200);
+    assert.equal(existsSync(file), false);
+  } finally {
+    await request('/projects/' + project.id, 'DELETE', {});
+  }
+});
+
 test('explorer edits SQL scripts and protects other text', async () => {
   const root = mkdtempSync(join(directory, 'scripts-'));
   const open = (path) =>

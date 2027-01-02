@@ -273,6 +273,8 @@ const {
   selectConnection,
   newTab,
   openFile,
+  manageFile,
+  fileChange,
   openMonitor,
   openTests,
   openComparison,
@@ -2095,6 +2097,8 @@ onBeforeUnmount(() => {
             v-model="fileProject"
             v-model:collapsed="filesCollapsed"
             :paths="tabs.map((doc) => doc.filePath)"
+            :manage-file="manageFile"
+            :file-change="fileChange"
             @open-file="openExplorerFile"
             @notify="notify"
             :style="paneStyle"
@@ -2104,6 +2108,8 @@ onBeforeUnmount(() => {
         <template #locations="{ paneStyle }">
           <ProjectFiles
             v-model:collapsed="locationsCollapsed"
+            :manage-file="manageFile"
+            :file-change="fileChange"
             @open-file="openExplorerFile"
             @notify="notify"
             :style="paneStyle"
