@@ -165,9 +165,21 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   app.post('/api/projects/directories/create', async (req, res) =>
     res.status(201).json(await createDirectory(req.body?.path, req.body?.name)),
   );
-  app.post('/api/locations/sqldb/files', async (req, res) => {
-    const root = store.worksheets.defaultDirectory();
+  app.get('/api/locations', (req, res) => res.json(store.fileLocations.list()));
+  app.post('/api/locations', (req, res) =>
+    res.status(201).json(store.fileLocations.add(req.body)),
+  );
+  app.delete('/api/locations/:id', (req, res) => {
+    store.fileLocations.remove(req.params.id);
+    res.json({ ok: true });
+  });
+  app.post('/api/locations/:id/files', async (req, res) => {
+    const builtIn = req.params.id === 'sqldb';
+    const root = builtIn
+      ? store.worksheets.defaultDirectory()
+      : store.fileLocations.directory(req.params.id);
     if (
+      builtIn &&
       !req.body?.path &&
       !req.body?.read &&
       !req.body?.editor &&

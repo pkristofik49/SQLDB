@@ -28,7 +28,9 @@ const errorEntries = Object.keys(cs)
 // Database errors stay verbatim.
 const exactMessages = new Map(
   Object.keys(cs)
-    .filter((key) => /^(projects|categories|locations)\./.test(key))
+    .filter((key) =>
+      /^(projects|categories|locations|fileLocations)\./.test(key),
+    )
     .flatMap((key) => [cs[key], en[key]].map((text) => [text, key])),
 );
 export function translateMessage(locale, message) {

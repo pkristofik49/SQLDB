@@ -2,6 +2,8 @@
 import { ref, reactive, computed, watch, nextTick } from 'vue';
 import { t, locale, messageText } from '../preferences';
 import { api } from '../api';
+import { confirmAction } from '../dialog';
+import FileLocationDialog from './FileLocationDialog.vue';
 import { isSqlFile } from '../../shared/worksheet-name';
 import Icon from './AppIcon.vue';
 import PaneToggle from './PaneToggle.vue';
@@ -31,7 +33,11 @@ const project = computed(
     available.value[0],
 );
 const tree = ref(null);
-const roots = ref([]);
+const defaults = ref([]);
+const manual = ref([]);
+const roots = computed(() => [...defaults.value, ...manual.value]);
+const adding = ref(false);
+const loadingLocations = ref(false);
 const active = ref('');
 const dialog = ref(null);
 const preview = ref(null);
@@ -126,26 +132,63 @@ async function expand(node, reload = false) {
     node.loading = false;
   }
 }
+function locationRoot({ id, name, path }) {
+  return { ...root(path, false), id, name, location: id };
+}
+async function loadLocations() {
+  loadingLocations.value = true;
+  try {
+    const list = await api('/locations');
+    manual.value = list.map((item) => ({
+      ...locationRoot(item),
+      manual: true,
+    }));
+    if (!active.value) active.value = roots.value[0]?.id ?? '';
+    for (const node of manual.value) expand(node);
+  } catch {
+    emit('notify', 'fileLocations.loadFailed');
+  } finally {
+    loadingLocations.value = false;
+  }
+}
+if (props.locations) loadLocations();
+
+function added(location) {
+  adding.value = false;
+  collapsed.value = false;
+  manual.value.push({ ...locationRoot(location), manual: true });
+  const node = manual.value.at(-1);
+  expand(node);
+  focus(node);
+}
+async function removeLocation(node) {
+  if (!node.manual) return;
+  const message = t('fileLocations.confirm', { name: node.name });
+  if (!(await confirmAction(message, 'fileLocations.remove'))) return;
+  try {
+    await api('/locations/' + node.id, { method: 'DELETE' });
+    manual.value = manual.value.filter((item) => item.id !== node.id);
+    focus(roots.value[0]);
+  } catch (error) {
+    if (error.status === 404) await loadLocations();
+    else emit('notify', 'projects.fileActionFailed');
+  }
+}
 function loadRoots() {
   const current = project.value;
-  roots.value = [];
+  defaults.value = [];
   active.value = '';
   if (props.locations) {
-    roots.value = props.locations.map(({ id, name, path }) => ({
-      ...root(path, false),
-      id,
-      name,
-      location: id,
-    }));
+    defaults.value = props.locations.map(locationRoot);
   } else if (current) {
     const { directory, gitDirectory } = current;
-    if (gitDirectory) roots.value.push(root(gitDirectory, true));
+    if (gitDirectory) defaults.value.push(root(gitDirectory, true));
     if (directory && directory !== gitDirectory)
-      roots.value.push(root(directory, false));
+      defaults.value.push(root(directory, false));
   }
   if (!roots.value.length) return;
   active.value = roots.value[0].id;
-  for (const item of roots.value) expand(item);
+  for (const item of defaults.value) expand(item);
 }
 watch(
   [
@@ -169,7 +212,10 @@ const rows = computed(() => {
 });
 async function refresh() {
   const folders = rows.value.filter((node) => node.open);
-  if (!folders.length) return loadRoots();
+  if (!folders.length) {
+    for (const item of roots.value) expand(item, true);
+    return;
+  }
   await Promise.all(folders.map((node) => expand(node, true)));
   if (!rows.value.some((node) => node.id === active.value))
     active.value = roots.value[0]?.id ?? '';
@@ -361,6 +407,19 @@ const icons = {
     >
       <span>{{ title }}</span>
       <button
+        v-if="locations"
+        class="icon-button"
+        :title="t('fileLocations.add')"
+        :aria-label="t('fileLocations.add')"
+        :disabled="loadingLocations"
+        @click="adding = true"
+      >
+        <Icon
+          name="Plus"
+          :size="15"
+        />
+      </button>
+      <button
         v-for="action in [
           ['projects.filesRefresh', 'RefreshCw', refresh],
           ['projects.filesCollapse', 'ChevronsDownUp', collapse],
@@ -413,54 +472,68 @@ const icons = {
           v-for="(node, index) in rows"
           :key="node.id"
         >
-          <button
-            role="treeitem"
-            :aria-level="node.level"
-            :aria-expanded="node.folder ? !!node.open : undefined"
-            :aria-selected="node.id === active"
-            :aria-description="
-              isOpen(node) ? t('projects.fileOpen') : undefined
-            "
-            :tabindex="node.id === active ? 0 : -1"
-            :style="{ '--depth': node.level - 1 }"
-            :title="node.full || node.path"
-            :class="{ root: node.level === 1 }"
-            @keydown="key($event, node, index)"
-            @click="select(node)"
-            @dblclick="openFile(node)"
-            @contextmenu="showMenu($event, node)"
-            @keydown.shift.f10="showMenu($event, node)"
-          >
-            <Icon
-              v-if="node.folder"
-              :name="node.open ? 'ChevronDown' : 'ChevronRight'"
-              :size="14"
-            />
-            <Icon
-              v-else
-              :name="icons[kind(node.name)]"
-              :class="kind(node.name)"
-              :size="14"
-            />
-            <span>{{ node.name }}</span>
-            <Icon
-              v-if="node.git && node.level === 1"
-              name="GitBranch"
-              :size="13"
-            />
-            <Icon
-              v-if="node.loading"
-              class="spinning"
-              name="LoaderCircle"
-              :size="13"
-            />
-            <i
-              v-if="isOpen(node)"
-              class="live-dot"
-              aria-hidden="true"
-              :title="t('projects.fileOpen')"
-            ></i>
-          </button>
+          <div :class="{ 'manual-location': node.manual }">
+            <button
+              role="treeitem"
+              :aria-level="node.level"
+              :aria-expanded="node.folder ? !!node.open : undefined"
+              :aria-selected="node.id === active"
+              :aria-description="
+                isOpen(node) ? t('projects.fileOpen') : undefined
+              "
+              :tabindex="node.id === active ? 0 : -1"
+              :style="{ '--depth': node.level - 1 }"
+              :title="node.full || node.path"
+              :class="{ root: node.level === 1 }"
+              @keydown="key($event, node, index)"
+              @click="select(node)"
+              @dblclick="openFile(node)"
+              @contextmenu="showMenu($event, node)"
+              @keydown.shift.f10="showMenu($event, node)"
+            >
+              <Icon
+                v-if="node.folder"
+                :name="node.open ? 'ChevronDown' : 'ChevronRight'"
+                :size="14"
+              />
+              <Icon
+                v-else
+                :name="icons[kind(node.name)]"
+                :class="kind(node.name)"
+                :size="14"
+              />
+              <span>{{ node.name }}</span>
+              <Icon
+                v-if="node.git && node.level === 1"
+                name="GitBranch"
+                :size="13"
+              />
+              <Icon
+                v-if="node.loading"
+                class="spinning"
+                name="LoaderCircle"
+                :size="13"
+              />
+              <i
+                v-if="isOpen(node)"
+                class="live-dot"
+                aria-hidden="true"
+                :title="t('projects.fileOpen')"
+              ></i>
+            </button>
+            <button
+              v-if="node.manual"
+              class="icon-button danger-hover"
+              :title="t('fileLocations.removeLabel', { name: node.name })"
+              :aria-label="t('fileLocations.removeLabel', { name: node.name })"
+              @click="removeLocation(node)"
+            >
+              <Icon
+                name="Trash2"
+                :size="14"
+              />
+            </button>
+          </div>
           <div
             v-if="node.open && !node.loading && !node.children?.length"
             class="file-note"
@@ -485,6 +558,13 @@ const icons = {
     >
       {{ t(locations ? 'projects.filesUnavailable' : 'projects.filesSetup') }}
     </p>
+    <Teleport to="body">
+      <FileLocationDialog
+        v-if="adding"
+        @added="added"
+        @close="adding = false"
+      />
+    </Teleport>
     <div
       ref="menu"
       popover="auto"

@@ -10,6 +10,7 @@ import { adapterFor } from './adapters.js';
 import { createDatabaseGroups } from './database-groups.js';
 import { createDatabaseLists } from './database-lists.js';
 import { createProjects } from './projects.js';
+import { createFileLocations } from './file-locations.js';
 import { createSettings } from './settings.js';
 import { startupDefaults } from '../shared/settings-defaults.js';
 import { worksheetFiles } from './worksheet-files.js';
@@ -105,6 +106,7 @@ export function createStore(directory = dataDir) {
     saveLocation: lists.locations.save,
     removeLocation: lists.locations.remove,
     ...createProjects(db, connectionKey),
+    fileLocations: createFileLocations(db),
     ...settings,
     parameterInfo(port) {
       return {

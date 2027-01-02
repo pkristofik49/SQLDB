@@ -172,6 +172,12 @@ vybraného projektu). Složky jsou ve stromu před soubory. Šipka vpravo rozbal
 složku nebo přejde na první položku, šipka vlevo ji sbalí nebo přejde na
 nadřazenou složku. Tlačítko Obnovit soubory načte změny na disku.
 
+Tlačítkem **+** v záhlaví přidáte další místní složku. Zadejte jedinečný název
+(bez rozlišení velikosti písmen) a vyberte složku. Umístění se uchová i po
+restartu. Koš vpravo u ručně přidaného umístění po potvrzení odebere jen odkaz z
+průzkumníku. Složka i soubory zůstanou na disku. Vestavěné umístění **SQLDB**
+odebrat nelze.
+
 V obou průzkumnících **dvojklik** otevře soubor v SQL editoru bez spuštění.
 Tečka u názvu označuje soubor otevřený v SQL editoru, i když je aktivní jiná
 záložka. Dvojklik na otevřený soubor aktivuje jeho záložku a zachová rozepsané

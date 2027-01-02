@@ -4,6 +4,58 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+test('add and remove a folder in File Explorer 2', async ({ page }) => {
+  const path = mkdtempSync(join(tmpdir(), 'sqldb-location-'));
+  const name = 'Skripty ' + Date.now();
+  const file = join(path, 'manual.sql');
+  const pane = page.getByRole('region', { name: 'File Explorer 2' });
+  const button = page.locator('[data-item="locations"]');
+  const add = 'Přidat umístění';
+  const dialog = page.getByRole('dialog', { name: add });
+  const remove = pane.getByRole('button', { name: 'Odebrat umístění ' + name });
+  try {
+    writeFileSync(file, 'select 42;');
+    await page.goto('/');
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    await button.click();
+    await expect(pane.getByRole('treeitem', { name: 'SQLDB' })).toBeVisible();
+    const tree = pane.getByRole('tree');
+    await expect(tree.locator('.lucide-trash-2')).toHaveCount(0);
+    await pane.getByRole('button', { name: add }).click();
+    const label = dialog.getByLabel('Název umístění');
+    await label.fill('sqldb');
+    await dialog.getByLabel('Úplná cesta ke složce').fill(path);
+    await dialog.getByRole('button', { name: 'Vybrat složku' }).click();
+    const picker = page.locator('.directory-picker');
+    await picker.getByRole('button', { name: 'Vybrat tuto složku' }).click();
+    await dialog.getByRole('button', { name: add }).click();
+    await expect(dialog.getByRole('alert')).toContainText('již existuje');
+    await label.fill(name);
+    await dialog.getByRole('button', { name: add }).click();
+    const script = pane.getByRole('treeitem', { name: 'manual.sql' });
+    await expect(script).toBeVisible();
+    await expect(remove).toBeVisible();
+    await pane.screenshot({ path: 'test-results/manual-locations.png' });
+    await page.reload();
+    await expect(page.getByText('Dotaz dokončen')).toBeVisible();
+    if (!(await pane.isVisible())) await button.click();
+    await expect(script).toBeVisible();
+    await remove.click();
+    await page.keyboard.press('Escape');
+    await expect(script).toBeVisible();
+    await remove.click();
+    await page.locator('.action-dialog .primary').click();
+    await expect(remove).toHaveCount(0);
+    await expect(script).toHaveCount(0);
+    expect(await readFile(file, 'utf8')).toBe('select 42;');
+  } finally {
+    const list = await (await page.request.get('/api/locations')).json();
+    const item = list.find((entry) => entry.name === name);
+    if (item) await page.request.delete('/api/locations/' + item.id);
+    rmSync(path, { recursive: true, force: true });
+  }
+});
+
 test('file menu opens, renames and confirms delete in File Explorer 2', async ({
   page,
 }) => {

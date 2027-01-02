@@ -1,5 +1,6 @@
 import { settingsDefaults, listDefaults } from '../shared/settings-defaults.js';
 import { builtins, palettes } from '../shared/themes.js';
+import { translate } from '../shared/i18n.js';
 
 const params = new URL(document.baseURI).searchParams;
 const scene = params.get('preview');
@@ -40,6 +41,7 @@ profiles.push({
   proxySchema: 'REPORTS',
   name: 'sales[REPORTS]',
 });
+const fileLocations = [];
 const projects = [
   {
     id: 'p',
@@ -292,7 +294,21 @@ function answer(path, params, method, body, empty) {
       };
     if (method === 'DELETE') return update(profiles, id, method);
   }
-  if (area === 'projects') {
+  if (area === 'locations' && action !== 'files') {
+    if (method === 'GET') return fileLocations;
+    if (method === 'POST') {
+      const key = body.name.trim().normalize().toLowerCase();
+      if (
+        key === 'sqldb' ||
+        fileLocations.some(
+          (item) => item.name.normalize().toLowerCase() === key,
+        )
+      )
+        throw Error(translate('cs', 'fileLocations.duplicate'));
+    }
+    return update(fileLocations, id, method, body);
+  }
+  if (area === 'projects' || area === 'locations') {
     if (id === 'directories' || id === 'directory') {
       const directory = body.path || '/demo';
       if (body.action === 'create')

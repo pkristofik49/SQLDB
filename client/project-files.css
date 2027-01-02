@@ -67,6 +67,21 @@
 .file-tree .live-dot {
   margin-left: auto;
 }
+.manual-location {
+  position: relative;
+}
+.manual-location [role='treeitem'] {
+  padding-right: 32px;
+}
+.manual-location .icon-button {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+}
 .file-tree .root {
   font-weight: 600;
   background-color: color-mix(in srgb, currentColor 5%, transparent);

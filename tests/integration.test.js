@@ -53,6 +53,40 @@ after(async () => {
   });
 });
 
+test('manual file locations persist and protect built-in roots', async () => {
+  const path = mkdtempSync(join(directory, 'files-'));
+  const file = join(path, 'sample.sql');
+  writeFileSync(file, 'select 1');
+  const url = '/locations';
+  const add = (name, folder = path) =>
+    request(url, 'POST', { name, path: folder, id: 'sqldb' });
+  assert.equal((await add('   ')).status, 400);
+  assert.equal((await add(' SqLdB ')).status, 409);
+  assert.equal((await add('Local', file)).status, 400);
+  const { data, status } = await add(' Účty ');
+  assert.equal(status, 201);
+  assert.notEqual(data.id, 'sqldb');
+  assert.equal(data.name, 'Účty');
+  assert.equal((await add('ÚČTY'.normalize('NFD'))).status, 409);
+  const reopened = createStore(directory);
+  try {
+    assert.deepEqual(
+      reopened.fileLocations.list().map((r) => ({ ...r })),
+      [data],
+    );
+  } finally {
+    reopened.close();
+  }
+  const route = url + '/' + data.id;
+  const files = () => request(route + '/files', 'POST', {});
+  assert.equal((await files()).data.entries[0].name, 'sample.sql');
+  assert.equal((await request(url + '/sqldb', 'DELETE')).status, 404);
+  assert.equal((await request(route, 'DELETE')).status, 200);
+  assert.equal((await files()).status, 404);
+  assert.deepEqual((await request(url)).data, []);
+  assert.equal(readFileSync(file, 'utf8'), 'select 1');
+});
+
 test('connection tests use existing SQLite files without saving', async () => {
   const path = '/connections/test';
   const before = store.list();
