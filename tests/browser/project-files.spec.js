@@ -9,12 +9,13 @@ test('File Explorer 2 browses the SQL folder without a project', async ({
 }) => {
   const config = await (await page.request.get('/api/settings')).json();
   const root = mkdtempSync(join(tmpdir(), 'sqldb-location-'));
+  const longName = 'a-long-file-name-that-exceeds-the-sidebar-width.txt';
   const set = (value) =>
     page.request.put('/api/settings/worksheetDirectory', { data: { value } });
   try {
     mkdirSync(join(root, 'scripts'));
     writeFileSync(join(root, 'scripts', 'example.sql'), 'select 42;');
-    writeFileSync(join(root, 'a.txt'), 'notes');
+    writeFileSync(join(root, longName), 'notes');
     writeFileSync(join(root, 'example.sql'), 'select 0;');
     expect((await set(root)).ok()).toBe(true);
     await page.goto('/');
@@ -55,15 +56,25 @@ test('File Explorer 2 browses the SQL folder without a project', async ({
     await expect(page.locator('.worksheet-binding select')).toHaveCount(0);
     await editor.fill('select 124;');
     await expect.poll(() => readFile(file, 'utf8')).toBe('select 124;');
-    await item('a.txt').dblclick();
+    await item(longName).dblclick();
     await expect(editor).toHaveValue('notes');
     await expect(editor).not.toBeEditable();
     await expect(script.locator('.live-dot')).toBeVisible();
-    await expect(item('a.txt').locator('.live-dot')).toBeVisible();
+    await expect(item(longName).locator('.live-dot')).toBeVisible();
     await script.dblclick();
     await expect(editor).toHaveValue('select 124;');
     await expect(page.locator('.worksheet-binding')).toContainText('Demo');
     await pane.locator('.pane-maximize').click();
+    const tree = pane.locator('.file-tree');
+    const right = await tree.evaluate(
+      (el) => el.getBoundingClientRect().left + el.clientWidth,
+    );
+    for (const row of [script, item(longName)]) {
+      const dot = await row.locator('.live-dot').boundingBox();
+      const label = await row.locator('span').boundingBox();
+      expect(dot.x).toBeGreaterThan(label.x + label.width);
+      expect(right - dot.x - dot.width).toBeCloseTo(10, 0);
+    }
     await pane.screenshot({ path: 'test-results/locations.png' });
     await pane.getByTitle('Sbalit všechny složky souborů').click();
     await expect(item('scripts')).toHaveCount(0);
@@ -71,13 +82,13 @@ test('File Explorer 2 browses the SQL folder without a project', async ({
     await expect(page.locator('.query-tab.active')).toHaveText('example');
     await expect(editor).toHaveValue('select 124;');
     await expect(page.locator('.worksheet-binding')).toContainText('Demo');
-    await expect(item('a.txt').locator('.live-dot')).toBeVisible();
+    await expect(item(longName).locator('.live-dot')).toBeVisible();
     await item('scripts').click();
     await expect(script.locator('.live-dot')).toBeVisible();
     await page.locator('.query-tab.active .tab-close').click();
     await page.locator('.action-dialog .primary').click();
     await expect(script.locator('.live-dot')).toHaveCount(0);
-    await expect(item('a.txt').locator('.live-dot')).toBeVisible();
+    await expect(item(longName).locator('.live-dot')).toBeVisible();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
   } finally {
     await set(config.worksheetDirectory);

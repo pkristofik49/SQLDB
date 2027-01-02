@@ -34,12 +34,13 @@
 }
 .file-tree [role='treeitem'],
 .file-note {
-  padding: 0 10px 0 calc(10px + var(--depth) * 15px);
+  --indent: min(calc(var(--depth) * 15px), 55%);
+  padding: 0 10px 0 calc(10px + var(--indent));
   display: flex;
   gap: 5px;
   align-items: center;
   width: 100%;
-  min-width: max-content;
+  min-width: 0;
   min-height: 24px;
   font-size: inherit;
   text-align: left;
@@ -53,7 +54,18 @@
   );
   background-repeat: no-repeat;
   background-position: 16px 0;
-  background-size: calc(var(--depth) * 15px) 100%;
+  background-size: var(--indent) 100%;
+}
+.file-tree [role='treeitem'] > span,
+.file-note > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-tree svg {
+  flex-shrink: 0;
+}
+.file-tree .live-dot {
+  margin-left: auto;
 }
 .file-tree .root {
   font-weight: 600;

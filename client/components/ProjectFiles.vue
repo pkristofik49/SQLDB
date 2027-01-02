@@ -377,12 +377,6 @@ const icons = {
               :class="kind(node.name)"
               :size="14"
             />
-            <i
-              v-if="isOpen(node)"
-              class="live-dot"
-              aria-hidden="true"
-              :title="t('projects.fileOpen')"
-            ></i>
             <span>{{ node.name }}</span>
             <Icon
               v-if="node.git && node.level === 1"
@@ -395,6 +389,12 @@ const icons = {
               name="LoaderCircle"
               :size="13"
             />
+            <i
+              v-if="isOpen(node)"
+              class="live-dot"
+              aria-hidden="true"
+              :title="t('projects.fileOpen')"
+            ></i>
           </button>
           <div
             v-if="node.open && !node.loading && !node.children?.length"
