@@ -48,7 +48,7 @@ export function validTitle(name) {
 export function worksheetTitle(doc) {
   if (doc.fileName) return doc.fileName.slice(0, -4);
   if (doc.file?.endsWith('.sql')) return doc.file.slice(0, -4);
-  return 'sqleditor_' + doc.id;
+  return 'sqleditor_1';
 }
 
 export function validWorksheetName(file) {

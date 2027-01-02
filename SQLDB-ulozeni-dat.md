@@ -32,8 +32,9 @@ pro SQL okna**. Volba **Obnovit výchozí** vrátí ukládání do podsložky
 Pod uvedenou základní složkou vzniká při prvním neprázdném zápisu cesta
 `databáze/uživatel/sqleditor_číslo.sql`. Pro Oracle proxy je uživatelská složka
 `uživatel[schéma]`. Mezery v názvech složek se nahrazují podtržítky. Nepřiřazené
-okno ukládá soubor přímo do kořene výchozí složky. Číslo vychází z pořadí okna.
-Při kolizi SQLDB vybere další volné číslo.
+okno ukládá soubor přímo do kořene výchozí složky. V každé složce se samostatně
+vybírá nejnižší volné číslo od 1. V úvahu se berou také ostatní otevřená
+neuložená okna stejného připojení a projektu.
 
 Dvojklikem na záložku přejmenujete okno a existující soubor. Příponu `.sql`
 SQLDB doplní samo. Název zvolený před prvním zápisem se uchová v prohlížeči.

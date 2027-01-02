@@ -68,7 +68,7 @@ export function useWorksheetFiles(worksheets, active, notify) {
       revision: doc.revision,
       title: worksheetTitle(doc),
       custom: doc.customName,
-      reserved: doc.revision ? undefined : siblings(doc).map(worksheetTitle),
+      reserved: doc.revision ? undefined : reservedNames(doc),
     };
   }
   function siblings(doc) {
@@ -78,6 +78,33 @@ export function useWorksheetFiles(worksheets, active, notify) {
         other.projectId === doc.projectId &&
         other.connectionId === doc.connectionId,
     );
+  }
+  function reservedNames(doc) {
+    return siblings(doc)
+      .filter((other) => !other.revision && other.fileName)
+      .map((other) => worksheetTitle(other).toLowerCase());
+  }
+  async function suggestName(doc) {
+    if (doc.customName || doc.revision) return;
+    const reserved = reservedNames(doc);
+    let number = 1;
+    while (reserved.includes('sqleditor_' + number)) number++;
+    doc.fileName = 'sqleditor_' + number + '.sql';
+    if (doc.sql.trim() || demoMode) return;
+    const { file, connectionId, projectId } = doc;
+    try {
+      const { names } = await api('/worksheet-files/suggest', {
+        method: 'POST',
+        body: { connectionId, projectId },
+      });
+      if (doc.file !== file || doc.customName || doc.revision || doc.saving)
+        return;
+      const taken = reservedNames(doc);
+      const name = names.find((item) => !taken.includes(item.slice(0, -4)));
+      if (name) doc.fileName = name;
+    } catch {
+      // Offline drafts keep the local suggestion until the first write.
+    }
   }
   function duplicate(doc, name) {
     return siblings(doc).some(
@@ -135,6 +162,7 @@ export function useWorksheetFiles(worksheets, active, notify) {
     }
     doc.filePath = undefined;
     doc.revision = null;
+    suggestName(doc);
     state.saved = undefined;
     state.connectionId = doc.connectionId;
     doc.noBackup = !backup(doc);
@@ -231,12 +259,10 @@ export function useWorksheetFiles(worksheets, active, notify) {
         let entry = entries.get(doc);
         if (!entry) {
           const saved = doc.revision && !doc.pending ? sql : undefined;
-          if (!doc.file && !doc.customName) {
-            let number = doc.id;
-            while (duplicate(doc, 'sqleditor_' + number)) number++;
-            doc.fileName = 'sqleditor_' + number + '.sql';
+          if (!doc.file) {
+            doc.file = newFile();
+            suggestName(doc);
           }
-          doc.file ||= newFile();
           doc.revision ??= null;
           entry = { saved, connectionId };
           entries.set(doc, entry);

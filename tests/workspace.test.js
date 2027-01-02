@@ -33,7 +33,7 @@ test('worksheet folders, window numbers and custom titles', () => {
   ]);
   assert.deepEqual(worksheetFolders(alpha), ['Alpha', 'SQLite']);
   assert.deepEqual(worksheetFolders(null), []);
-  assert.equal(worksheetTitle({ id: 12 }), 'sqleditor_12');
+  assert.equal(worksheetTitle({ id: 14 }), 'sqleditor_1');
   assert.ok(validTitle('Můj dotaz'));
   for (const name of ['', '.', '..', 'a/b', 'CON', 'NUL.txt', 'x:', 'a.'])
     assert.equal(validTitle(name), false);

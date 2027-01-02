@@ -58,7 +58,7 @@ test('choose a folder for new worksheets and restore the default', async ({
     await editor.fill('SELECT 981;');
     await saved(page);
     const [, doc] = await index(page);
-    expect(doc.fileName).toMatch(demoFile);
+    expect(doc.fileName).toBe('sqleditor_1.sql');
     const path = demoPath(custom, doc);
     expect(await readFile(path, 'utf8')).toBe('SELECT 981;');
     await page.reload();
@@ -208,10 +208,10 @@ test('rename empty and saved SQL tabs without overwriting files', async ({
       await input.fill(value);
       await input.press('Enter');
     };
-    await expect(tab).toHaveText('sqleditor_2');
+    await expect(tab).toHaveText('sqleditor_1');
     await editor.fill('   ');
     await tab.dblclick();
-    await expect(input).toHaveValue('sqleditor_2');
+    await expect(input).toHaveValue('sqleditor_1');
     await enter('../bad');
     await expect(dialog.getByRole('alert')).toBeVisible();
     await enter('Přehled.sql');
@@ -258,9 +258,22 @@ test('project worksheets use their project folder after reload', async ({
   try {
     const editor = await open(page);
     await page.getByRole('tab', { name, exact: true }).click();
+    const tabs = page.locator('.query-tab [role=tab]');
+    await expect(tabs).toHaveText(['sqleditor_1']);
+    await page.locator('.new-tab-button').click();
+    await expect(tabs).toHaveText(['sqleditor_1', 'sqleditor_2']);
+    expect(existsSync(join(root, name))).toBe(false);
+    await editor.fill('SELECT 9222;');
+    await saved(page);
+    const second = demoPath(join(root, name), {
+      fileName: 'sqleditor_2.sql',
+    });
+    expect(await readFile(second, 'utf8')).toBe('SELECT 9222;');
+    await tabs.first().click();
     await editor.fill('SELECT 921;');
     await saved(page);
     const doc = (await index(page)).find((d) => d.projectId === project.id);
+    expect(doc.fileName).toBe('sqleditor_1.sql');
     const path = demoPath(join(root, name), doc);
     expect(await readFile(path, 'utf8')).toBe('SELECT 921;');
     await page.route('**/api/connections', async (route) => {

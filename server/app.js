@@ -82,6 +82,9 @@ export function createApp(store, sessions, { serveStatic = true } = {}) {
   app.put('/api/worksheet-files/:file', (req, res) =>
     res.json(store.worksheets.save(req.params.file, req.body)),
   );
+  app.post('/api/worksheet-files/suggest', (req, res) =>
+    res.json(store.worksheets.suggest(req.body)),
+  );
   app.post('/api/worksheet-files/:file/rename', (req, res) =>
     res.json(store.worksheets.rename(req.params.file, req.body)),
   );

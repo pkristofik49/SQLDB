@@ -179,12 +179,17 @@ test('lazy SQL folders and stable file identity after rename', async () => {
   const draft = {
     connectionId: 'demo-sqlite',
     revision: null,
-    title: 'sqleditor_1',
+    title: 'sqleditor_14',
   };
   const db = join(root, 'Demo_·_E-shop');
   const folder = join(db, 'SQLite');
   store.saveSetting('worksheetDirectory', root);
   try {
+    const suggest = async () => {
+      const result = await request('/worksheet-files/suggest', 'POST', draft);
+      return result.data.names[0];
+    };
+    assert.equal(await suggest(), 'sqleditor_1.sql');
     assert.equal((await rename(1, draft)).status, 200);
     assert.equal((await save(1, { ...draft, sql: ' ' })).status, 400);
     assert.equal(existsSync(db), false);
@@ -195,11 +200,16 @@ test('lazy SQL folders and stable file identity after rename', async () => {
     assert.equal(unbound.data.filePath, join(root, 'sqleditor_1.sql'));
     const other = await save(3, { ...draft, sql });
     assert.equal(other.data.fileName, 'sqleditor_2.sql');
+    assert.equal(await suggest(), 'sqleditor_3.sql');
+    const reserved = ['sqleditor_3'];
+    const fourth = await save(4, { ...draft, sql, reserved });
+    assert.equal(fourth.data.fileName, 'sqleditor_4.sql');
     const revision = saved.revision;
     const move = (title) => rename(1, { title, revision });
     assert.equal((await move('../invalid')).status, 400);
     assert.equal((await move('sqleditor_2')).status, 409);
     assert.equal((await move('Report 1')).status, 200);
+    assert.equal(await suggest(), 'sqleditor_1.sql');
     assert.equal(existsSync(saved.filePath), false);
     assert.equal(
       (await request(api(1))).data.filePath,

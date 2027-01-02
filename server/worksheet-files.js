@@ -4,6 +4,7 @@ import {
   linkSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   writeFileSync,
   renameSync,
   unlinkSync,
@@ -50,6 +51,18 @@ function* candidates(file) {
   const first = Number(file.slice(prefix.length, -4));
   for (let n = first; n < first + 1000 && n < 1e10; n++)
     yield prefix + n + '.sql';
+}
+
+// The tab ID is global, but every directory has its own sequence.
+function* availableNames(folder, reserved = []) {
+  const used = new Set(reserved.map((title) => title.toLowerCase() + '.sql'));
+  if (lstatSync(folder, { throwIfNoEntry: false })) {
+    for (const name of readdirSync(folder)) used.add(name.toLowerCase());
+  }
+  for (let number = 1; ; number++) {
+    const name = 'sqleditor_' + number + '.sql';
+    if (!used.has(name)) yield name;
+  }
 }
 
 function invalid(status = 400) {
@@ -187,17 +200,23 @@ export function worksheetFiles(db, defaultFolder, getSettings, getProfile) {
     const project = profile ? getProject(body.projectId) : null;
     return destination(project, profile, create);
   }
+  function suggest(body) {
+    const folder = newFolder(body, false);
+    const names = availableNames(folder);
+    // Leave room for other open drafts without reserving files on disk.
+    return {
+      names: Array.from({ length: limits.windows }, () => names.next().value),
+    };
+  }
   function createDocument(file, body) {
     const { sql, title, custom } = body;
     if (!sql.trim() || !validTitle(title)) invalid();
     if (!custom && !/^sqleditor_[1-9]\d{0,9}$/.test(title)) invalid();
     const folder = newFolder(body, true);
-    const names = custom ? [title + '.sql'] : candidates(title + '.sql');
-    const reserved = new Set(
-      (body.reserved ?? []).map((value) => value.toLowerCase() + '.sql'),
-    );
+    const names = custom
+      ? [title + '.sql']
+      : availableNames(folder, body.reserved);
     for (const name of names) {
-      if (reserved.has(name.toLowerCase())) continue;
       const target = join(folder, name);
       try {
         writeFileSync(target, sql, writeOptions);
@@ -296,6 +315,7 @@ export function worksheetFiles(db, defaultFolder, getSettings, getProfile) {
     read,
     save,
     rename,
+    suggest,
     defaultDirectory: () => destination(null, null, false),
   };
 }

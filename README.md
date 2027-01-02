@@ -1037,8 +1037,9 @@ verze se aktivuje po zavření všech oken aplikace.
   nebo změně nastavení už přiřazené soubory zůstávají na svém místě. Úplnou
   cestu ukáže záložka po najetí myší. Vazbu souboru na složku si SQLDB pamatuje
   v tabulce `worksheet_locations` v SQLite.
-- Název `sqleditor_číslo.sql` vychází z čísla okna. Při kolizi SQLDB zvolí další
-  volné číslo. V názvech složek nahradí mezery podtržítky. Oracle proxy používá
+- Pro `sqleditor_číslo.sql` vybírá SQLDB v každé cílové složce nejnižší volné
+  číslo od 1. Zohlední i ostatní otevřená prázdná okna ve stejné skupině. V
+  názvech složek nahradí mezery podtržítky. Oracle proxy používá
   `uživatel[schéma]`, SQLite název přístupu nebo `SQLite`.
 - Záložka ukazuje název souboru bez přípony. Dvojklikem na její název
   přejmenujete okno i jeho soubor. Přípona `.sql` se doplní automaticky.
